@@ -12,6 +12,8 @@ import SpielePage from './pages/SpielePage';
 import NewsPage from './pages/NewsPage';
 import ArtikelPage from './pages/ArtikelPage';
 import EinstellungenPage from './pages/EinstellungenPage';
+import SpielerPage from './pages/SpielerPage';
+import VereinPage from './pages/VereinPage';
 import { api, holeToken, setzeToken, LIGA_LABEL, type Konto } from './lib/api';
 
 const NAV = [
@@ -94,12 +96,6 @@ export default function App() {
       onNavigate={(id) => navigate(ID_ZU_PFAD[id] ?? '/')}
       theme={theme}
       onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-      footer={
-        <>
-          Daten von del-2.org, penny-del.org und nhl.com · ohne Gewähr
-          <span className="ml-auto">{konto.name || konto.email}</span>
-        </>
-      }
     >
       <Routes>
         <Route path="/" element={<StartPage konto={konto} />} />
@@ -108,6 +104,8 @@ export default function App() {
         <Route path="/news" element={<NewsPage konto={konto} />} />
         <Route path="/artikel" element={<ArtikelPage konto={konto} />} />
         <Route path="/einstellungen" element={<EinstellungenPage konto={konto} onKonto={setKonto} />} />
+        <Route path="/spieler/:slug" element={<SpielerPage konto={konto} />} />
+        <Route path="/verein/:name" element={<VereinPage konto={konto} />} />
       </Routes>
     </AppShell>
   );

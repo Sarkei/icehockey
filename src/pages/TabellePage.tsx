@@ -1,7 +1,8 @@
 /** Tabelle mit Umschalter auf die Live-Berechnung. */
 
 import { useEffect, useState } from 'react';
-import { Radio, Table2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronRight, Radio, Table2 } from 'lucide-react';
 import { api, LIGA_LABEL, type Konto, type TabellenZeile } from '../lib/api';
 
 export default function TabellePage({ konto }: { konto: Konto }) {
@@ -83,13 +84,14 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                   const punkte = live ? z.livePunkte ?? z.punkte : z.punkte;
                   const delta = live ? (z.livePunkte ?? z.punkte) - z.punkte : 0;
                   return (
-                    <tr key={z.kurz || z.team} className={`border-t border-line${ich ? ' app-row--ich' : ''}`}>
+                    <tr key={z.kurz || z.team} className={`border-t border-line${ich ? ' app-row--ich' : ''} transition hover:bg-surface-2`}>
                       <td className="px-3 py-2 tabular-nums text-muted">{rang}</td>
                       <td className={`px-2 py-2 ${ich ? 'font-semibold' : ''}`}>
-                        <span className="flex items-center gap-2">
+                        <Link to={`/verein/${encodeURIComponent(z.team)}`} className="flex items-center gap-2">
                           {z.logo && <img src={z.logo} alt="" className="h-5 w-5 shrink-0 object-contain" loading="lazy" />}
                           <span className="min-w-0 truncate">{z.team}</span>
-                        </span>
+                          <ChevronRight size={13} className="ml-auto shrink-0 text-muted" />
+                        </Link>
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums">{z.spiele}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{z.tore || '—'}</td>

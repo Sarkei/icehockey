@@ -33,7 +33,49 @@ export type Spiel = {
   drittel?: Array<{ heim: number; gast: number }>;
 };
 
-export type News = { titel: string; url: string; datum: string | null; bild?: string };
+export type News = { titel: string; url: string; datum: string | null; bild?: string; anreisser?: string };
+
+export type KaderSpieler = {
+  nummer: string;
+  name: string;
+  position: string;
+  nationalitaet: string;
+  alter: number | null;
+  groesse: number | null;
+  gewicht: number | null;
+  marker?: string;
+  slug?: string;
+};
+
+export type SpielerInfo = {
+  name: string;
+  nummer: string;
+  position: string;
+  nation: string | null;
+  geburtstag: string | null;
+  groesse: number | null;
+  gewicht: number | null;
+  alter: number | null;
+  fanghand: string | null;
+  vertrag: string | null;
+  foto: string | null;
+  spiele: Array<{ datum: string; gegner: string; heim: boolean; werte: string[] }>;
+  spalten: string[];
+  saisonen: Array<{ saison: string; club: string; werte: string[] }>;
+  saisonSpalten: string[];
+};
+
+export type ClubInfo = {
+  name: string;
+  arena: string | null;
+  adresse: string | null;
+  gegruendet: string | null;
+  kader: { torhueter: KaderSpieler[]; verteidiger: KaderSpieler[]; stuermer: KaderSpieler[] };
+  platz: number | null;
+  punkte: number | null;
+  spiele: number | null;
+  diff: number | null;
+};
 
 export type Artikel = {
   titel: string;
@@ -111,6 +153,8 @@ export const api = {
   artikel: (liga: Liga, url: string) =>
     anfrage<Artikel>(`/api/${liga}/artikel?url=${encodeURIComponent(url)}`),
   health: () => anfrage<{ ok: boolean }>('/api/health'),
+  club: (liga: Liga, clubId: number) => anfrage<ClubInfo | null>(`/api/${liga}/club/${clubId}`),
+  spieler: (slug: string) => anfrage<SpielerInfo | null>(`/api/del2/spieler/${encodeURIComponent(slug)}`),
 
   registrieren: (email: string, passwort: string, name: string) =>
     anfrage<{ token: string; konto: Konto }>('/api/konto/registrieren', {
@@ -146,20 +190,20 @@ export const LIGA_LABEL: Record<Liga, string> = {
 /** Vereine je Liga für das Dropdown. */
 export const VEREINE: Record<Liga, Array<{ name: string; id?: number }>> = {
   del2: [
-    { name: 'Starbulls Rosenheim', id: 44 },
-    { name: 'Eisbären Regensburg', id: 16 },
-    { name: 'Dresdner Eislöwen', id: 3 },
-    { name: 'Blue Devils Weiden', id: 212 },
-    { name: 'Düsseldorfer EG', id: 213 },
-    { name: 'Bietigheim Steelers', id: 14 },
-    { name: 'EC Kassel Huskies', id: 1 },
-    { name: 'EV Landshut', id: 115 },
-    { name: 'Lausitzer Füchse', id: 20 },
-    { name: 'Eispiraten Crimmitschau' },
-    { name: 'EHC Freiburg' },
-    { name: 'Ravensburg Towerstars' },
-    { name: 'ECDC Memmingen Indians' },
-    { name: 'EC Bad Nauheim' },
+    { name: 'Starbulls Rosenheim', id: 16 },
+    { name: 'Eisbären Regensburg', id: 38 },
+    { name: 'Dresdner Eislöwen', id: 44 },
+    { name: 'Blue Devils Weiden', id: 73 },
+    { name: 'Düsseldorfer EG', id: 7 },
+    { name: 'Bietigheim Steelers', id: 36 },
+    { name: 'EC Kassel Huskies', id: 17 },
+    { name: 'EV Landshut', id: 27 },
+    { name: 'Lausitzer Füchse', id: 30 },
+    { name: 'Eispiraten Crimmitschau', id: 37 },
+    { name: 'EHC Freiburg', id: 24 },
+    { name: 'Ravensburg Towerstars', id: 39 },
+    { name: 'ECDC Memmingen Indians', id: 95 },
+    { name: 'EC Bad Nauheim', id: 45 },
   ],
   del: [
     { name: 'Eisbären Berlin' },

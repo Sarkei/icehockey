@@ -22,12 +22,15 @@ import {
   ladeArtikel,
   reicheNewsAn,
   rechneLiveTabelle,
+  ladeClubInfo,
+  ladeSpielerInfo,
   type Liga,
   type Spiel,
   type TabellenZeile,
   type News,
 } from './server/ligen.js';
 import { pushClient, type PushoverZugang } from './server/pushover.js';
+import { zusammenfassen } from './server/zusammenfassung.js';
 import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './server/konten.js';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -78,12 +81,36 @@ async function aktualisiere(liga: Liga, was: 'tabelle' | 'spiele' | 'news') {
         // liefert nur Slug-Reste.
         CACHE[liga].news = await reicheNewsAn(liga, n, 6);
         CACHE[liga].newsStand = Date.now();
+        // Zusammenfassungen im Hintergrund nachziehen (nicht blockierend).
+        void reicheZusammenfassungenAn(liga).catch(() => {});
       }
     }
   } catch (e) {
     console.warn(`[${key}]`, e instanceof Error ? e.message : e);
   } finally {
     laeuft[key] = false;
+  }
+}
+
+/* ------------------------------------------------------ Zusammenfassungen */
+
+/**
+ * Für die neuesten Meldungen je eine Kurzfassung erzeugen.
+ *
+ * Läuft nach dem News-Abgleich im Hintergrund — die Liste ist sofort da, die
+ * Zusammenfassungen trudeln nach. Fehlt die KI, bleibt das Feld leer.
+ */
+async function reicheZusammenfassungenAn(liga: Liga) {
+  for (const n of CACHE[liga].news.slice(0, 6)) {
+    if ('anreisser' in n && (n as { anreisser?: string }).anreisser) continue;
+    try {
+      const artikel = await ladeArtikel(liga, n.url);
+      if (!artikel) continue;
+      const text = await zusammenfassen(artikel.titel || n.titel, artikel.absaetze);
+      if (text) (n as { anreisser?: string }).anreisser = text;
+    } catch {
+      /* nächste Meldung */
+    }
   }
 }
 
@@ -195,6 +222,24 @@ app.get('/api/:liga/artikel', async (req, res) => {
   const artikel = await ladeArtikel(liga, url);
   if (!artikel) return res.status(404).json({ fehler: 'Artikel nicht lesbar.' });
   res.json(artikel);
+});
+
+/** Club-Daten: Kader, Arena, Gründung (nur DEL2 liefert das). */
+app.get('/api/:liga/club/:id', async (req, res) => {
+  const liga = ligaAus(req.params.liga);
+  if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
+  if (liga !== 'del2') return res.json(null);
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id) || id <= 0) return res.json(null);
+  const info = await ladeClubInfo(id);
+  res.json(info);
+});
+
+/** Spieler-Details: Werte, Saisonhistorie. */
+app.get('/api/del2/spieler/:slug', async (req, res) => {
+  const slug = String(req.params.slug);
+  if (!/^[a-z0-9-]+_\d+$/.test(slug)) return res.status(400).json({ fehler: 'Ungültiger Spieler.' });
+  res.json(await ladeSpielerInfo(slug));
 });
 
 /** Push-Test mit den Keys des angemeldeten Kontos. */

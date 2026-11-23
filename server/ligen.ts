@@ -79,6 +79,28 @@ export function text(roh: string): string {
     .trim();
 }
 
+/**
+ * Spieltags-Datum aus den Reitern („19. Spieltag · 22. Nov.").
+ * Wird für Spiele ohne Uhrzeit im Label gebraucht.
+ */
+function spieltagDaten(html: string): Map<number, string> {
+  const map = new Map<number, string>();
+  for (const m of html.matchAll(
+    /data-select-gameday="(\d+)"[^>]*>[\s\S]{0,200}?<span class="games-strip-sub">\s*(\d{1,2})\.\s*([A-Za-zäöü]{3,9})/g,
+  )) {
+    const monat = MONATS_INDEX[m[3].slice(0, 3).toLowerCase()];
+    if (monat == null) continue;
+    const jahr = monat < 6 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+    map.set(Number(m[1]), `${jahr}-${String(monat).padStart(2, '0')}-${m[2].padStart(2, '0')}`);
+  }
+  return map;
+}
+
+const MONATS_INDEX: Record<string, number> = {
+  jan: 1, feb: 2, mär: 3, mar: 3, apr: 4, mai: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, okt: 10, nov: 11, dez: 12,
+};
+
 async function holeHtml(url: string): Promise<string> {
   const res = await fetch(url, {
     headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml' },
@@ -93,16 +115,39 @@ async function holeHtml(url: string): Promise<string> {
 const DEL2 = 'https://www.del-2.org';
 
 /** Bekannte Club-IDs für Spielplan und News. */
+/** Club-ID → Slug auf del-2.org (aus /clubs ausgelesen). */
+const DEL2_CLUB_SLUG: Record<number, string> = {
+  36: 'bietigheim-steelers',
+  73: 'blue-devils-weiden',
+  44: 'dresdner-eisloewen',
+  7: 'duesseldorfer-eg',
+  45: 'ec-bad-nauheim',
+  17: 'ec-kassel-huskies',
+  95: 'ecdc-memmingen-indians',
+  24: 'ehc-freiburg',
+  27: 'ev-landshut',
+  38: 'eisbaren-regensburg',
+  37: 'eispiraten-crimmitschau',
+  30: 'lausitzer-fuechse',
+  39: 'ravensburg-towerstars',
+  16: 'starbulls-rosenheim',
+};
+
 export const DEL2_CLUBS: Record<string, number> = {
-  'Starbulls Rosenheim': 44,
-  'Eisbären Regensburg': 16,
-  'Dresdner Eislöwen': 3,
-  'Blue Devils Weiden': 212,
-  'Düsseldorfer EG': 213,
-  'Bietigheim Steelers': 14,
-  'EC Kassel Huskies': 1,
-  'EV Landshut': 115,
-  'Lausitzer Füchse': 20,
+  'Starbulls Rosenheim': 16,
+  'Eisbären Regensburg': 38,
+  'Dresdner Eislöwen': 44,
+  'Blue Devils Weiden': 73,
+  'Düsseldorfer EG': 7,
+  'Bietigheim Steelers': 36,
+  'EC Kassel Huskies': 17,
+  'EV Landshut': 27,
+  'Lausitzer Füchse': 30,
+  'EC Bad Nauheim': 45,
+  'ECDC Memmingen Indians': 95,
+  'EHC Freiburg': 24,
+  'Eispiraten Crimmitschau': 37,
+  'Ravensburg Towerstars': 39,
 };
 
 export async function del2Tabelle(): Promise<TabellenZeile[]> {
@@ -146,47 +191,115 @@ export async function del2Tabelle(): Promise<TabellenZeile[]> {
 }
 
 /**
- * Spiele von del-2.org.
+ * Spiele von del-2.org — der ganze Spielplan mit Spieltagen.
  *
- * Die Spielkarten tragen alles im `aria-label`:
- *   „Eisbären Regensburg 2 zu 4 Starbulls Rosenheim, Beendet"
+ * Aufbau der Seite: `<section class="games-day" data-date="2026-09-18">` enthält
+ * Kopf mit Spieltag und darunter `games-row`-Zeilen mit `data-gameday`,
+ * `data-home`, `data-away`, `data-status`. Die Spielkarten tragen Teamnamen,
+ * Ergebnis und Logos; das `aria-label` fasst alles zusammen.
  */
-export async function del2Spiele(pfad = '/live/'): Promise<Spiel[]> {
-  const html = await holeHtml(`${DEL2}${pfad}`);
+export async function del2Spiele(): Promise<Spiel[]> {
+  const html = await holeHtml(`${DEL2}/spielplan/`);
   const spiele: Spiel[] = [];
   const gesehen = new Set<string>();
 
-  for (const m of html.matchAll(
-    /<a[^>]*href="\/spiel\/([a-z0-9-]+)_(\d+)"[^>]*aria-label="([^"]*)"[\s\S]{0,1200}?<\/a>/gi,
-  )) {
-    const [, slug, id, label] = m;
-    if (gesehen.has(id)) continue;
-    gesehen.add(id);
+  /*
+   * Tages-Sektionen über ihre Startpositionen schneiden — ein Regex auf
+   * `</section>` bricht an der ersten verschachtelten Sektion ab.
+   */
+  const starts = [...html.matchAll(/<section class="games-day" data-date="([\d-]+)">/g)];
+  const sektionen: Array<[string, string, string]> = starts.map((m, i) => {
+    const start = (m.index ?? 0) + m[0].length;
+    const ende = i + 1 < starts.length ? starts[i + 1].index ?? html.length : html.length;
+    return [m[0], m[1], html.slice(start, ende)];
+  });
 
-    const t = label.match(/^(.+?)\s+(\d+|-)\s+zu\s+(\d+|-)\s+(.+?),\s*(.+)$/);
-    if (!t) continue;
-    const [, heimName, hTor, gTor, gastName, status] = t;
-    const heimTore = hTor === '-' ? null : Number(hTor);
-    const gastTore = gTor === '-' ? null : Number(gTor);
-    const kuerzel = [...m[0].matchAll(/<span class="fw-bold">([A-ZÄÖÜ]{2,4})<\/span>/g)].map((x) => x[1]);
-    const logos = [...m[0].matchAll(/src="(https:\/\/assets\.holema\.de\/core\/image\/[A-Z0-9]+)"/g)].map((x) => x[1]);
-    const beendet = /Beendet/i.test(status);
-    const live = !beendet && heimTore != null && gastTore != null;
-    const zeitMatch = status.match(/(\d{2})\.(\d{2})\.\s*(\d{2}:\d{2})?\s*Uhr/);
+  const verarbeite = (datum: string | null, block: string) => {
+    const tagMatch = block.match(/(\d{1,2})\.\s*Spieltag/);
+    const spieltag = tagMatch ? Number(tagMatch[1]) : null;
 
-    spiele.push({
-      id,
-      datum: zeitMatch ? datumKurz(`${zeitMatch[1]}.${zeitMatch[2]}`) : null,
-      zeit: zeitMatch?.[3] ?? null,
-      heim: { name: text(heimName), kurz: kuerzel[0] ?? '', logo: logos[0] },
-      gast: { name: text(gastName), kurz: kuerzel[1] ?? '', logo: logos[1] },
-      heimTore,
-      gastTore,
-      live,
-      beendet,
-      spieltag: null,
-    });
+    /*
+     * Format der Spiel-Links auf der Spielplan-Seite:
+     *   aria-label="Spielpaarung: A gegen B am 18.09.2026, Ergebnis: 3 zu 7"
+     *   title="Drittel: 0:2, 2:2, 1:3"
+     * Bei kommenden Spielen fehlt „Ergebnis", dann steht dort eine Uhrzeit.
+     */
+    for (const m of block.matchAll(
+      /<a[^>]*href="\/spiel\/([a-z0-9-]+)_(\d+)"[^>]*aria-label="([^"]*)"[^>]*>/gi,
+    )) {
+      const [, , id, label] = m;
+      if (gesehen.has(id)) continue;
+      const titel = m[0].match(/title="([^"]*)"/)?.[1] ?? '';
+
+      const paar = label.match(/Spielpaarung:\s*(.+?)\s+gegen\s+(.+?)\s+am\s+([\d.]+)(?:,\s*Ergebnis:\s*(\d+)\s+zu\s+(\d+))?/);
+      if (!paar) continue;
+      gesehen.add(id);
+
+      const [, heimName, gastName, datumRoh, hTor, gTor] = paar;
+      const heimTore = hTor != null ? Number(hTor) : null;
+      const gastTore = gTor != null ? Number(gTor) : null;
+      const drittel = [...titel.matchAll(/(\d+):(\d+)/g)].map((d) => ({ heim: Number(d[1]), gast: Number(d[2]) }));
+
+      const kuerzel = [...m[0].matchAll(/<span class="fw-bold">([A-ZÄÖÜ]{2,4})<\/span>/g)].map((x) => x[1]);
+      const logos = [...m[0].matchAll(/src="(https:\/\/assets\.holema\.de\/core\/image\/[A-Z0-9]+)"/g)].map((x) => x[1]);
+      const zeitMatch = label.match(/(\d{2}):(\d{2})/);
+      const dm = datumRoh.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+
+      spiele.push({
+        id,
+        datum: dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : datum,
+        zeit: !heimTore && zeitMatch ? `${zeitMatch[1]}:${zeitMatch[2]}` : null,
+        heim: { name: text(heimName), kurz: kuerzel[0] ?? '', logo: logos[0] },
+        gast: { name: text(gastName), kurz: kuerzel[1] ?? '', logo: logos[1] },
+        heimTore,
+        gastTore,
+        live: false,
+        beendet: heimTore != null && gastTore != null,
+        spieltag,
+        drittel: drittel.length === 3 ? drittel : undefined,
+      });
+    }
+
+    // Zweites Format (Live-Seite): „A 2 zu 4 B, Beendet"
+    for (const m of block.matchAll(
+      /<a[^>]*href="\/spiel\/([a-z0-9-]+)_(\d+)"[^>]*aria-label="([^"]*)"[\s\S]{0,1200}?<\/a>/gi,
+    )) {
+      const [, , id, label] = m;
+      if (gesehen.has(id)) continue;
+      const t = label.match(/^(.+?)\s+(\d+|-)\s+zu\s+(\d+|-)\s+(.+?)(?:,\s*(.+))?$/);
+      if (!t) continue;
+      gesehen.add(id);
+
+      const [, heimName, hTor, gTor, gastName, status] = t;
+      const heimTore = hTor === '-' ? null : Number(hTor);
+      const gastTore = gTor === '-' ? null : Number(gTor);
+      const beendet = /Beendet/i.test(status ?? '');
+      const kuerzel = [...m[0].matchAll(/<span class="fw-bold">([A-ZÄÖÜ]{2,4})<\/span>/g)].map((x) => x[1]);
+      const logos = [...m[0].matchAll(/src="(https:\/\/assets\.holema\.de\/core\/image\/[A-Z0-9]+)"/g)].map((x) => x[1]);
+      const zeitMatch = (status ?? '').match(/(\d{2}):(\d{2})\s*Uhr/);
+
+      spiele.push({
+        id,
+        datum,
+        zeit: zeitMatch ? `${zeitMatch[1]}:${zeitMatch[2]}` : null,
+        heim: { name: text(heimName), kurz: kuerzel[0] ?? '', logo: logos[0] },
+        gast: { name: text(gastName), kurz: kuerzel[1] ?? '', logo: logos[1] },
+        heimTore,
+        gastTore,
+        live: !beendet && heimTore != null && gastTore != null,
+        beendet,
+        spieltag,
+      });
+    }
+  };
+
+  if (sektionen.length) {
+    for (const [, datum, block] of sektionen) verarbeite(datum, block);
+  } else {
+    // Fallback: Seite ohne Tages-Sektionen (z. B. Live-Ansicht)
+    verarbeite(null, html);
   }
+
   return spiele;
 }
 
@@ -742,6 +855,240 @@ async function ladeNhlArtikel(url: string): Promise<Artikel | null> {
       bild: treffer.image?.url,
       absaetze: absaetze.length ? absaetze : [text(roh)].filter(Boolean),
       anreisser: text(treffer.summary ?? absaetze[0] ?? '').slice(0, 180),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------- Club-Daten (DEL2) */
+
+export type KaderSpieler = {
+  nummer: string;
+  name: string;
+  position: 'G' | 'D' | 'F' | string;
+  nationalitaet: string;
+  alter: number | null;
+  groesse: number | null;
+  gewicht: number | null;
+  /** U21 / Import-Kennzeichnung, falls vorhanden. */
+  marker?: string;
+  /** Pfad zur Spielerseite, z. B. daniel-fiessinger_3092. */
+  slug?: string;
+};
+
+export type ClubInfo = {
+  name: string;
+  arena: string | null;
+  adresse: string | null;
+  gegruendet: string | null;
+  kader: { torhueter: KaderSpieler[]; verteidiger: KaderSpieler[]; stuermer: KaderSpieler[] };
+  /** Tabellenplatz und Form aus der Vereinstabelle. */
+  platz: number | null;
+  punkte: number | null;
+  spiele: number | null;
+  diff: number | null;
+};
+
+/**
+ * Club-Seite lesen: Kader, Arena, Gründung.
+ *
+ * Die Seite hat vier Tabellen: Vereinstabelle (5 Zeilen), Torhüter, Verteidiger,
+ * Stürmer. Die Kadertabellen sind gleich aufgebaut:
+ *   Nr | Spieler | Pos | Nat | Alter | cm | kg [| Marker]
+ */
+export async function ladeClubInfo(clubId: number): Promise<ClubInfo | null> {
+  try {
+    const slug = DEL2_CLUB_SLUG[clubId];
+    if (!slug) return null;
+    const html = await holeHtml(`${DEL2}/clubs/${slug}_${clubId}`);
+
+    const arenaMatch = html.match(/(SPIE\s+Arena[^<]*|Arena\s+Rosenheim)/i);
+    const adresseMatch = html.match(/Jahnstraße\s*\d+[^<]*/i);
+    const gegruendetMatch = html.match(/Gegründet\s*(\d{4})/i);
+
+    const tabellen = [...html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)].map((m) => m[1]);
+
+    const parseKader = (roh: string): KaderSpieler[] => {
+      const liste: KaderSpieler[] = [];
+      for (const tr of roh.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) ?? []) {
+        const z = [...tr.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((m) => text(m[1]));
+        if (z.length < 6) continue;
+        if (!/^\d{1,2}$/.test(z[0])) continue;
+        // Name kann doppelt stehen („Daniel Fießinger D. Fießinger") — den langen nehmen.
+        const rohName = z[1] ?? '';
+        // „Daniel Fießinger D. Fießinger" → „Daniel Fießinger"
+        const name = rohName.replace(/\s+([A-ZÄÖÜ])\.\s+[A-ZÄÖÜ][\wäöüß-]+$/, '').trim() || rohName;
+        // Spielerlink aus derselben Zeile ziehen
+        const slugMatch = tr.match(/href="\/spieler\/([a-z0-9-]+_\d+)"/);
+        liste.push({
+          nummer: z[0],
+          name,
+          slug: slugMatch?.[1],
+          position: z[2] ?? '',
+          nationalitaet: z[3] ?? '',
+          alter: Number(z[4]) || null,
+          groesse: Number(z[5]) || null,
+          gewicht: Number(z[6]) || null,
+          marker: z[7]?.trim() || undefined,
+        });
+      }
+      return liste;
+    };
+
+    const kader = {
+      torhueter: tabellen[1] ? parseKader(tabellen[1]) : [],
+      verteidiger: tabellen[2] ? parseKader(tabellen[2]) : [],
+      stuermer: tabellen[3] ? parseKader(tabellen[3]) : [],
+    };
+
+    // Eigene Zeile aus der Vereinstabelle
+    let platz: number | null = null;
+    let punkte: number | null = null;
+    let spiele: number | null = null;
+    let diff: number | null = null;
+    if (tabellen[0]) {
+      for (const tr of tabellen[0].match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) ?? []) {
+        const z = [...tr.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((m) => text(m[1]));
+        if (!/^\d+$/.test(z[0] ?? '')) continue;
+        if (!/rosenheim|starbull/i.test(z[1] ?? '')) continue;
+        platz = Number(z[0]);
+        spiele = Number(z[2]) || null;
+        diff = Number(String(z[3] ?? '').replace(/[^\d-]/g, '')) || null;
+        punkte = Number(z[4]) || null;
+      }
+    }
+
+    return {
+      name: 'Starbulls Rosenheim',
+      arena: arenaMatch
+        ? text(arenaMatch[1]).split(/Jahnstraße|derzeit nicht/i)[0].trim()
+        : null,
+      adresse: adresseMatch ? text(adresseMatch[0]) : null,
+      gegruendet: gegruendetMatch ? gegruendetMatch[1] : null,
+      kader,
+      platz,
+      punkte,
+      spiele,
+      diff,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------ Spieler-Detailseite */
+
+export type SpielerInfo = {
+  name: string;
+  nummer: string;
+  position: string;
+  nation: string | null;
+  geburtstag: string | null;
+  groesse: number | null;
+  gewicht: number | null;
+  /** Alter, aus dem Geburtsdatum berechnet. */
+  alter: number | null;
+  /** Fanghand bei Torhütern. */
+  fanghand: string | null;
+  vertrag: string | null;
+  foto: string | null;
+  /** Statistik je Spiel: Datum, Gegner, Werte. */
+  spiele: Array<{ datum: string; gegner: string; heim: boolean; werte: string[] }>;
+  /** Kopfzeile der Spieltabelle. */
+  spalten: string[];
+  /** Saisonhistorie: Saison, Runde, Club, Werte. */
+  saisonen: Array<{ saison: string; club: string; werte: string[] }>;
+  saisonSpalten: string[];
+};
+
+/**
+ * Spieler-Detailseite lesen.
+ *
+ * Die Seite hat drei Tabellen: die laufende Saison Spiel für Spiel (mit Gegner),
+ * die Saisonhistorie und die Karriere. Kopfzeile mit Position, Fanghand und
+ * Vertrag steht im Text.
+ */
+export async function ladeSpielerInfo(slug: string): Promise<SpielerInfo | null> {
+  try {
+    const html = await holeHtml(`${DEL2}/spieler/${slug}`);
+
+    const h1 = html.match(/<h1[^>]*>([\s\S]{0,200}?)<\/h1>/i);
+    const name = h1 ? text(h1[1]) : '';
+    if (!name) return null;
+
+    const nummer = html.match(/<span[^>]*class="[^"]*player-number[^"]*"[^>]*>\s*#?(\d{1,2})/i)?.[1]
+      ?? html.match(/#(\d{1,2})\s*<\/span>/)?.[1] ?? '';
+    const position = html.match(/Position[^<]*<\/[^>]+>\s*[^<]*?>(G|D|F|Torhüter|Verteidiger|Stürmer)</i)?.[1]
+      ?? html.match(/\b(Torhüter|Verteidiger|Stürmer|Goalie)\b/i)?.[1] ?? '';
+
+    const geburtstag = html.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+    const groesse = html.match(/(\d{3})\s*cm/);
+    const gewicht = html.match(/(\d{2,3})\s*kg/);
+    const fanghand = html.match(/Fanghand[^<]*<\/[^>]+>\s*[^<]*?>?\s*(Links|Rechts|Left|Right)/i)?.[1] ?? null;
+    const vertragRoh = html.match(/(?:Vertrag|vertrag)[^<]{0,60}?(\d{2}\.\d{2}\.\d{4}|20\d{2})/i)?.[1];
+    // Nur plausible Jahre — sonst landet eine Spieler-ID wie „7403" im Feld.
+    const vertrag = vertragRoh && /^(20[2-4]\d|\d{2}\.\d{2}\.20[2-4]\d)$/.test(vertragRoh)
+      ? vertragRoh
+      : null;
+    const foto = html.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i)?.[1];
+
+    const tabellen = [...html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)].map((m) => m[1]);
+
+    /** Tabelle mit Kopfzeile lesen. */
+    const liesTabelle = (roh: string): { spalten: string[]; zeilen: string[][] } => {
+      const zeilen = [...roh.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) =>
+        [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => text(c[1])),
+      );
+      if (!zeilen.length) return { spalten: [], zeilen: [] };
+      return { spalten: zeilen[0], zeilen: zeilen.slice(1).filter((z) => z.length > 1) };
+    };
+
+    // Tabelle 1: laufende Saison Spiel für Spiel
+    const spielTabelle = tabellen[0] ? liesTabelle(tabellen[0]) : { spalten: [], zeilen: [] };
+    const spiele = spielTabelle.zeilen
+      .filter((z) => /^\d{2}\.\d{2}\.\d{4}$/.test(z[0] ?? ''))
+      .map((z) => {
+        const gegner = z[1] ?? '';
+        const heim = !gegner.startsWith('@');
+        const dm = z[0].match(/(\d{2})\.(\d{2})\.(\d{4})/);
+        return {
+          datum: dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : z[0],
+          gegner: gegner.replace(/^[@vs\.]+\s*/i, '').replace(/\s+[A-Z]{3}$/, '').trim(),
+          heim,
+          werte: z.slice(2),
+        };
+      });
+
+    // Tabelle 2: Saisonhistorie
+    const saisonTabelle = tabellen[1] ? liesTabelle(tabellen[1]) : { spalten: [], zeilen: [] };
+    const saisonen = saisonTabelle.zeilen
+      .filter((z) => /^\d{4}-\d{4}$/.test(z[0] ?? ''))
+      .map((z) => ({ saison: z[0], club: z[2] ?? '', werte: z.slice(3) }));
+
+    return {
+      name,
+      nummer,
+      position,
+      nation: null,
+      geburtstag: geburtstag ? `${geburtstag[3]}-${geburtstag[2]}-${geburtstag[1]}` : null,
+      groesse: groesse ? Number(groesse[1]) : null,
+      gewicht: gewicht ? Number(gewicht[1]) : null,
+      alter: geburtstag
+        ? (() => {
+            const g = new Date(`${geburtstag[3]}-${geburtstag[2]}-${geburtstag[1]}`);
+            if (Number.isNaN(g.getTime())) return null;
+            const diff = Date.now() - g.getTime();
+            return Math.floor(diff / (365.25 * 24 * 3600 * 1000));
+          })()
+        : null,
+      fanghand,
+      vertrag: vertrag ?? null,
+      foto: foto ?? null,
+      spiele,
+      spalten: spielTabelle.spalten.slice(2),
+      saisonen,
+      saisonSpalten: saisonTabelle.spalten.slice(3),
     };
   } catch {
     return null;

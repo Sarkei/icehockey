@@ -56,15 +56,20 @@ export default function NewsPage({ konto }: { konto: Konto }) {
                   ) : (
                     <span className="h-24 w-32 shrink-0 rounded-xl bg-surface-2" />
                   )}
-                  <span className="min-w-0">
-                    <span className="block font-serif text-[16px] leading-snug">{n.titel}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold leading-snug">{n.titel}</span>
                     {n.datum && (
-                      <span className="mt-1 block text-[11.5px] text-muted">
+                      <span className="mt-0.5 block text-[11px] text-muted">
                         {new Date(`${n.datum}T12:00:00`).toLocaleDateString('de-DE', {
                           day: '2-digit',
                           month: 'long',
                           year: 'numeric',
                         })}
+                      </span>
+                    )}
+                    {n.anreisser && (
+                      <span className="mt-1.5 block rounded-lg bg-surface-2 px-2.5 py-1.5 text-[12px] leading-snug text-muted">
+                        {n.anreisser}
                       </span>
                     )}
                   </span>

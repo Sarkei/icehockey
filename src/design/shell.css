@@ -76,7 +76,7 @@
 }
 
 .app-brand__text {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.2;
 }
@@ -197,7 +197,7 @@
 }
 
 .app-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.08;
@@ -235,7 +235,7 @@
 }
 
 .stat__value {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 30px;
   line-height: 1;
 }
@@ -260,7 +260,7 @@
 }
 
 .app-section__title {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 400;
   font-size: 30px;
   letter-spacing: -0.01em;
@@ -293,7 +293,7 @@
 .app-card--link:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 
 .app-card__title {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 400;
   font-size: 20px;
   margin: 16px 0 6px;
@@ -337,7 +337,7 @@
 
 .app-card__title {
   display: block;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 19px;
   line-height: 1.2;
   margin-bottom: 4px;
@@ -351,7 +351,7 @@
 }
 
 .app-section-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 22px;
   line-height: 1.2;
   margin: 0;
