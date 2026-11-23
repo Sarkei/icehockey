@@ -1,36 +1,103 @@
-/** Tabelle mit Umschalter auf die Live-Berechnung. */
+/**
+ * Tabelle — kompakt, mit aufklappbaren Zeilen.
+ *
+ * Standardmäßig zeigt jede Zeile nur Rang, Logo, Name, Spiele und Punkte. Wer
+ * mehr wissen will, tippt die Zeile an und bekommt Form, Tore und Tordifferenz
+ * darunter. So bleibt die Tabelle auf dem Handy luftig, ohne dass Informationen
+ * fehlen.
+ *
+ * Die Saisonzonen kommen aus dem offiziellen Spielmodus 2026/27 von del-2.org:
+ *   Plätze 1–4   Playoffs mit Heimrecht
+ *   Plätze 5–6   direkt in die Playoffs
+ *   Plätze 7–10  Pre-Playoffs
+ *   Plätze 11–14 Playdowns
+ *
+ * Heimrecht und Playoffs waren beide grün und nur in der Helligkeit
+ * unterschieden — kaum zu erkennen. Deshalb bekommen die Plätze 1–4 jetzt ein
+ * **gefülltes Abzeichen** statt einer bloßen Farbkante: die Form unterscheidet,
+ * nicht nur der Farbton. Das trägt auch bei Farbsehschwäche.
+ */
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Radio, Table2 } from 'lucide-react';
+import { ChevronDown, Radio, Table2 } from 'lucide-react';
 import { api, LIGA_LABEL, type Konto, type TabellenZeile } from '../lib/api';
+
+type Zone = 'heimrecht' | 'playoffs' | 'pre' | 'playdown';
+
+const ZONEN: Record<Zone, { label: string; farbe: string; hinweis: string }> = {
+  heimrecht: { label: 'Playoffs mit Heimrecht', farbe: 'var(--accent)', hinweis: 'Plätze 1–4' },
+  playoffs: { label: 'Playoffs', farbe: '#2f7d5a', hinweis: 'Plätze 5–6' },
+  pre: { label: 'Pre-Playoffs', farbe: 'var(--warn)', hinweis: 'Plätze 7–10' },
+  playdown: { label: 'Playdowns', farbe: 'var(--danger)', hinweis: 'Plätze 11–14' },
+};
+
+/** Zone aus dem Tabellenplatz ableiten. */
+function zoneFuer(rang: number, gesamt: number): Zone | null {
+  if (!Number.isFinite(rang) || rang <= 0) return null;
+  if (rang <= 4) return 'heimrecht';
+  if (rang <= 6) return 'playoffs';
+  if (rang <= 10) return 'pre';
+  // Bei weniger als 14 Teams alles ab Platz 11 als Playdowns
+  if (rang <= gesamt) return 'playdown';
+  return null;
+}
 
 export default function TabellePage({ konto }: { konto: Konto }) {
   const [zeilen, setZeilen] = useState<TabellenZeile[]>([]);
   const [live, setLive] = useState(false);
   const [laedt, setLaedt] = useState(true);
   const [stand, setStand] = useState(0);
+  /** Aufgeklappte Zeilen, Schlüssel ist Kürzel oder Name. */
+  const [offen, setOffen] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let ab = false;
     setLaedt(true);
     api
       .tabelle(konto.liga, live)
-      .then((r) => { if (!ab) { setZeilen(r.zeilen ?? []); setStand(r.stand ?? 0); } })
+      .then((r) => {
+        if (!ab) {
+          setZeilen(r.zeilen ?? []);
+          setStand(r.stand ?? 0);
+        }
+      })
       .catch(() => {})
-      .finally(() => { if (!ab) setLaedt(false); });
-    return () => { ab = true; };
+      .finally(() => {
+        if (!ab) setLaedt(false);
+      });
+    return () => {
+      ab = true;
+    };
   }, [live, konto.liga]);
 
   useEffect(() => {
     if (!live) return;
     const t = window.setInterval(() => {
-      void api.tabelle(konto.liga, true).then((r) => setZeilen(r.zeilen ?? [])).catch(() => {});
+      void api
+        .tabelle(konto.liga, true)
+        .then((r) => setZeilen(r.zeilen ?? []))
+        .catch(() => {});
     }, 15_000);
     return () => window.clearInterval(t);
   }, [live, konto.liga]);
 
   const eigener = konto.verein_name.toLowerCase();
+  const gesamt = zeilen.length;
+
+  /*
+   * Bei DEL und NHL gelten andere Zonen. Die Markierungen zeigen deshalb nur in
+   * der DEL2, wo der Modus bekannt ist.
+   */
+  const mitZonen = konto.liga === 'del2';
+
+  const umschalten = (key: string) =>
+    setOffen((alt) => {
+      const neu = new Set(alt);
+      if (neu.has(key)) neu.delete(key);
+      else neu.add(key);
+      return neu;
+    });
 
   return (
     <>
@@ -44,7 +111,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
           <p className="app-lede">
             {live
               ? 'Laufende Spiele sind mit dem aktuellen Stand eingerechnet — Sieg zählt drei Punkte.'
-              : 'Der aktuelle Stand. Umschalten auf live zeigt die Tabelle, wenn jetzt Schluss wäre.'}
+              : 'Tippe auf einen Verein für Form, Tore und Tordifferenz.'}
           </p>
         </div>
       </header>
@@ -60,60 +127,188 @@ export default function TabellePage({ konto }: { konto: Konto }) {
         </div>
       </section>
 
-      <section className="app-container pb-12">
+      <section className="app-container pb-6">
         {laedt ? (
           <p className="app-card text-sm text-muted">Tabelle wird geladen …</p>
         ) : (
-          /* Tabelle passt ohne Scrollen: feste Spaltenbreiten, Clubname kuerzbar. */
           <div className="app-card p-0">
-            <table className="app-table table-fixed">
+            <table className="app-table tabelle">
               <thead>
                 <tr>
-                  <th className="w-8 px-1.5 py-2.5 text-left font-semibold">#</th>
-                  <th className="px-1.5 py-2.5 text-left font-semibold">Club</th>
-                  <th className="w-9 px-1 py-2.5 text-right font-semibold">Sp</th>
-                  <th className="w-[3.6rem] px-1 py-2.5 text-right font-semibold">Tore</th>
-                  <th className="w-9 px-1.5 py-2.5 text-right font-semibold">P</th>
+                  <th className="col-rang text-left">#</th>
+                  <th className="text-left">Verein</th>
+                  <th className="col-zahl text-right" title="Spiele">Sp</th>
+                  <th className="col-punkte text-right" title="Punkte">P</th>
+                  <th className="col-pfeil" aria-label="Details" />
                 </tr>
               </thead>
               <tbody>
                 {zeilen.map((z) => {
+                  const key = z.kurz || z.team;
                   const ich = z.team.toLowerCase().includes(eigener);
                   const rang = live ? z.liveRang ?? z.rang : z.rang;
                   const punkte = live ? z.livePunkte ?? z.punkte : z.punkte;
                   const delta = live ? (z.livePunkte ?? z.punkte) - z.punkte : 0;
+                  const zone = mitZonen ? zoneFuer(rang, gesamt) : null;
+                  const istOffen = offen.has(key);
+                  const name =
+                    z.kurz && z.team.endsWith(z.kurz)
+                      ? z.team.slice(0, -z.kurz.length).trim()
+                      : z.team;
+
                   return (
-                    <tr key={z.kurz || z.team} className={ich ? 'is-me' : ''}>
-                      <td className="px-1.5 text-muted">{rang}</td>
-                      <td className={`px-1.5 ${ich ? 'font-semibold' : ''}`}>
-                        <Link to={`/verein/${encodeURIComponent(z.team)}`} className="flex items-center gap-1.5">
-                          {z.logo && <img src={z.logo} alt="" className="h-6 w-6 shrink-0 object-contain" loading="lazy" />}
-                          <span className="min-w-0 truncate">{z.team}</span>
-                          <ChevronRight size={12} className="ml-0.5 shrink-0 text-muted" />
-                        </Link>
-                      </td>
-                      <td className="num px-1">{z.spiele}</td>
-                      {/* Tore:Gegentore und die Tordifferenz dahinter in Klammern. */}
-                      <td className="num px-1">
-                        {z.tore || '—'}:{z.gegentore || '—'}
-                        <span className="ml-1 text-[10px] font-normal text-muted">
-                          ({z.diff > 0 ? '+' : ''}{z.diff})
-                        </span>
-                      </td>
-                      <td className="num px-1.5 font-semibold">
-                        {punkte}
-                        {delta > 0 && <span className="ml-1 text-[9.5px] font-bold text-accent">+{delta}</span>}
-                      </td>
-                    </tr>
+                    <Fragment key={key}>
+                      <tr
+                        className={`zeile${ich ? ' is-me' : ''}`}
+                        onClick={() => umschalten(key)}
+                        aria-expanded={istOffen}
+                      >
+                        <td className="col-rang">
+                          <span className="rang-zelle">
+                            {/*
+                              Plätze 1–4: gefülltes Abzeichen. Alle anderen:
+                              Rang plus Farbstreifen ihrer Zone. Die Form
+                              unterscheidet, nicht nur der Farbton.
+                            */}
+                            {zone === 'heimrecht' ? (
+                              <span className="rang-chip">{rang}</span>
+                            ) : (
+                              <>
+                                {zone && (
+                                  <span
+                                    className="rang-streifen"
+                                    style={{ background: ZONEN[zone].farbe }}
+                                  />
+                                )}
+                                <span className="rang-zahl">{rang}</span>
+                              </>
+                            )}
+                          </span>
+                        </td>
+                        <td className={ich ? 'font-semibold' : ''}>
+                          <Link
+                            to={`/verein/${encodeURIComponent(z.team)}`}
+                            className="flex items-center gap-2"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {z.logo && (
+                              <img
+                                src={z.logo}
+                                alt=""
+                                className="h-7 w-7 shrink-0 object-contain"
+                                loading="lazy"
+                              />
+                            )}
+                            <span className="min-w-0 flex-1 leading-tight">{name}</span>
+                          </Link>
+                        </td>
+                        <td className="col-zahl">{z.spiele}</td>
+                        <td className="col-punkte">
+                          {punkte}
+                          {delta > 0 && (
+                            <span className="ml-0.5 text-[9px] font-bold text-accent">+{delta}</span>
+                          )}
+                        </td>
+                        <td className="col-pfeil">
+                          <ChevronDown
+                            size={13}
+                            className={`text-muted transition-transform ${istOffen ? 'rotate-180' : ''}`}
+                          />
+                        </td>
+                      </tr>
+
+                      {istOffen && (
+                        <tr className="detail">
+                          <td colSpan={5}>
+                            <div className="detail-inhalt">
+                              <div className="detail-block">
+                                <span className="detail-label">Form</span>
+                                <span className="form-reihe">
+                                  {z.form ? (
+                                    [...z.form].map((b, i) => (
+                                      <span key={i} className={b === 'S' ? 'badge-w' : 'badge-l'}>
+                                        {b}
+                                      </span>
+                                    ))
+                                  ) : (
+                                    <span className="text-muted">–</span>
+                                  )}
+                                </span>
+                              </div>
+                              <div className="detail-block">
+                                <span className="detail-label">Tore</span>
+                                <span className="tabular-nums">
+                                  {z.tore || '–'}:{z.gegentore || '–'}
+                                </span>
+                              </div>
+                              <div className="detail-block">
+                                <span className="detail-label">Differenz</span>
+                                <span
+                                  className={`tabular-nums font-semibold ${
+                                    z.diff > 0 ? 'text-accent' : z.diff < 0 ? 'text-danger' : ''
+                                  }`}
+                                >
+                                  {z.diff > 0 ? '+' : ''}
+                                  {z.diff}
+                                </span>
+                              </div>
+                              {zone && (
+                                <div className="detail-block">
+                                  <span
+                                    className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                                    style={{ background: ZONEN[zone].farbe }}
+                                  />
+                                  <span className="text-[11.5px]">{ZONEN[zone].label}</span>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
             </table>
           </div>
         )}
+
+        {/* Legende: Abzeichen für Heimrecht, Streifen für die übrigen Zonen */}
+        {mitZonen && !laedt && (
+          <div className="app-card mt-3">
+            <p className="app-label mb-2">Was die Markierungen bedeuten</p>
+            <ul className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+              <li className="flex items-center gap-2 text-[11.5px]">
+                <span className="rang-chip rang-chip--klein">1</span>
+                <span className="min-w-0 flex-1">Playoffs mit Heimrecht</span>
+                <span className="shrink-0 text-muted">Plätze 1–4</span>
+              </li>
+              {(Object.keys(ZONEN) as Zone[])
+                .filter((k) => k !== 'heimrecht')
+                .map((k) => (
+                  <li key={k} className="flex items-center gap-2 text-[11.5px]">
+                    <span className="legende-streifen" style={{ background: ZONEN[k].farbe }} />
+                    <span className="min-w-0 flex-1">{ZONEN[k].label}</span>
+                    <span className="shrink-0 text-muted">{ZONEN[k].hinweis}</span>
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-2.5 border-t border-line pt-2 text-[10.5px] leading-relaxed text-muted">
+              Plätze 1–10 und der Playdown-Sieger halten die Klasse. Der Verlierer der zweiten
+              Playdown-Runde steigt sportlich ab.
+            </p>
+          </div>
+        )}
+
         {stand > 0 && (
           <p className="mt-3 text-[10.5px] text-muted">
-            Stand: {new Date(stand).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+            Stand:{' '}
+            {new Date(stand).toLocaleString('de-DE', {
+              day: '2-digit',
+              month: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
           </p>
         )}
       </section>
