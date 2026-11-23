@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import pg from 'pg';
 
-const pool = new pg.Pool({
+export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL ?? 'postgres://icehockey:icehockey@icehockey-db:5432/icehockey',
 });
 

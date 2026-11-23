@@ -681,3 +681,21 @@
   .form-kaestchen { gap: 3px; }
   .fk { width: 11px; height: 11px; border-radius: 2.5px; }
 }
+
+/* ------------------------------------------------ Tordifferenz neben Toren */
+
+/*
+ * Die Differenz steht in Klammern hinter „62:47" — grün, wenn mehr Tore
+ * erzielt als kassiert wurden, rot bei negativ. Ohne Farbe wäre die Zahl
+ * zwischen den anderen Werten kaum zuzuordnen.
+ */
+.tordiff {
+  margin-left: 3px;
+  font-size: 0.78em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.tordiff--plus { color: var(--accent); }
+.tordiff--minus { color: var(--danger); }

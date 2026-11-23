@@ -101,7 +101,13 @@ export default function VereinPage({ konto }: { konto: Konto }) {
               <dd className="stat__label">Punkte</dd>
             </div>
             <div className="stat">
-              <dt className="stat__value">{tabelle.tore}:{tabelle.gegentore}</dt>
+              <dt className="stat__value">
+                {tabelle.tore}:{tabelle.gegentore}
+                {/* Tordifferenz in Klammern: grün bei positiv, rot bei negativ. */}
+                <span className={`tordiff ${tabelle.diff > 0 ? 'tordiff--plus' : tabelle.diff < 0 ? 'tordiff--minus' : ''}`}>
+                  ({tabelle.diff > 0 ? '+' : ''}{tabelle.diff})
+                </span>
+              </dt>
               <dd className="stat__label">Tore</dd>
             </div>
             <div className="stat">

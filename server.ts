@@ -34,6 +34,8 @@ import { zusammenfassen } from './server/zusammenfassung.js';
 import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './server/konten.js';
 import { ladeSpielDetail, spielSlug } from './server/spieldetail';
 import { wappenUrl } from './server/wappen';
+import { pushRouter, sendePushAnNutzer } from './server/push-route';
+import { requireKonto, pool } from './server/konten.js';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -75,6 +77,8 @@ async function aktualisiere(liga: Liga, was: 'tabelle' | 'spiele' | 'news') {
         CACHE[liga].spiele = s;
         CACHE[liga].spieleStand = Date.now();
         await pruefePush(liga, s);
+        // Tore laufender Spiele melden (Zwischenstaende vergleichen)
+        await pruefeTore(liga, s);
       }
     } else {
       const n = await newsFuer(liga);
@@ -119,6 +123,12 @@ async function reicheZusammenfassungenAn(liga: Liga) {
 /* --------------------------------------------------------------- Pushover */
 
 const gemeldet = new Set<string>();
+/*
+ * Letzter bekannter Spielstand je Spiel — für die Tor-Benachrichtigung.
+ * `gemeldet` merkt sich nur „Spielende", hier wird jeder Zwischenstand
+ * verglichen, damit ein Tor sofort gemeldet wird.
+ */
+const letzterStand = new Map<string, string>();
 
 /**
  * Nach Spielende benachrichtigen — je Konto nur, wenn der Verein beteiligt ist
@@ -142,20 +152,89 @@ async function pruefePush(liga: Liga, spiele: Spiel[]) {
     }
 
     for (const k of konten) {
-      if (!k.pushover_user || !k.pushover_token || !k.push_aktiv) continue;
       const beteiligt =
         spiel.heim.name.toLowerCase().includes(k.verein_name.toLowerCase()) ||
         spiel.gast.name.toLowerCase().includes(k.verein_name.toLowerCase());
       if (!beteiligt) continue;
 
-      await pushClient.sende(
-        {
-          titel: `${spiel.heim.kurz} ${spiel.heimTore}:${spiel.gastTore} ${spiel.gast.kurz}`,
-          text: `${spiel.heim.name} – ${spiel.gast.name} · Spiel beendet`,
-          url: 'https://icehockey.nas-timgreen.com/#/spiele',
-        },
-        { userKey: k.pushover_user, appToken: k.pushover_token },
-      );
+      const titel = `${spiel.heim.kurz} ${spiel.heimTore}:${spiel.gastTore} ${spiel.gast.kurz}`;
+      const text = `${spiel.heim.name} – ${spiel.gast.name} · Spiel beendet`;
+      const url = `https://icehockey.nas-timgreen.com/#/spiel/${spiel.id}?heim=${encodeURIComponent(spiel.heim.name)}&gast=${encodeURIComponent(spiel.gast.name)}`;
+
+      // Web Push (Gerät angemeldet) — unabhängig von Pushover
+      await sendePushAnNutzer(pool, k.id, { titel, text, url, tag: `spiel-${spiel.id}` }).catch(() => undefined);
+
+      // Pushover nur, wenn hinterlegt
+      if (k.pushover_user && k.pushover_token && k.push_aktiv) {
+        await pushClient.sende(
+          { titel, text, url },
+          { userKey: k.pushover_user, appToken: k.pushover_token },
+        ).catch(() => undefined);
+      }
+    }
+  }
+}
+
+/**
+ * Tore melden, sobald sie fallen.
+ *
+ * Vergleicht den aktuellen Spielstand mit dem zuletzt gesehenen. Jede Änderung
+ * ist ein Tor (oder eine Korrektur) und geht an alle Konten, deren Verein
+ * beteiligt ist. Läuft im selben Takt wie die Spiele selbst — bei einem
+ * laufenden Spiel alle 15 Sekunden.
+ *
+ * Doppelte werden über `letzterStand` verhindert: Beim ersten Durchlauf wird
+ * nur gespeichert, nicht gemeldet — sonst kämen beim Start alle alten Tore.
+ */
+async function pruefeTore(liga: Liga, spiele: Spiel[]) {
+  const laufend = spiele.filter((s) => s.live && s.heimTore != null && s.gastTore != null);
+  if (!laufend.length) return;
+
+  const konten = await holeKontoMitFavorit(liga).catch(() => [] as Konto[]);
+  if (!konten.length) return;
+
+  for (const spiel of laufend) {
+    const marke = `${liga}:${spiel.id}`;
+    const stand = `${spiel.heimTore}:${spiel.gastTore}`;
+    const vorher = letzterStand.get(marke);
+
+    // Erster Durchlauf: nur merken, nicht melden.
+    if (vorher === undefined) {
+      letzterStand.set(marke, stand);
+      continue;
+    }
+    if (vorher === stand) continue;
+    letzterStand.set(marke, stand);
+
+    // Nur echte Tore melden, keine Rücknahme einer Korrektur.
+    const [vh, vg] = vorher.split(':').map(Number);
+    const [nh, ng] = [spiel.heimTore ?? 0, spiel.gastTore ?? 0];
+    if (nh < vh || ng < vg) continue;
+
+    for (const k of konten) {
+      const beteiligt =
+        spiel.heim.name.toLowerCase().includes(k.verein_name.toLowerCase()) ||
+        spiel.gast.name.toLowerCase().includes(k.verein_name.toLowerCase());
+      if (!beteiligt) continue;
+
+      const titel = `Tor! ${spiel.heim.kurz} ${nh}:${ng} ${spiel.gast.kurz}`;
+      const url = `https://icehockey.nas-timgreen.com/#/spiel/${spiel.id}?heim=${encodeURIComponent(spiel.heim.name)}&gast=${encodeURIComponent(spiel.gast.name)}`;
+
+      // Spielereignis: geht auch in der Ruhezeit durch.
+      await sendePushAnNutzer(pool, k.id, {
+        titel,
+        text: `${spiel.heim.name} – ${spiel.gast.name}${spiel.zeit ? ` · ${spiel.zeit}` : ''}`,
+        url,
+        tag: `tor-${spiel.id}`,
+        dringend: true,
+      }).catch(() => undefined);
+
+      if (k.pushover_user && k.pushover_token && k.push_aktiv) {
+        await pushClient.sende(
+          { titel, text: `${spiel.heim.name} – ${spiel.gast.name}`, url },
+          { userKey: k.pushover_user, appToken: k.pushover_token },
+        ).catch(() => undefined);
+      }
     }
   }
 }
@@ -358,6 +437,16 @@ function ligaAus(roh: string): Liga | null {
 }
 
 /* -------------------------------------------------------------- Ausliefern */
+
+/*
+ * Web Push: Gerät anmelden, abmelden, testen.
+ * Die Nutzerkennung ist die Konto-ID (das Spieler-Konto, nicht der Verein).
+ */
+app.use(
+  '/api/push',
+  requireKonto,
+  pushRouter(pool as never, (req) => (req as { kontoId?: number }).kontoId ?? null, 'Icehockey'),
+);
 
 app.use('/api/konto', kontoRouter);
 

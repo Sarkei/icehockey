@@ -149,7 +149,17 @@ export default function StartPage({ konto }: { konto: Konto }) {
             <dd className="stat__label">Punkte</dd>
           </div>
           <div className="stat">
-            <dt className="stat__value">{zeile ? `${zeile.tore}:${zeile.gegentore}` : '—'}</dt>
+            <dt className="stat__value">
+              {zeile ? (
+                <>
+                  {zeile.tore}:{zeile.gegentore}
+                  {/* Tordifferenz in Klammern: grün bei positiv, rot bei negativ. */}
+                  <span className={`tordiff ${zeile.diff > 0 ? 'tordiff--plus' : zeile.diff < 0 ? 'tordiff--minus' : ''}`}>
+                    ({zeile.diff > 0 ? '+' : ''}{zeile.diff})
+                  </span>
+                </>
+              ) : '—'}
+            </dt>
             <dd className="stat__label">Tore</dd>
           </div>
           <div className="stat">

@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { Bell, Check, Globe } from 'lucide-react';
 import { api, LIGA_LABEL, VEREINE, type Konto, type Liga } from '../lib/api';
+import PushKarte from '../components/PushKarte';
 
 export default function EinstellungenPage({
   konto,
@@ -108,7 +109,9 @@ export default function EinstellungenPage({
           </p>
         </div>
 
-        {/* Pushover */}
+        <PushKarte beschreibung="Spielenden und Tore aufs Handy, auch wenn die App geschlossen ist." />
+
+                {/* Pushover */}
         <div className="app-card">
           <p className="app-label"><Bell size={12} /> Benachrichtigungen (Pushover)</p>
           <p className="mt-2 text-[12px] leading-relaxed text-muted">
