@@ -35,7 +35,15 @@ export default function StartPage() {
       setLive(l.spiele ?? []);
       setNews((n.news ?? []).slice(0, 5));
 
-      const eigener = (t.zeilen ?? []).find((z) => z.team.toLowerCase() === vereinKurz);
+      /*
+       * Der Tabellenname enthält das Kürzel am Ende („Starbulls Rosenheim SBR").
+       * Deshalb wird auf „enthält" geprüft, nicht auf Gleichheit — sonst bleibt
+       * die Vereinskachel leer.
+       */
+      const eigener = (t.zeilen ?? []).find((z) => {
+        const name = z.team.toLowerCase();
+        return name.includes(vereinKurz) || vereinKurz.includes(name.replace(/\s+[a-z]{2,4}$/, '').trim());
+      });
       if (eigener) setRang({ rang: eigener.rang, punkte: eigener.punkte, team: eigener.team });
       setLaedt(false);
     };
