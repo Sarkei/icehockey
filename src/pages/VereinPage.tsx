@@ -140,7 +140,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
           </h2>
           <div className="app-card mt-3 overflow-x-auto p-0">
             <table className="w-full text-[12.5px]">
-              <thead className="bg-surface-2 text-[9.5px] uppercase tracking-[0.08em] text-muted">
+              <thead>
                 <tr>
                   <th className="px-3 py-2 text-left font-semibold">Datum</th>
                   <th className="px-2 py-2 text-left font-semibold">Gegner</th>
@@ -157,13 +157,21 @@ export default function VereinPage({ konto }: { konto: Konto }) {
                   const gewonnen = eigTore != null && gegTore != null && eigTore > gegTore;
                   const gegner = heim ? s.gast : s.heim;
                   return (
-                    <tr key={s.id} className="border-t border-line">
+                    <tr
+                      key={s.id}
+                      onClick={() => {
+                        if (s.id) {
+                          window.location.hash = `#/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`;
+                        }
+                      }}
+                      className="cursor-pointer border-t border-line transition hover:bg-surface-2"
+                    >
                       <td className="px-3 py-2 tabular-nums text-muted">
                         {s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—'}
                       </td>
                       <td className="px-2 py-2">
                         <span className="flex items-center gap-2">
-                          {gegner.logo && <img src={gegner.logo} alt="" className="h-4 w-4 object-contain" loading="lazy" />}
+                          {gegner.logo && <img src={gegner.logo} alt="" className="h-6 w-6 object-contain" loading="lazy" />}
                           <span className="truncate">{gegner.name}</span>
                         </span>
                       </td>
@@ -189,9 +197,11 @@ export default function VereinPage({ konto }: { konto: Konto }) {
             <Users size={18} className="text-accent" /> Kader
           </h2>
           <div className="mt-4 grid gap-3 lg:grid-cols-3">
-            <KaderBlock titel="Torhüter" spieler={kader.torhueter} />
-            <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} />
-            <KaderBlock titel="Stürmer" spieler={kader.stuermer} />
+            <div className="mt-4 grid gap-4">
+              <KaderBlock titel="Torhüter" spieler={kader.torhueter} />
+              <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} />
+              <KaderBlock titel="Stürmer" spieler={kader.stuermer} />
+            </div>
           </div>
         </section>
       )}
@@ -229,25 +239,41 @@ function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[]
         <span>{titel}</span>
         <span className="text-[10px] font-normal normal-case tracking-normal">{spieler.length}</span>
       </p>
-      <ul className="mt-2 divide-y divide-line">
-        {[...spieler].sort((a, b) => Number(a.nummer) - Number(b.nummer)).map((s) => (
-          <li key={`${s.nummer}-${s.name}`}>
-            {s.slug ? (
-              <Link to={`/spieler/${s.slug}`} className="flex items-baseline gap-2 py-1.5 text-[12.5px] transition hover:text-accent">
-                <span className="w-6 shrink-0 tabular-nums text-muted">{s.nummer}</span>
-                <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                <span className="shrink-0 text-[10.5px] tabular-nums text-muted">
-                  {s.alter ? `${s.alter} J.` : ''}{s.groesse ? ` · ${s.groesse} cm` : ''}
-                </span>
-              </Link>
-            ) : (
-              <span className="flex items-baseline gap-2 py-1.5 text-[12.5px]">
-                <span className="w-6 shrink-0 tabular-nums text-muted">{s.nummer}</span>
-                <span className="min-w-0 flex-1 truncate">{s.name}</span>
+      {/* Jede Zeile: Nummer, Name, darunter die Werte — zwei Zeilen statt einer
+          gequetschten, damit Name und Zahlen nicht um Platz konkurrieren. */}
+      <ul className="mt-3 divide-y divide-line">
+        {[...spieler].sort((a, b) => Number(a.nummer) - Number(b.nummer)).map((s) => {
+          const werte = [
+            s.alter ? `${s.alter} J.` : null,
+            s.groesse ? `${s.groesse} cm` : null,
+            s.gewicht ? `${s.gewicht} kg` : null,
+          ].filter(Boolean).join(' · ');
+          const inhalt = (
+            <>
+              <span className="w-7 shrink-0 text-right text-[13px] font-semibold tabular-nums text-muted">{s.nummer}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13.5px] leading-tight">{s.name}</span>
+                {werte && <span className="mt-0.5 block text-[10.5px] tabular-nums text-muted">{werte}</span>}
               </span>
-            )}
-          </li>
-        ))}
+              {s.marker && (
+                <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-muted">
+                  {s.marker}
+                </span>
+              )}
+            </>
+          );
+          return (
+            <li key={`${s.nummer}-${s.name}`}>
+              {s.slug ? (
+                <Link to={`/spieler/${s.slug}`} className="flex items-center gap-3 py-2.5 transition hover:text-accent">
+                  {inhalt}
+                </Link>
+              ) : (
+                <span className="flex items-center gap-3 py-2.5">{inhalt}</span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

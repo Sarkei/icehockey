@@ -68,6 +68,13 @@ export function text(roh: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    /*
+     * Numerische Entities allgemein (&#039;, &#8211; …). Vorher war nur &#39;
+     * abgedeckt — „Shawn O&#039;Donnell" blieb stehen und der Kurznamen-Filter
+     * griff nicht, weil das Apostroph nicht erkannt wurde.
+     */
+    .replace(/&#(\d+);/g, (_, nr) => String.fromCharCode(Number(nr)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, nr) => String.fromCharCode(parseInt(nr, 16)))
     .replace(/&auml;/g, 'ä')
     .replace(/&ouml;/g, 'ö')
     .replace(/&uuml;/g, 'ü')
@@ -920,12 +927,21 @@ export async function ladeClubInfo(clubId: number): Promise<ClubInfo | null> {
         // Name kann doppelt stehen („Daniel Fießinger D. Fießinger") — den langen nehmen.
         const rohName = z[1] ?? '';
         // „Daniel Fießinger D. Fießinger" → „Daniel Fießinger"
-        const name = rohName.replace(/\s+([A-ZÄÖÜ])\.\s+[A-ZÄÖÜ][\wäöüß-]+$/, '').trim() || rohName;
+        /*
+         * „Kevin Norén K. Norén" → „Kevin Norén". Das Muster ist beliebig:
+         * Vorname(n) Nachname, gefolgt von Initial + Kurznachname. Das alte
+         * Muster griff nur bei einem einzelnen Vornamen.
+         */
+        const name =
+          rohName.replace(/\s+[A-ZÄÖÜ]\.\s*[A-ZÄÖÜ][\wäöüß'-]*\s*$/, '').trim() ||
+          rohName;
+        // Fallback: der Kurzname kann auch ohne Punkt kommen („Kevin Norén K Norén").
+        const ohneKurz = name.replace(/\s+[A-ZÄÖÜ]\s+[A-ZÄÖÜ][\wäöüß'-]*\s*$/, '').trim();
         // Spielerlink aus derselben Zeile ziehen
         const slugMatch = tr.match(/href="\/spieler\/([a-z0-9-]+_\d+)"/);
         liste.push({
           nummer: z[0],
-          name,
+          name: ohneKurz || name,
           slug: slugMatch?.[1],
           position: z[2] ?? '',
           nationalitaet: z[3] ?? '',

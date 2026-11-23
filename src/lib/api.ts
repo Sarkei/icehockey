@@ -33,6 +33,61 @@ export type Spiel = {
   drittel?: Array<{ heim: number; gast: number }>;
 };
 
+export type SpielTor = {
+  zeit: string;
+  heim: number;
+  gast: number;
+  schuetzeNr: string | null;
+  schuetze: string | null;
+  assists: string[];
+  situation: string | null;
+};
+
+export type SpielStrafe = {
+  zeit: string;
+  minuten: number | null;
+  grund: string | null;
+  spielerNr: string | null;
+  spieler: string | null;
+  art: string | null;
+};
+
+export type SpielDrittelWerte = {
+  abschnitt: string;
+  heimTore: number | null;
+  gastTore: number | null;
+  heimSchuesse: number | null;
+  gastSchuesse: number | null;
+  heimStrafen: number | null;
+  gastStrafen: number | null;
+};
+
+export type SpielDetail = {
+  id: string;
+  datum: string | null;
+  zeit: string | null;
+  heim: string;
+  gast: string;
+  heimKurz: string | null;
+  gastKurz: string | null;
+  heimTore: number | null;
+  gastTore: number | null;
+  beendet: boolean;
+  live: boolean;
+  spieltag: number | null;
+  arena: string | null;
+  zuschauer: number | null;
+  drittel: Array<{ heim: number | null; gast: number | null }>;
+  tore: SpielTor[];
+  strafen: SpielStrafe[];
+  topSpieler: Array<{ nummer: string; name: string; tore: number; assists: number; punkte: number }>;
+  drittelWerte: SpielDrittelWerte[];
+  teamStats: Array<{ label: string; heim: string; gast: string }>;
+  berichtTitel: string | null;
+  berichtText: string | null;
+  bilder: string[];
+};
+
 export type News = { titel: string; url: string; datum: string | null; bild?: string; anreisser?: string };
 
 export type KaderSpieler = {
@@ -148,6 +203,11 @@ export const api = {
     if (verein) p.set('verein', verein);
     const qs = p.toString();
     return anfrage<{ spiele: Spiel[]; stand: number }>(`/api/${liga}/spiele${qs ? `?${qs}` : ''}`);
+  },
+  spielDetail: (id: string, heim: string, gast: string, live = false) => {
+    const p = new URLSearchParams({ heim, gast });
+    if (live) p.set('live', '1');
+    return anfrage<SpielDetail>(`/api/del2/spiel/${encodeURIComponent(id)}?${p.toString()}`);
   },
   news: (liga: Liga) => anfrage<{ news: News[]; stand: number }>(`/api/${liga}/news`),
   artikel: (liga: Liga, url: string) =>

@@ -32,6 +32,8 @@ import {
 import { pushClient, type PushoverZugang } from './server/pushover.js';
 import { zusammenfassen } from './server/zusammenfassung.js';
 import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './server/konten.js';
+import { ladeSpielDetail, spielSlug } from './server/spieldetail';
+import { wappenUrl } from './server/wappen';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -179,8 +181,19 @@ app.get('/api/:liga/tabelle', (req, res) => {
   if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
   const live = String(req.query.live ?? '') === '1';
   const c = CACHE[liga];
+  const zeilen = live ? rechneLiveTabelle(c.tabelle, c.spiele) : c.tabelle;
+
+  /*
+   * Wappen in hoher Auflösung einsetzen. Die Tabelle selbst liefert nur
+   * 50×50-Bilder, die auf dem Handy unscharf aussehen.
+   */
+  const mitWappen = zeilen.map((z) => ({
+    ...z,
+    logo: wappenUrl((z as { team?: string }).team ?? '') ?? (z as { logo?: string }).logo ?? null,
+  }));
+
   res.json({
-    zeilen: live ? rechneLiveTabelle(c.tabelle, c.spiele) : c.tabelle,
+    zeilen: mitWappen,
     stand: c.tabelleStand,
     liveBerechnet: live,
   });
@@ -202,7 +215,57 @@ app.get('/api/:liga/spiele', (req, res) => {
         s.gast.kurz.toLowerCase() === verein,
     );
   }
-  res.json({ spiele: liste, stand: CACHE[liga].spieleStand });
+  /*
+   * Logos ergänzen. Der Spielplan liefert nur Namen, die Tabelle dagegen Logos.
+   * Ohne diesen Schritt müsste jede Ansicht ihre eigenen Logos suchen — und die
+   * Startseite hätte welche, die Spieltagsansicht nicht.
+   */
+  /*
+   * Die Namen unterscheiden sich: die Tabelle führt „Dresdner Eislöwen DRE",
+   * der Spielplan nur „Dresdner Eislöwen". Deshalb wird über den Anfang
+   * gematcht, nicht über Gleichheit.
+   */
+  const eintraege: Array<{ name: string; kurz: string; logo: string }> = [];
+  for (const z of CACHE[liga].tabelle ?? []) {
+    const l = (z as { logo?: string | null }).logo;
+    const team = (z as { team?: string }).team ?? '';
+    const kurz = (z as { kurz?: string }).kurz ?? '';
+    if (!l) continue;
+    // Kürzel am Ende entfernen: „Dresdner Eislöwen DRE" → „Dresdner Eislöwen"
+    const name = kurz && team.endsWith(kurz) ? team.slice(0, -kurz.length).trim() : team;
+    eintraege.push({ name: name.toLowerCase(), kurz: kurz.toLowerCase(), logo: l });
+  }
+
+  const logoFuer = (name: string, kurz: string): string | null => {
+    const n = name.toLowerCase();
+    const k = kurz.toLowerCase();
+    // 1) exakter Name oder Kürzel
+    const direkt = eintraege.find((e) => e.name === n || (k && e.kurz === k));
+    if (direkt) return direkt.logo;
+    // 2) Anfang passt („Starbulls Rosenheim" in „Starbulls Rosenheim SBR")
+    const anfang = eintraege.find((e) => e.name.startsWith(n) || n.startsWith(e.name));
+    if (anfang) return anfang.logo;
+    // 3) erstes Wort gleich („EC Kassel Huskies" vs. „Kassel Huskies")
+    const erstes = n.split(' ')[0];
+    const wort = eintraege.find((e) => e.name.split(' ').includes(erstes) && erstes.length > 3);
+    return wort?.logo ?? null;
+  };
+
+  const mitLogo = liste.map((sp) => {
+    /*
+     * Erste Wahl ist das hochauflösende Wappen (100×100). Die Logos aus der
+     * Tabelle haben nur 50×50 und wirken auf dem Handy unscharf.
+     */
+    const h = wappenUrl(sp.heim.name) ?? logoFuer(sp.heim.name, sp.heim.kurz);
+    const g = wappenUrl(sp.gast.name) ?? logoFuer(sp.gast.name, sp.gast.kurz);
+    return {
+      ...sp,
+      heim: { ...sp.heim, logo: h },
+      gast: { ...sp.gast, logo: g },
+    };
+  });
+
+  res.json({ spiele: mitLogo, stand: CACHE[liga].spieleStand });
 });
 
 app.get('/api/:liga/news', (req, res) => {
@@ -233,6 +296,41 @@ app.get('/api/:liga/club/:id', async (req, res) => {
   if (!Number.isFinite(id) || id <= 0) return res.json(null);
   const info = await ladeClubInfo(id);
   res.json(info);
+});
+
+/**
+ * Spiel-Details: Tore, Strafen, Drittel, Statistiken, Zuschauer.
+ *
+ * Ein laufendes Spiel ändert sich ständig, ein beendetes nie. Deshalb kurzer
+ * Cache für laufende Spiele, langer für beendete.
+ */
+const spielDetailCache = new Map<string, { zeit: number; wert: unknown }>();
+
+app.get('/api/del2/spiel/:id', async (req, res) => {
+  const id = String(req.params.id);
+  if (!/^\d{1,8}$/.test(id)) return res.status(400).json({ fehler: 'Ungültige Spiel-ID.' });
+
+  const heim = String(req.query.heim ?? '');
+  const gast = String(req.query.gast ?? '');
+  const slug = heim && gast ? spielSlug(heim, gast) : String(req.query.slug ?? '');
+
+  const schluessel = `${id}|${slug}`;
+  const jetzt = Date.now();
+  const alt = spielDetailCache.get(schluessel);
+  // 30 s bei laufenden Spielen (live), 10 min bei beendeten
+  const maxAlter = req.query.live === '1' ? 30_000 : 600_000;
+  if (alt && jetzt - alt.zeit < maxAlter) return res.json(alt.wert);
+
+  const detail = await ladeSpielDetail(id, slug);
+  if (!detail) return res.status(404).json({ fehler: 'Spiel nicht gefunden.' });
+
+  spielDetailCache.set(schluessel, { zeit: jetzt, wert: detail });
+  // Cache nicht unbegrenzt wachsen lassen
+  if (spielDetailCache.size > 300) {
+    const aeltester = [...spielDetailCache.entries()].sort((a, b) => a[1].zeit - b[1].zeit)[0];
+    if (aeltester) spielDetailCache.delete(aeltester[0]);
+  }
+  res.json(detail);
 });
 
 /** Spieler-Details: Werte, Saisonhistorie. */

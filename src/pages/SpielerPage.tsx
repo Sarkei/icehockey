@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, User } from 'lucide-react';
+import { ArrowLeft, Maximize2, User, X } from 'lucide-react';
 import { api, type Konto, type SpielerInfo } from '../lib/api';
 
 export default function SpielerPage({ konto }: { konto: Konto }) {
   const { slug } = useParams<{ slug: string }>();
   const [p, setP] = useState<SpielerInfo | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Spielerbild in voller Größe anzeigen. */
+  const [bildGross, setBildGross] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -46,7 +48,18 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
           </p>
           <div className="mt-4 flex items-center gap-5">
             {p.foto ? (
-              <img src={p.foto} alt="" className="h-24 w-24 shrink-0 rounded-2xl object-cover" />
+              <button
+                type="button"
+                onClick={() => setBildGross(true)}
+                className="group relative h-28 w-[84px] shrink-0 overflow-hidden rounded-2xl bg-surface-2"
+                aria-label="Spielerbild groß anzeigen"
+              >
+                {/* object-contain: das Bild ist hochkant, mit object-cover wurde oben und unten abgeschnitten. */}
+                <img src={p.foto} alt={p.name} className="h-full w-full object-contain" loading="lazy" />
+                <span className="absolute inset-0 hidden items-center justify-center bg-black/45 text-white group-hover:flex">
+                  <Maximize2 size={18} />
+                </span>
+              </button>
             ) : (
               <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-surface-2 text-muted">
                 <User size={34} />
@@ -64,25 +77,58 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
         </div>
       </header>
 
-      {/* Werte */}
+      {/* Bild groß */}
+      {bildGross && p.foto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          onClick={() => setBildGross(false)}
+          role="presentation"
+        >
+          <button
+            type="button"
+            onClick={() => setBildGross(false)}
+            className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white"
+            aria-label="Schließen"
+          >
+            <X size={20} />
+          </button>
+          <img
+            src={p.foto}
+            alt={p.name}
+            className="max-h-[85vh] max-w-full rounded-xl object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+
+      {/* Werte — nur Felder, die auch gefüllt sind. Fanghand und Vertrag waren
+          bei allen Spielern leer und standen als Strich da. */}
       <section className="app-container pb-8">
         <dl className="stat-row">
-          <div className="stat">
-            <dt className="stat__value">{p.groesse ? `${p.groesse}` : '—'}</dt>
-            <dd className="stat__label">Größe (cm)</dd>
-          </div>
-          <div className="stat">
-            <dt className="stat__value">{p.gewicht ? `${p.gewicht}` : '—'}</dt>
-            <dd className="stat__label">Gewicht (kg)</dd>
-          </div>
-          <div className="stat">
-            <dt className="stat__value">{p.fanghand ?? '—'}</dt>
-            <dd className="stat__label">Fanghand</dd>
-          </div>
-          <div className="stat">
-            <dt className="stat__value">{p.vertrag ?? '—'}</dt>
-            <dd className="stat__label">Vertrag bis</dd>
-          </div>
+          {p.groesse ? (
+            <div className="stat">
+              <dt className="stat__value">{p.groesse}</dt>
+              <dd className="stat__label">Größe (cm)</dd>
+            </div>
+          ) : null}
+          {p.gewicht ? (
+            <div className="stat">
+              <dt className="stat__value">{p.gewicht}</dt>
+              <dd className="stat__label">Gewicht (kg)</dd>
+            </div>
+          ) : null}
+          {p.fanghand && (
+            <div className="stat">
+              <dt className="stat__value">{p.fanghand}</dt>
+              <dd className="stat__label">Fanghand</dd>
+            </div>
+          )}
+          {p.vertrag && (
+            <div className="stat">
+              <dt className="stat__value">{p.vertrag}</dt>
+              <dd className="stat__label">Vertrag bis</dd>
+            </div>
+          )}
         </dl>
       </section>
 

@@ -104,7 +104,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
             {LIGA_LABEL[konto.liga]} · Saison 2026/27
           </p>
           <div className="mt-4 flex items-center gap-5">
-            {zeile?.logo && <img src={zeile.logo} alt="" className="h-20 w-20 shrink-0 object-contain" />}
+            {zeile?.logo && <img src={zeile.logo} alt="" className="h-12 w-12 shrink-0 object-contain" />}
             <div className="min-w-0">
               <h1 className="app-title">{konto.verein_name}</h1>
               <p className="app-lede mt-2">
@@ -189,13 +189,13 @@ export default function StartPage({ konto }: { konto: Konto }) {
           <h2 className="app-section-title flex items-center gap-2">
             <Activity size={18} className="text-accent" /> Letzte Spiele
           </h2>
-          <div className="app-card mt-3 overflow-x-auto p-0">
-            <table className="w-full text-[12.5px]">
-              <thead className="bg-surface-2 text-[9.5px] uppercase tracking-[0.08em] text-muted">
+          <div className="app-card mt-3 p-0">
+            <table className="app-table">
+              <thead>
                 <tr>
                   <th className="px-3 py-2 text-left font-semibold">Datum</th>
                   <th className="px-2 py-2 text-left font-semibold">Gegner</th>
-                  <th className="px-2 py-2 text-center font-semibold">H/A</th>
+                  <th className="hidden px-2 py-2 text-center font-semibold sm:table-cell">H/A</th>
                   <th className="px-2 py-2 text-center font-semibold">Ergebnis</th>
                   <th className="px-3 py-2 text-center font-semibold">S/N</th>
                 </tr>
@@ -207,19 +207,26 @@ export default function StartPage({ konto }: { konto: Konto }) {
                   const gegTore = heim ? s.gastTore : s.heimTore;
                   const gewonnen = eigTore != null && gegTore != null && eigTore > gegTore;
                   return (
-                    <tr key={s.id} className="border-t border-line">
+                    <tr
+                      key={s.id}
+                      onClick={() => {
+                        // Zur Spielseite mit beiden Namen, damit der Slug stimmt.
+                        window.location.hash = `#/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`;
+                      }}
+                      className="cursor-pointer border-t border-line transition hover:bg-surface-2"
+                    >
                       <td className="px-3 py-2 tabular-nums text-muted">
                         {s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—'}
                       </td>
                       <td className="px-2 py-2">
                         <span className="flex items-center gap-2">
                           {(heim ? s.gast.logo : s.heim.logo) && (
-                            <img src={heim ? s.gast.logo : s.heim.logo} alt="" className="h-4 w-4 object-contain" loading="lazy" />
+                            <img src={heim ? s.gast.logo : s.heim.logo} alt="" className="h-6 w-6 object-contain" loading="lazy" />
                           )}
                           <span className="truncate">{heim ? s.gast.name : s.heim.name}</span>
                         </span>
                       </td>
-                      <td className="px-2 py-2 text-center text-[10.5px] text-muted">{heim ? 'H' : 'A'}</td>
+                      <td className="hidden px-2 text-center text-[10.5px] text-muted sm:table-cell">{heim ? 'H' : 'A'}</td>
                       <td className="px-2 py-2 text-center font-semibold tabular-nums">
                         {eigTore}:{gegTore}
                       </td>

@@ -1,21 +1,38 @@
 /**
  * Spiele: eine Box je Spieltag, darüber der Spieltag als Überschrift.
  *
- * Tim wollte die Kategorien (nächster/zukünftig/vergangen) nicht mehr — stattdessen
- * sieht man beim Scrollen direkt, welcher Spieltag kommt und wo man steht.
- * Zeigt standardmäßig beim aktuellen Spieltag, ältere Tage sind aufklappbar.
+ * Drei Ansichten als Umschalter:
+ *   „Nächster Spieltag"  — nur der kommende Tag
+ *   „Zukünftige"         — alle noch nicht gespielten, der nächste oben
+ *   „Vergangene"         — alle gespielten, der neueste oben
+ *
+ * Alle Boxen sind aufgeklappt: kein Klicken, um ein Ergebnis zu sehen. Die
+ * Sortierung dreht sich je Ansicht, damit das Aktuelle immer oben steht und man
+ * für Älteres nach unten scrollt.
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Radio } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Radio, SlidersHorizontal } from 'lucide-react';
 import { api, LIGA_LABEL, type Konto, type Spiel } from '../lib/api';
 
 export default function SpielePage({ konto }: { konto: Konto }) {
   const [spiele, setSpiele] = useState<Spiel[]>([]);
   const [laedt, setLaedt] = useState(true);
+  /**
+   * Filter sind standardmäßig zugeklappt — sie brauchen viel Platz und werden
+   * selten gebraucht. Ein kleiner Knopf neben den Tabs öffnet sie.
+   */
+  const [filterOffen, setFilterOffen] = useState(false);
   const [heimFilter, setHeimFilter] = useState('');
   const [gastFilter, setGastFilter] = useState('');
-  const [offen, setOffen] = useState<Set<number>>(new Set());
+  /**
+   * Ansicht: naechster | zukunft | vergangen.
+   *
+   * `naechster` ist der Einstieg — man will beim Öffnen sehen, wann es
+   * weitergeht, nicht die halbe Saison.
+   */
+  const [ansicht, setAnsicht] = useState<'naechster' | 'zukunft' | 'vergangen'>('naechster');
 
   useEffect(() => {
     let ab = false;
@@ -50,21 +67,46 @@ export default function SpielePage({ konto }: { konto: Konto }) {
       if (!karte.has(s.spieltag)) karte.set(s.spieltag, []);
       karte.get(s.spieltag)!.push(s);
     }
-    return [...karte.entries()]
+    const alle = [...karte.entries()]
       .map(([tag, liste]) => ({
         tag,
-        liste: liste.sort((a, b) => String(a.datum).localeCompare(String(b.datum))),
+        liste: liste.sort((a, b) =>
+          String(a.datum).localeCompare(String(b.datum)) || String(a.zeit).localeCompare(String(b.zeit)),
+        ),
         datum: liste.find((s) => s.datum)?.datum ?? null,
-        // Aktuell = der erste Tag mit einem nicht beendeten Spiel
+        // Aktuell = der Tag mit einem noch nicht beendeten Spiel
         aktuell: liste.some((s) => !s.beendet),
         gespielt: liste.every((s) => s.beendet),
       }))
       .sort((a, b) => a.tag - b.tag);
+
+    return alle;
   }, [spiele, heimFilter, gastFilter]);
 
-  /** Der Spieltag, der als nächstes ansteht. */
-  const naechsterTag = tage.find((t) => t.aktuell)?.tag ?? null;
-  const letzterGespielter = [...tage].reverse().find((t) => t.gespielt)?.tag ?? null;
+  /** Der nächste Spieltag: der erste mit einem offenen Spiel. */
+  const naechsterTag = useMemo(
+    () => tage.find((t) => !t.gespielt)?.tag ?? tage[tage.length - 1]?.tag ?? null,
+    [tage],
+  );
+
+  /**
+   * Spieltage für die gewählte Ansicht.
+   *
+   * Vergangene kommen umgekehrt (neuester oben), zukünftige in normaler
+   * Reihenfolge (nächster oben). So steht das Relevante immer ganz oben und
+   * man scrollt nur für das, was weiter weg ist.
+   */
+  const sichtbar = useMemo(() => {
+    if (ansicht === 'naechster') {
+      const t = tage.find((x) => x.tag === naechsterTag);
+      return t ? [t] : [];
+    }
+    if (ansicht === 'zukunft') {
+      return tage.filter((t) => !t.gespielt);
+    }
+    return tage.filter((t) => t.gespielt).slice().reverse();
+  }, [tage, ansicht, naechsterTag]);
+
 
   if (laedt) {
     return (
@@ -79,8 +121,48 @@ export default function SpielePage({ konto }: { konto: Konto }) {
     <>
       <SpieleKopf konto={konto} />
 
-      {/* Filter */}
-      <section className="app-container pb-5">
+      {/* Ansicht: drei Tabs statt Kategorien-Karten */}
+      <section className="app-container pb-4">
+        <div className="flex gap-1 rounded-xl border border-line bg-surface-2 p-1">
+          {([
+            ['naechster', 'Nächster Spieltag'],
+            ['zukunft', 'Zukünftige'],
+            ['vergangen', 'Vergangene'],
+          ] as const).map(([wert, label]) => (
+            <button
+              key={wert}
+              type="button"
+              onClick={() => setAnsicht(wert)}
+              className={`flex-1 rounded-lg px-2 py-2 text-[11.5px] font-semibold transition ${
+                ansicht === wert
+                  ? 'bg-accent text-on-accent shadow-sm'
+                  : 'text-muted hover:bg-surface hover:text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Filter — hinter einem kleinen Knopf, standardmäßig zu */}
+      <section className="app-container pb-4">
+        <button
+          type="button"
+          onClick={() => setFilterOffen((x) => !x)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-[11px] font-semibold text-muted transition hover:border-accent hover:text-accent"
+        >
+          <SlidersHorizontal size={12} />
+          Filter
+          {(heimFilter || gastFilter) && (
+            <span className="rounded-full bg-accent px-1.5 text-[9px] font-bold text-on-accent">
+              {(heimFilter ? 1 : 0) + (gastFilter ? 1 : 0)}
+            </span>
+          )}
+        </button>
+
+        {filterOffen && (
+        <div className="mt-2 rounded-xl border border-line p-3">
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="block">
             <span className="app-label">Heimmannschaft</span>
@@ -114,19 +196,18 @@ export default function SpielePage({ konto }: { konto: Konto }) {
             Filter zurücksetzen
           </button>
         )}
+        </div>
+        )}
       </section>
 
       {/* Spieltags-Boxen */}
       <section className="app-container space-y-5 pb-12">
-        {tage.length === 0 && (
+        {sichtbar.length === 0 && (
           <p className="app-card text-sm text-muted">Keine Spiele für diese Auswahl.</p>
         )}
 
-        {tage.map(({ tag, liste, datum, aktuell, gespielt }) => {
+        {sichtbar.map(({ tag, liste, datum, gespielt }) => {
           const istNaechster = tag === naechsterTag;
-          const istLetzter = tag === letzterGespielter;
-          // Standardmäßig offen: der nächste und der zuletzt gespielte Spieltag.
-          const aufgeklappt = offen.has(tag) || istNaechster || istLetzter;
 
           return (
             <div key={tag}>
@@ -146,34 +227,10 @@ export default function SpielePage({ konto }: { konto: Konto }) {
               </div>
 
               <div className="app-card overflow-hidden p-0">
-                <button
-                  type="button"
-                  onClick={() => setOffen((alt) => {
-                    const neu = new Set(alt);
-                    if (neu.has(tag)) neu.delete(tag);
-                    else neu.add(tag);
-                    return neu;
-                  })}
-                  className="flex w-full items-center justify-between gap-2 px-4 py-2 text-[11.5px] font-semibold text-muted transition hover:bg-surface-2"
-                >
-                  <span>{aufgeklappt ? 'Ausblenden' : 'Alle anzeigen'}</span>
-                  <ChevronDown
-                    size={13}
-                    className={`transition-transform ${aufgeklappt ? 'rotate-180' : ''}`}
-                  />
-                </button>
-
-                {aufgeklappt && (
-                  <ul className="divide-y divide-line border-t border-line">
-                    {liste.map((s) => <Zeile key={s.id} s={s} />)}
-                  </ul>
-                )}
-
-                {!aufgeklappt && (
-                  <p className="border-t border-line px-4 py-2 text-[11.5px] text-muted">
-                    {gespielt ? 'Gespielt' : 'Angesetzt'} — zum Anzeigen aufklappen.
-                  </p>
-                )}
+                {/* Immer offen: kein Klick nötig, um Ergebnisse zu sehen. */}
+                <ul className="divide-y divide-line">
+                  {liste.map((s) => <Zeile key={s.id} s={s} />)}
+                </ul>
               </div>
             </div>
           );
@@ -200,25 +257,64 @@ function SpieleKopf({ konto }: { konto: Konto }) {
   );
 }
 
+/**
+ * Eine Spielzeile — die ganze Zeile ist ein Link auf die Spielseite.
+ *
+ * Zwei Zeilen statt einer: oben Datum und Uhrzeit, darunter die Begegnung mit
+ * Logos. Auf dem Handy wäre eine Zeile mit zwei vollen Vereinsnamen, Logos und
+ * Ergebnis hoffnungslos gequetscht.
+ */
 function Zeile({ s }: { s: Spiel }) {
   const hatErgebnis = s.heimTore != null && s.gastTore != null;
+  const datum = s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—';
   return (
-    <li className="flex items-center gap-2.5 px-4 py-2.5 text-[12.5px]">
-      <span className="w-11 shrink-0 text-[10px] tabular-nums text-muted">
-        {s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—'}
-      </span>
-      <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
-        <span className="truncate">{s.heim.name}</span>
-        {s.heim.logo && <img src={s.heim.logo} alt="" className="h-5 w-5 shrink-0 object-contain" loading="lazy" />}
-      </span>
-      <span className={`shrink-0 rounded px-2 py-0.5 font-semibold tabular-nums ${s.live ? 'bg-danger-soft text-danger' : 'bg-surface-2'}`}>
-        {hatErgebnis ? `${s.heimTore}:${s.gastTore}` : s.zeit ?? '–'}
-      </span>
-      <span className="flex min-w-0 flex-1 items-center gap-2">
-        {s.gast.logo && <img src={s.gast.logo} alt="" className="h-5 w-5 shrink-0 object-contain" loading="lazy" />}
-        <span className="truncate">{s.gast.name}</span>
-      </span>
-      {s.live && <Radio size={11} className="shrink-0 animate-pulse text-danger" />}
+    <li>
+      <Link
+        to={`/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`}
+        className="block px-3 py-2.5 transition hover:bg-surface-2"
+      >
+        <div className="mb-1 flex items-center justify-between text-[10px] text-muted">
+          <span className="tabular-nums">{datum}{s.zeit ? ` · ${s.zeit}` : ''}</span>
+          {s.live ? (
+            <span className="inline-flex items-center gap-1 font-semibold text-danger">
+              <Radio size={9} className="animate-pulse" /> Läuft
+            </span>
+          ) : s.beendet ? (
+            <span>Beendet</span>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {/* Heim */}
+          <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+            <span className="text-right text-[12px] leading-tight">{s.heim.name}</span>
+            {s.heim.logo ? (
+              <img src={s.heim.logo} alt="" className="h-7 w-7 shrink-0 object-contain" loading="lazy" />
+            ) : (
+              <span className="h-7 w-7 shrink-0 rounded bg-surface-2" />
+            )}
+          </span>
+
+          {/* Ergebnis */}
+          <span
+            className={`shrink-0 rounded-md px-1.5 py-1 text-[12.5px] font-bold tabular-nums ${
+              s.live ? 'bg-danger-soft text-danger' : hatErgebnis ? 'bg-surface-2' : 'text-muted'
+            }`}
+          >
+            {hatErgebnis ? `${s.heimTore}:${s.gastTore}` : s.zeit ?? '–:–'}
+          </span>
+
+          {/* Gast */}
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            {s.gast.logo ? (
+              <img src={s.gast.logo} alt="" className="h-7 w-7 shrink-0 object-contain" loading="lazy" />
+            ) : (
+              <span className="h-7 w-7 shrink-0 rounded bg-surface-2" />
+            )}
+            <span className="text-[12px] leading-tight">{s.gast.name}</span>
+          </span>
+        </div>
+      </Link>
     </li>
   );
 }

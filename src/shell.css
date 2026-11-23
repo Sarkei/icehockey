@@ -315,3 +315,108 @@
   color: var(--ink);
 }
 .btn-outline:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+/* ---------------------------------------------------------------- Tabellen */
+
+/*
+ * Tabellen: moderner Look statt nackter Zeilen.
+ *
+ * - Kopfzeile bleibt beim Scrollen oben (sticky) und ist leicht abgesetzt.
+ * - Jede zweite Zeile bekommt einen Hauch Fläche (Zebra), das führt das Auge.
+ * - Zahlen rechtsbündig mit Tabellenziffern, damit Kommastellen untereinander stehen.
+ * - Die eigene Mannschaft ist mit grüner Kante markiert, nicht mit grellem Hintergrund.
+ * - Auf schmalen Geräten kleinere Schrift und weniger Innenabstand, damit nichts
+ *   seitlich wegscrollt.
+ */
+.app-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+
+.app-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 9px 6px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-table tbody td {
+  padding: 9px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  vertical-align: middle;
+}
+
+.app-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+.app-table tbody tr:last-child td { border-bottom: 0; }
+.app-table tbody tr { transition: background-color 120ms ease; }
+.app-table tbody tr:hover { background: var(--surface-2); }
+
+/* Zahlen untereinander ausrichten */
+.app-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Eigene Mannschaft: grüne Kante links, kein Vollton */
+.app-table tr.is-me td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.app-table tr.is-me td { background: color-mix(in srgb, var(--accent) 6%, transparent); font-weight: 600; }
+
+/* Abzeichen für Sieg/Niederlage */
+.badge-w {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.badge-l {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+
+/* Formreihe: S/N als kleine Kästchen */
+.form-reihe { display: inline-flex; gap: 3px; }
+
+@media (max-width: 480px) {
+  .app-table { font-size: 11.5px; }
+  .app-table thead th { padding: 7px 4px; font-size: 8.5px; letter-spacing: 0.04em; }
+  .app-table tbody td { padding: 7px 4px; }
+  .app-card { padding: 14px; }
+  .app-title { font-size: 22px; }
+}
+
+/* Kaderzeile: Nummer als Kreis, Name führend */
+.kader-nr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  flex: 0 0 auto;
+}

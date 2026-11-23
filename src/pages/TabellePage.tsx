@@ -64,17 +64,16 @@ export default function TabellePage({ konto }: { konto: Konto }) {
         {laedt ? (
           <p className="app-card text-sm text-muted">Tabelle wird geladen …</p>
         ) : (
-          <div className="app-card overflow-x-auto p-0">
-            <table className="w-full text-[12.5px]">
-              <thead className="bg-surface-2 text-[9.5px] uppercase tracking-[0.08em] text-muted">
+          /* Tabelle passt ohne Scrollen: feste Spaltenbreiten, Clubname kuerzbar. */
+          <div className="app-card p-0">
+            <table className="app-table table-fixed">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2.5 text-left font-semibold">#</th>
-                  <th className="px-2 py-2.5 text-left font-semibold">Club</th>
-                  <th className="px-2 py-2.5 text-right font-semibold">Sp</th>
-                  <th className="px-2 py-2.5 text-right font-semibold">T</th>
-                  <th className="px-2 py-2.5 text-right font-semibold">GT</th>
-                  <th className="px-2 py-2.5 text-right font-semibold">+/-</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">P</th>
+                  <th className="w-8 px-1.5 py-2.5 text-left font-semibold">#</th>
+                  <th className="px-1.5 py-2.5 text-left font-semibold">Club</th>
+                  <th className="w-9 px-1 py-2.5 text-right font-semibold">Sp</th>
+                  <th className="w-[3.6rem] px-1 py-2.5 text-right font-semibold">Tore</th>
+                  <th className="w-9 px-1.5 py-2.5 text-right font-semibold">P</th>
                 </tr>
               </thead>
               <tbody>
@@ -84,22 +83,24 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                   const punkte = live ? z.livePunkte ?? z.punkte : z.punkte;
                   const delta = live ? (z.livePunkte ?? z.punkte) - z.punkte : 0;
                   return (
-                    <tr key={z.kurz || z.team} className={`border-t border-line${ich ? ' app-row--ich' : ''} transition hover:bg-surface-2`}>
-                      <td className="px-3 py-2 tabular-nums text-muted">{rang}</td>
-                      <td className={`px-2 py-2 ${ich ? 'font-semibold' : ''}`}>
-                        <Link to={`/verein/${encodeURIComponent(z.team)}`} className="flex items-center gap-2">
-                          {z.logo && <img src={z.logo} alt="" className="h-5 w-5 shrink-0 object-contain" loading="lazy" />}
+                    <tr key={z.kurz || z.team} className={ich ? 'is-me' : ''}>
+                      <td className="px-1.5 text-muted">{rang}</td>
+                      <td className={`px-1.5 ${ich ? 'font-semibold' : ''}`}>
+                        <Link to={`/verein/${encodeURIComponent(z.team)}`} className="flex items-center gap-1.5">
+                          {z.logo && <img src={z.logo} alt="" className="h-6 w-6 shrink-0 object-contain" loading="lazy" />}
                           <span className="min-w-0 truncate">{z.team}</span>
-                          <ChevronRight size={13} className="ml-auto shrink-0 text-muted" />
+                          <ChevronRight size={12} className="ml-0.5 shrink-0 text-muted" />
                         </Link>
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{z.spiele}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{z.tore || '—'}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{z.gegentore || '—'}</td>
-                      <td className="px-2 py-2 text-right tabular-nums text-muted">
-                        {z.diff > 0 ? '+' : ''}{z.diff}
+                      <td className="num px-1">{z.spiele}</td>
+                      {/* Tore:Gegentore und die Tordifferenz dahinter in Klammern. */}
+                      <td className="num px-1">
+                        {z.tore || '—'}:{z.gegentore || '—'}
+                        <span className="ml-1 text-[10px] font-normal text-muted">
+                          ({z.diff > 0 ? '+' : ''}{z.diff})
+                        </span>
                       </td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                      <td className="num px-1.5 font-semibold">
                         {punkte}
                         {delta > 0 && <span className="ml-1 text-[9.5px] font-bold text-accent">+{delta}</span>}
                       </td>

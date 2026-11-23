@@ -90,7 +90,7 @@ export function text(roh: string): string {
     .trim();
 }
 
-async function hole(pfad: string): Promise<string> {
+export async function hole(pfad: string): Promise<string> {
   const res = await fetch(`${BASIS}${pfad}`, {
     headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml' },
     signal: AbortSignal.timeout(20_000),
@@ -204,44 +204,76 @@ function parseSpiele(html: string): Spiel[] {
   const gesehen = new Set<string>();
 
   // Jede Karte: Link mit aria-label und Spiel-ID
+  /*
+   * Der Spieltag steht als Attribut am Spielblock:
+   *   <div class="games-row ..." data-gameday="1" data-status="played" …>
+   * Das ist verlässlich. Vorher wurde im Text 4000 Zeichen rückwärts nach
+   * „12. Spt" gesucht — dabei bekam fast jedes Spiel den Spieltag 19, weil
+   * die Suche über alle Spiele hinweg lief.
+   */
+  /*
+   * Der Spieltag steht am Spielblock (`data-gameday`), der Link mit dem
+   * `aria-label` im selben Block. Der Block endet mit dem `</a>` des
+   * Spiel-Links — `.` ohne `s`-Flag überschreitet keine Zeile, deshalb wird
+   * zeilenweise bis zum Link gesucht.
+   */
   const karten = html.matchAll(
-    /<a[^>]*href="\/spiel\/([a-z0-9-]+)_(\d+)"[^>]*aria-label="([^"]*)"[\s\S]{0,1200}?<\/a>/gi,
+    /<div[^>]*data-gameday="(\d{1,2})"[^>]*>[\s\S]{0,2500}?<a[^>]*href="\/spiel\/([a-z0-9-]+)_(\d+)"[^>]*aria-label="([^"]*)"/gi,
   );
 
   for (const m of karten) {
-    const [, slug, id, label] = m;
+    const [, spieltagRoh, slug, id, label] = m;
     if (gesehen.has(id)) continue;
     gesehen.add(id);
 
-    // „Heim 2 zu 4 Gast, Beendet" oder „Heim - zu - Gast, 27.11. 19:30 Uhr"
-    const treffer = label.match(/^(.+?)\s+(\d+|-)\s+zu\s+(\d+|-)\s+(.+?),\s*(.+)$/);
+    /*
+     * Label-Form auf del-2.org:
+     *   „Spielpaarung: Dresdner Eislöwen gegen EC Kassel Huskies am
+     *    18.09.2026, Ergebnis: 3 zu 7"
+     *   Bei offenen Spielen fehlt „Ergebnis:", dann steht dort „- zu -".
+     */
+    const ohnePrefix = label.replace(/^Spielpaarung:\s*/i, '').trim();
+    const treffer = ohnePrefix.match(
+      /^(.+?)\s+gegen\s+(.+?)\s+am\s+(\d{2}\.\d{2}\.\d{2,4})(?:,(?:\s*Ergebnis:)?\s*(\d+|-)\s+zu\s+(\d+|-))?/i,
+    );
     if (!treffer) continue;
 
-    const [, heimName, heimTor, gastTor, gastName, status] = treffer;
+    const [, heimName, gastNameRoh, datumRoh, heimTor, gastTor] = treffer;
+    const gastName = gastNameRoh;
+    const status = '';
     const heimTore = heimTor === '-' ? null : Number(heimTor);
     const gastTore = gastTor === '-' ? null : Number(gastTor);
 
     // Kürzel aus den fw-bold-Spans der Karte
     const kuerzel = [...m[0].matchAll(/<span class="fw-bold">([A-ZÄÖÜ]{2,4})<\/span>/g)].map((x) => x[1]);
 
-    const beendet = /Beendet/i.test(status);
-    // Läuft, wenn ein Ergebnis da ist und nicht „Beendet" steht (z. B. „2. Drittel").
-    const live = !beendet && heimTore != null && gastTore != null;
+    /*
+     * Ob ein Spiel beendet ist, steht als `data-status="played"` am Block.
+     * Vorher kam es aus dem Label — das enthält aber nur das Ergebnis.
+     */
+    const statusRoh = m[0].match(/data-status="([a-z]+)"/i)?.[1] ?? '';
+    const beendet = /played|beendet|finished/i.test(statusRoh);
+    // Läuft, wenn der Block als live markiert ist und ein Ergebnis vorliegt.
+    const live = /live|running/i.test(statusRoh) && heimTore != null && gastTore != null;
 
-    // Datum/Zeit aus dem Status bei kommenden Spielen
-    const zeitMatch = status.match(/(\d{2})\.(\d{2})\.\s*(\d{2}:\d{2})?\s*Uhr/);
+    // Datum steht im Label („am 18.09.2026"), die Uhrzeit in der Meta-Zeile.
+    const datumLabel = datumRoh.match(/^(\d{2})\.(\d{2})\.(\d{2,4})$/);
+    const zeitMatch = null;
 
     spiele.push({
       id,
-      datum: zeitMatch ? datumAusKurz(`${zeitMatch[1]}.${zeitMatch[2]}`) : null,
-      zeit: zeitMatch?.[3] ?? null,
+      datum: datumLabel
+        ? `20${datumLabel[3].slice(-2)}-${datumLabel[2]}-${datumLabel[1]}`
+        : null,
+      // Uhrzeit steht im Spielblock als „19:30" in .games-meta-time
+      zeit: text(m[0].match(/games-meta-time[^>]*>\s*(\d{2}:\d{2})/)?.[1] ?? '') || null,
       heim: { name: text(heimName), kurz: kuerzel[0] ?? '' },
       gast: { name: text(gastName), kurz: kuerzel[1] ?? '' },
       heimTore,
       gastTore,
       live,
       beendet,
-      spieltag: spieltagAus(html, m.index ?? 0),
+      spieltag: Number(spieltagRoh) || null,
       arena: null,
       zuschauer: null,
     });

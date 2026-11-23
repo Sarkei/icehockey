@@ -9,6 +9,7 @@ import AuthPage from './pages/AuthPage';
 import StartPage from './pages/StartPage';
 import TabellePage from './pages/TabellePage';
 import SpielePage from './pages/SpielePage';
+import SpielPage from './pages/SpielPage';
 import NewsPage from './pages/NewsPage';
 import ArtikelPage from './pages/ArtikelPage';
 import EinstellungenPage from './pages/EinstellungenPage';
@@ -104,6 +105,7 @@ export default function App() {
         <Route path="/news" element={<NewsPage konto={konto} />} />
         <Route path="/artikel" element={<ArtikelPage konto={konto} />} />
         <Route path="/einstellungen" element={<EinstellungenPage konto={konto} onKonto={setKonto} />} />
+        <Route path="/spiel/:id" element={<SpielPage konto={konto} />} />
         <Route path="/spieler/:slug" element={<SpielerPage konto={konto} />} />
         <Route path="/verein/:name" element={<VereinPage konto={konto} />} />
       </Routes>
