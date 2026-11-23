@@ -223,7 +223,11 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                                 <span className="detail-label">Form</span>
                                 <span className="form-reihe">
                                   {z.form ? (
-                                    [...z.form].map((b, i) => (
+                                    /*
+                                     * Neuestes links: die Quelle liefert das
+                                     * älteste zuerst, deshalb umdrehen.
+                                     */
+                                    [...z.form].reverse().map((b, i) => (
                                       <span key={i} className={b === 'S' ? 'badge-w' : 'badge-l'}>
                                         {b}
                                       </span>

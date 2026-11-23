@@ -60,7 +60,8 @@ export default function VereinPage({ konto }: { konto: Konto }) {
     .filter((s) => !s.beendet && (!s.datum || s.datum >= heute))
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)))[0];
   const letzte = spiele.filter((s) => s.beendet).slice(0, 5);
-  const form = tabelle?.form ? tabelle.form.split('').slice(-5) : [];
+  // Neuestes Spiel links: Quelle liefert ältestes zuerst, deshalb umdrehen.
+  const form = tabelle?.form ? tabelle.form.split('').slice(-5).reverse() : [];
   const kader = club?.kader;
   const anzahlSpieler = kader ? kader.torhueter.length + kader.verteidiger.length + kader.stuermer.length : 0;
 
@@ -104,7 +105,15 @@ export default function VereinPage({ konto }: { konto: Konto }) {
               <dd className="stat__label">Tore</dd>
             </div>
             <div className="stat">
-              <dt className="stat__value">{form.length ? form.join('') : '—'}</dt>
+              <dt className="stat__value">
+                {form.length ? (
+                  <span className="form-kaestchen">
+                    {form.map((b, i) => (
+                      <span key={i} className={b === 'S' ? 'fk fk--s' : b === 'N' ? 'fk fk--n' : 'fk fk--u'} title={b === 'S' ? 'Sieg' : b === 'N' ? 'Niederlage' : 'Unentschieden'} />
+                    ))}
+                  </span>
+                ) : '—'}
+              </dt>
               <dd className="stat__label">Form (letzte 5)</dd>
             </div>
           </dl>

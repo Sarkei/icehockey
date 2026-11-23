@@ -35,7 +35,7 @@ export default function AuthPage({ onAngemeldet }: { onAngemeldet: (k: Konto) =>
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-10">
+    <div className="auth-seite">
       <div className="w-full max-w-[420px]">
         {/* Marke */}
         <div className="mb-7 flex flex-col items-center gap-3">

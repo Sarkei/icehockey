@@ -651,3 +651,33 @@
   .tabelle .col-zahl { width: 26px; }
   .tabelle .col-rang { width: 34px; }
 }
+
+/* ---------------------------------------------------- Form als Kästchenreihe */
+
+/*
+ * Ein Kästchen pro Spiel: grün = Sieg, rot = Niederlage, grau = Unentschieden.
+ * Reihenfolge von links (neuestes Spiel) nach rechts (ältestes) — so wie es die
+ * meisten Sport-Apps zeigen. Auf einen Blick erkennbar, ohne Buchstaben zu lesen.
+ */
+.form-kaestchen {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.fk {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  flex: 0 0 auto;
+}
+
+.fk--s { background: var(--accent); }
+.fk--n { background: var(--danger); }
+.fk--u { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+
+@media (max-width: 430px) {
+  .form-kaestchen { gap: 3px; }
+  .fk { width: 11px; height: 11px; border-radius: 2.5px; }
+}
