@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Radio, SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, Radio, SlidersHorizontal } from 'lucide-react';
 import { api, LIGA_LABEL, type Konto, type Spiel } from '../lib/api';
 
 export default function SpielePage({ konto }: { konto: Konto }) {
@@ -239,8 +239,12 @@ export default function SpielePage({ konto }: { konto: Konto }) {
                       </span>
                     )}
                   </h2>
-                  {datum && (
-                    <p className="mt-0.5 text-[11px] text-muted">{formatLang(datum)}</p>
+                  {proTag.length > 1 ? (
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      {proTag.map((g) => formatKurz(g.datum)).join(' und ')} · {proTag.length} Termine
+                    </p>
+                  ) : (
+                    datum && <p className="mt-0.5 text-[11px] text-muted">{formatLang(datum)}</p>
                   )}
                 </div>
                 <span className="shrink-0 pb-0.5 text-[11px] tabular-nums text-muted">
@@ -248,37 +252,41 @@ export default function SpielePage({ konto }: { konto: Konto }) {
                 </span>
               </div>
 
-              <div className="app-card overflow-hidden p-0">
-                {/*
-                  Liegt ein Spieltag auf mehreren Tagen, wird je Tag getrennt.
-                  So sieht man sofort, dass ein Spiel am Mittwoch steigt und
-                  nicht am Sonntag wie der Rest.
-                */}
-                {proTag.length > 1 ? (
-                  proTag.map((g, gi) => (
-                    <div key={g.datum} className={gi > 0 ? 'border-t border-line' : ''}>
-                      <p className={`flex items-baseline justify-between gap-2 px-3 py-2 text-[10.5px] ${
-                        gi % 2 === 0 ? 'bg-surface-2' : 'bg-surface-2'
-                      }`}>
-                        <span className="font-semibold uppercase tracking-[0.08em] text-muted">
-                          {formatLang(g.datum)}
-                        </span>
-                        <span className="tabular-nums text-muted">
-                          {g.spiele.length} {g.spiele.length === 1 ? 'Spiel' : 'Spiele'}
-                        </span>
-                      </p>
-                      <ul className="divide-y divide-line">
-                        {g.spiele.map((s) => <Zeile key={s.id} s={s} />)}
-                      </ul>
+              {/*
+                Liegt ein Spieltag auf mehreren Tagen, bekommt jeder Tag eine
+                **eigene Karte** mit Abstand dazwischen. Vorher lagen beide Tage
+                in einer Box und waren nur durch eine Zeile getrennt — das ging
+                in der Liste unter.
+              */}
+              {proTag.length > 1 ? (
+                <div className="space-y-3">
+                  {proTag.map((g) => (
+                    <div key={g.datum}>
+                      <div className="app-card overflow-hidden p-0">
+                        <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-2 px-3 py-2">
+                          <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.09em]">
+                            <CalendarDays size={12} className="text-accent" />
+                            {formatLang(g.datum)}
+                          </span>
+                          <span className="tabular-nums text-[10.5px] text-muted">
+                            {g.spiele.length} {g.spiele.length === 1 ? 'Spiel' : 'Spiele'}
+                          </span>
+                        </div>
+                        <ul className="divide-y divide-line">
+                          {g.spiele.map((s) => <Zeile key={s.id} s={s} />)}
+                        </ul>
+                      </div>
                     </div>
-                  ))
-                ) : (
-                  /* Immer offen: kein Klick nötig, um Ergebnisse zu sehen. */
+                  ))}
+                </div>
+              ) : (
+                <div className="app-card overflow-hidden p-0">
+                  {/* Immer offen: kein Klick nötig, um Ergebnisse zu sehen. */}
                   <ul className="divide-y divide-line">
                     {liste.map((s) => <Zeile key={s.id} s={s} />)}
                   </ul>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           );
         })}
