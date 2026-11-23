@@ -192,13 +192,13 @@ export default function StartPage({ konto }: { konto: Konto }) {
                 {naechstes.gast.logo && <img src={naechstes.gast.logo} alt="" className="h-10 w-10 object-contain" />}
                 <span className="text-[15px] font-semibold leading-tight">{naechstes.gast.name}</span>
               </div>
-              <p className="mt-3 text-[13px] text-muted">
+              <p className="mt-3 text-[12px] text-muted">
                 {naechstes.datum ? formatDatum(naechstes.datum) : 'Termin offen'}
                 {naechstes.zeit ? ` · ${naechstes.zeit} Uhr` : ''}
                 {naechstes.spieltag ? ` · ${naechstes.spieltag}. Spieltag` : ''}
               </p>
             </>
-          ) : <p className="mt-2 text-[13px] text-muted">Kein Spiel angesetzt.</p>}
+          ) : <p className="mt-2 text-[12px] text-muted">Kein Spiel angesetzt.</p>}
         </div>
       </section>
 
@@ -289,7 +289,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
                   className="flex items-start gap-3 rounded-xl p-2 transition hover:bg-surface-2"
                 >
                   {n.bild && <img src={n.bild} alt="" className="h-16 w-24 shrink-0 rounded-lg object-cover" loading="lazy" />}
-                  <span className="text-[13.5px] leading-snug">{n.titel}</span>
+                  <span className="text-[12px] leading-snug">{n.titel}</span>
                 </Link>
               </li>
             ))}
@@ -318,7 +318,7 @@ function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[]
             {s.slug ? (
               <Link
                 to={`/spieler/${s.slug}`}
-                className="flex items-baseline gap-2 py-1.5 text-[12.5px] transition hover:text-accent"
+                className="flex items-baseline gap-2 py-1.5 text-[11.5px] transition hover:text-accent"
               >
                 <span className="w-6 shrink-0 tabular-nums text-muted">{s.nummer}</span>
                 <span className="min-w-0 flex-1 truncate">{s.name}</span>
@@ -328,7 +328,7 @@ function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[]
                 </span>
               </Link>
             ) : (
-              <span className="flex items-baseline gap-2 py-1.5 text-[12.5px]">
+              <span className="flex items-baseline gap-2 py-1.5 text-[11.5px]">
                 <span className="w-6 shrink-0 tabular-nums text-muted">{s.nummer}</span>
                 <span className="min-w-0 flex-1 truncate">{s.name}</span>
               </span>

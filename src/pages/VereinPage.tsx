@@ -68,7 +68,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
   return (
     <>
       <section className="app-container pt-6">
-        <Link to="/tabelle" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
+        <Link to="/tabelle" className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
           <ArrowLeft size={14} /> Zurück zur Tabelle
         </Link>
       </section>
@@ -139,7 +139,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
               {naechstes.gast.logo && <img src={naechstes.gast.logo} alt="" className="h-10 w-10 object-contain" />}
               <span className="text-[15px] font-semibold leading-tight">{naechstes.gast.name}</span>
             </div>
-            <p className="mt-3 text-[13px] text-muted">
+            <p className="mt-3 text-[12px] text-muted">
               {naechstes.datum ? formatDatum(naechstes.datum) : 'Termin offen'}
               {naechstes.zeit ? ` · ${naechstes.zeit} Uhr` : ''}
               {naechstes.spieltag ? ` · ${naechstes.spieltag}. Spieltag` : ''}
@@ -154,7 +154,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
             <Activity size={18} className="text-accent" /> Letzte Spiele
           </h2>
           <div className="app-card mt-3 overflow-x-auto p-0">
-            <table className="w-full text-[12.5px]">
+            <table className="w-full text-[11.5px]">
               <thead>
                 <tr>
                   <th className="px-3 py-2 text-left font-semibold">Datum</th>
@@ -232,7 +232,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
                   className="flex items-start gap-3 rounded-xl p-2 transition hover:bg-surface-2"
                 >
                   {n.bild && <img src={n.bild} alt="" className="h-14 w-20 shrink-0 rounded-lg object-cover" loading="lazy" />}
-                  <span className="text-[13px] leading-snug">{n.titel}</span>
+                  <span className="text-[12px] leading-snug">{n.titel}</span>
                 </Link>
               </li>
             ))}
@@ -265,9 +265,9 @@ function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[]
           ].filter(Boolean).join(' · ');
           const inhalt = (
             <>
-              <span className="w-7 shrink-0 text-right text-[13px] font-semibold tabular-nums text-muted">{s.nummer}</span>
+              <span className="w-7 shrink-0 text-right text-[12px] font-semibold tabular-nums text-muted">{s.nummer}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] leading-tight">{s.name}</span>
+                <span className="block truncate text-[12px] leading-tight">{s.name}</span>
                 {werte && <span className="mt-0.5 block text-[10.5px] tabular-nums text-muted">{werte}</span>}
               </span>
               {s.marker && (

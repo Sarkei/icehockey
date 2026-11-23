@@ -35,7 +35,7 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
   return (
     <>
       <section className="app-container pt-6">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
+        <Link to="/" className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
           <ArrowLeft size={14} /> Zurück
         </Link>
       </section>

@@ -142,7 +142,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
           <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <div className="flex min-w-0 flex-col items-end gap-1">
               {heimLogo && <img src={heimLogo} alt="" className="h-11 w-11 object-contain" />}
-              <p className="max-w-full truncate text-[13px] font-semibold leading-tight sm:text-base">{d.heim}</p>
+              <p className="max-w-full truncate text-[12px] font-semibold leading-tight sm:text-base">{d.heim}</p>
               {d.heimKurz && <p className="text-[10px] uppercase tracking-wide text-muted">{d.heimKurz}</p>}
             </div>
             <div className="px-2 text-center">
@@ -153,7 +153,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
             </div>
             <div className="flex min-w-0 flex-col items-start gap-1">
               {gastLogo && <img src={gastLogo} alt="" className="h-11 w-11 object-contain" />}
-              <p className="max-w-full truncate text-[13px] font-semibold leading-tight sm:text-base">{d.gast}</p>
+              <p className="max-w-full truncate text-[12px] font-semibold leading-tight sm:text-base">{d.gast}</p>
               {d.gastKurz && <p className="text-[10px] uppercase tracking-wide text-muted">{d.gastKurz}</p>}
             </div>
           </div>
@@ -164,7 +164,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
               {d.drittel.map((x, i) => (
                 <div key={i} className="text-center">
                   <p className="text-[9.5px] uppercase tracking-wide text-muted">{i + 1}. Drittel</p>
-                  <p className="text-[13px] font-semibold tabular-nums">{x.heim ?? '–'} : {x.gast ?? '–'}</p>
+                  <p className="text-[12px] font-semibold tabular-nums">{x.heim ?? '–'} : {x.gast ?? '–'}</p>
                 </div>
               ))}
             </div>
@@ -220,11 +220,11 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
                       )}
                       <div className="flex items-start gap-2.5">
                         <span className="w-10 shrink-0 text-[11px] tabular-nums text-muted">{t.zeit}</span>
-                        <span className="shrink-0 text-[13px] font-bold tabular-nums">
+                        <span className="shrink-0 text-[12px] font-bold tabular-nums">
                           {t.heim}:{t.gast}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[12.5px] leading-tight">
+                          <p className="text-[11.5px] leading-tight">
                             {t.schuetzeNr && <span className="text-muted">#{t.schuetzeNr} </span>}
                             {t.schuetze}
                           </p>
@@ -264,11 +264,11 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
                       <span className="w-7 shrink-0 text-right text-[12px] font-semibold tabular-nums text-muted">
                         {s.nummer}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[13px]">{s.name}</span>
+                      <span className="min-w-0 flex-1 truncate text-[12px]">{s.name}</span>
                       <span className="shrink-0 text-[10.5px] tabular-nums text-muted">
                         {s.tore} T · {s.assists} A
                       </span>
-                      <span className="w-8 shrink-0 text-right text-[13px] font-bold tabular-nums text-accent">
+                      <span className="w-8 shrink-0 text-right text-[12px] font-bold tabular-nums text-accent">
                         {s.punkte}
                       </span>
                     </li>
@@ -368,8 +368,8 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
         {(d.berichtTitel || d.berichtText) && (
           <section className="app-card mt-4">
             <h2 className="app-section-title">Spielbericht</h2>
-            {d.berichtTitel && <p className="mt-2 text-[14px] font-semibold leading-snug">{d.berichtTitel}</p>}
-            {d.berichtText && <p className="mt-2 text-[13px] leading-relaxed text-muted">{d.berichtText}</p>}
+            {d.berichtTitel && <p className="mt-2 text-[12.5px] font-semibold leading-snug">{d.berichtTitel}</p>}
+            {d.berichtText && <p className="mt-2 text-[12px] leading-relaxed text-muted">{d.berichtText}</p>}
           </section>
         )}
 

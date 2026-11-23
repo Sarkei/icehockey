@@ -141,7 +141,7 @@ export default function EinstellungenPage({
             type="button"
             onClick={() => void testePush()}
             disabled={!userKey.trim() || !token.trim() || speichert}
-            className="mt-3 w-full rounded-full bg-accent px-4 py-2.5 text-[12.5px] font-semibold text-on-accent disabled:opacity-40"
+            className="mt-3 w-full rounded-full bg-accent px-4 py-2.5 text-[11.5px] font-semibold text-on-accent disabled:opacity-40"
           >
             Testnachricht senden
           </button>
@@ -149,7 +149,7 @@ export default function EinstellungenPage({
         </div>
 
         {fehler && (
-          <p className="rounded-xl bg-danger-soft px-3 py-2 text-[12.5px] font-medium text-danger">{fehler}</p>
+          <p className="rounded-xl bg-danger-soft px-3 py-2 text-[11.5px] font-medium text-danger">{fehler}</p>
         )}
         {gespeichert && (
           <p className="flex items-center justify-center gap-1.5 text-[11.5px] font-semibold text-accent">

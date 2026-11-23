@@ -91,7 +91,7 @@ export default function App() {
     <AppShell
       name="Icehockey"
       subtitle={`${LIGA_LABEL[konto.liga] ?? konto.liga} · ${konto.verein_name}`}
-      mark={<span className="text-[13px] font-semibold">{vereinKuerzel}</span>}
+      mark={<span className="text-[12px] font-semibold">{vereinKuerzel}</span>}
       items={NAV}
       active={pfadZuId(ort.pathname)}
       onNavigate={(id) => navigate(ID_ZU_PFAD[id] ?? '/')}

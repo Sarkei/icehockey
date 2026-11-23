@@ -34,7 +34,7 @@ import { zusammenfassen } from './server/zusammenfassung.js';
 import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './server/konten.js';
 import { ladeSpielDetail, spielSlug } from './server/spieldetail';
 import { wappenUrl } from './server/wappen';
-import { pushRouter, sendePushAnNutzer } from './server/push-route';
+import { pushRouter, sendePushAnNutzer, sendeEreignis } from './server/push-route';
 import { requireKonto, pool } from './server/konten.js';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -79,6 +79,7 @@ async function aktualisiere(liga: Liga, was: 'tabelle' | 'spiele' | 'news') {
         await pruefePush(liga, s);
         // Tore laufender Spiele melden (Zwischenstaende vergleichen)
         await pruefeTore(liga, s);
+        await pruefeSpielRahmen(liga, s);
       }
     } else {
       const n = await newsFuer(liga);
@@ -131,6 +132,79 @@ const gemeldet = new Set<string>();
 const letzterStand = new Map<string, string>();
 
 /**
+ * Anpfiff, Vorabend-Erinnerung und Startaufstellung.
+ *
+ * Drei Ereignisse rund um ein Spiel:
+ *   1. **Vorabend**: „Morgen 19:30 gegen X" — rechtzeitig für die Planung.
+ *   2. **Anpfiff**: sobald ein Spiel auf live springt.
+ *   3. **Startaufstellung**: sobald die Aufstellung abrufbar ist.
+ *
+ * Doppelte werden über `sendeEreignis` mit der Spiel-ID als Schlüssel
+ * verhindert — jede der drei Meldungen kommt pro Spiel genau einmal.
+ */
+async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
+  const konten = await holeKontoMitFavorit(liga).catch(() => [] as Konto[]);
+  if (!konten.length) return;
+
+  const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const morgen = new Date(Date.now() + 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+
+  for (const spiel of spiele) {
+    if (spiel.spieltag == null) continue;
+
+    for (const k of konten) {
+      const beteiligt =
+        spiel.heim.name.toLowerCase().includes(k.verein_name.toLowerCase()) ||
+        spiel.gast.name.toLowerCase().includes(k.verein_name.toLowerCase());
+      if (!beteiligt) continue;
+
+      const url = `https://icehockey.nas-timgreen.com/#/spiel/${spiel.id}?heim=${encodeURIComponent(spiel.heim.name)}&gast=${encodeURIComponent(spiel.gast.name)}`;
+      const paarung = `${spiel.heim.name} – ${spiel.gast.name}`;
+
+      // 1. Vorabend
+      if (spiel.datum === morgen && !spiel.beendet) {
+        void sendeEreignis(pool, k.id, 'spiel-morgen', spiel.id, {
+          titel: `Morgen: ${spiel.heim.kurz} – ${spiel.gast.kurz}`,
+          text: `${paarung}${spiel.zeit ? ` um ${spiel.zeit}` : ''}.`,
+          url,
+          tag: `spiel-${spiel.id}`,
+        }).catch(() => undefined);
+      }
+
+      // 2. Anpfiff
+      if (spiel.live) {
+        void sendeEreignis(pool, k.id, 'spiel-anpfiff', spiel.id, {
+          titel: `Anpfiff: ${spiel.heim.kurz} – ${spiel.gast.kurz}`,
+          text: `${paarung} läuft jetzt.`,
+          url,
+          tag: `spiel-${spiel.id}`,
+          dringend: true,
+        }).catch(() => undefined);
+      }
+
+      // 3. Startaufstellung — nur bei laufendem Spiel abrufen, das ist teuer.
+      if (spiel.live) {
+        void (async () => {
+          try {
+            const detail = await ladeSpielDetail(spiel.id, spielSlug(spiel.heim.name, spiel.gast.name));
+            const hatAufstellung = Boolean(detail && Array.isArray((detail as { lineup?: unknown[] }).lineup) && (detail as { lineup?: unknown[] }).lineup!.length);
+            if (!hatAufstellung) return;
+            await sendeEreignis(pool, k.id, 'spiel-aufstellung', spiel.id, {
+              titel: 'Startaufstellung ist da',
+              text: `${paarung} — die Reihen stehen.`,
+              url,
+              tag: `spiel-${spiel.id}`,
+            });
+          } catch {
+            /* Aufstellung noch nicht veröffentlicht */
+          }
+        })();
+      }
+    }
+  }
+}
+
+/**
  * Nach Spielende benachrichtigen — je Konto nur, wenn der Verein beteiligt ist
  * und Pushover hinterlegt ist.
  */
@@ -158,7 +232,21 @@ async function pruefePush(liga: Liga, spiele: Spiel[]) {
       if (!beteiligt) continue;
 
       const titel = `${spiel.heim.kurz} ${spiel.heimTore}:${spiel.gastTore} ${spiel.gast.kurz}`;
-      const text = `${spiel.heim.name} – ${spiel.gast.name} · Spiel beendet`;
+
+      /*
+       * Tabellenplatz nach dem Spiel mitgeben — die eigentliche Information,
+       * die Tim nach einem Spiel sehen will.
+       */
+      let platzText = '';
+      try {
+        const z = CACHE[liga]?.tabelle ?? [];
+        const eigene = z.find((x) => x.team.toLowerCase().includes(k.verein_name.toLowerCase()));
+        if (eigene) platzText = ` · ${eigene.rang}. Platz (${eigene.punkte} Punkte)`;
+      } catch {
+        /* Tabelle noch nicht geladen */
+      }
+
+      const text = `${spiel.heim.name} – ${spiel.gast.name} · Spiel beendet${platzText}`;
       const url = `https://icehockey.nas-timgreen.com/#/spiel/${spiel.id}?heim=${encodeURIComponent(spiel.heim.name)}&gast=${encodeURIComponent(spiel.gast.name)}`;
 
       // Web Push (Gerät angemeldet) — unabhängig von Pushover
@@ -217,13 +305,53 @@ async function pruefeTore(liga: Liga, spiele: Spiel[]) {
         spiel.gast.name.toLowerCase().includes(k.verein_name.toLowerCase());
       if (!beteiligt) continue;
 
-      const titel = `Tor! ${spiel.heim.kurz} ${nh}:${ng} ${spiel.gast.kurz}`;
+      /*
+       * Wer hat getroffen? Der Vergleich der Zwischenstände sagt es:
+       * mehr Heimtore → Heimmannschaft, mehr Gasttore → Gastmannschaft.
+       */
+      const heimTraegt = k.verein_name && spiel.heim.name.toLowerCase().includes(k.verein_name.toLowerCase());
+      const heimHatGetroffen = nh > vh;
+      const gastHatGetroffen = ng > vg;
+
+      /*
+       * Der eigene Verein bekommt ein ausgerufenes „Tooooor!", der Gegner nur
+       * ein knappes „Tor". So sieht Tim am Titel sofort, für wen es fiel —
+       * ohne die Nachricht zu öffnen.
+       */
+      const eigenesTor = (heimHatGetroffen && heimTraegt) || (gastHatGetroffen && !heimTraegt);
+      const titel = eigenesTor
+        ? `Tooooor! ${spiel.heim.kurz} ${nh}:${ng} ${spiel.gast.kurz}`
+        : `Tor ${spiel.heim.kurz} ${nh}:${ng} ${spiel.gast.kurz}`;
+
       const url = `https://icehockey.nas-timgreen.com/#/spiel/${spiel.id}?heim=${encodeURIComponent(spiel.heim.name)}&gast=${encodeURIComponent(spiel.gast.name)}`;
+
+      /*
+       * Torschütze und Zeit aus der Spielseite holen — nur bei einem echten
+       * Tor, nicht bei jedem Takt. Schlägt es fehl (Seite noch nicht
+       * aktualisiert), bleibt der Text beim Spielstand.
+       */
+      let schuetzeText = '';
+      try {
+        const detail = await ladeSpielDetail(spiel.id, spielSlug(spiel.heim.name, spiel.gast.name));
+        const tore = (detail as { tore?: Array<{ heim: number; gast: number; schuetze?: string | null; zeit?: string }> })?.tore ?? [];
+        const letztes = [...tore].reverse().find((t) => t.heim === nh && t.gast === ng);
+        if (letztes?.schuetze) {
+          schuetzeText = `${letztes.zeit ? `${letztes.zeit} · ` : ''}${letztes.schuetze}`;
+        }
+      } catch {
+        /* Spielseite noch nicht aktualisiert */
+      }
+
+      const wer = heimHatGetroffen ? spiel.heim.name : spiel.gast.name;
+      const text = [
+        schuetzeText || wer,
+        `${spiel.heim.name} – ${spiel.gast.name}${spiel.zeit ? ` · ${spiel.zeit}` : ''}`,
+      ].join('\n');
 
       // Spielereignis: geht auch in der Ruhezeit durch.
       await sendePushAnNutzer(pool, k.id, {
         titel,
-        text: `${spiel.heim.name} – ${spiel.gast.name}${spiel.zeit ? ` · ${spiel.zeit}` : ''}`,
+        text,
         url,
         tag: `tor-${spiel.id}`,
         dringend: true,

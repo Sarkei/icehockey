@@ -54,7 +54,7 @@ export default function AuthPage({ onAngemeldet }: { onAngemeldet: (k: Konto) =>
           <h1 className="font-serif text-2xl leading-tight">
             {modus === 'anmelden' ? 'Willkommen zurück' : 'Konto anlegen'}
           </h1>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+          <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
             {modus === 'anmelden'
               ? 'Melde dich an, um deinen Verein, die Tabelle und alle Meldungen zu sehen.'
               : 'Ein Konto reicht — Lieblingsverein und Benachrichtigungen stellst du danach ein.'}
@@ -101,7 +101,7 @@ export default function AuthPage({ onAngemeldet }: { onAngemeldet: (k: Konto) =>
             </label>
 
             {fehler && (
-              <p className="rounded-xl bg-danger-soft px-3 py-2 text-[12.5px] font-medium text-danger">
+              <p className="rounded-xl bg-danger-soft px-3 py-2 text-[11.5px] font-medium text-danger">
                 {fehler}
               </p>
             )}
@@ -115,7 +115,7 @@ export default function AuthPage({ onAngemeldet }: { onAngemeldet: (k: Konto) =>
             </button>
           </form>
 
-          <p className="mt-4 text-center text-[12.5px] text-muted">
+          <p className="mt-4 text-center text-[11.5px] text-muted">
             {modus === 'anmelden' ? 'Noch kein Konto?' : 'Schon dabei?'}{' '}
             <button
               type="button"

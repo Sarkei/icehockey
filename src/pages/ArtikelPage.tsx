@@ -31,7 +31,7 @@ export default function ArtikelPage({ konto }: { konto: Konto }) {
       <section className="app-container pt-6">
         <Link
           to="/news"
-          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-accent"
+          className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent"
         >
           <ArrowLeft size={14} /> Alle Meldungen
         </Link>

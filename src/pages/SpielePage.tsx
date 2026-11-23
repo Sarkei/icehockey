@@ -182,7 +182,7 @@ export default function SpielePage({ konto }: { konto: Konto }) {
             <select
               value={heimFilter}
               onChange={(e) => setHeimFilter(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-[12.5px] outline-none focus:border-accent"
+              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-[11.5px] outline-none focus:border-accent"
             >
               <option value="">Alle</option>
               {teams.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -193,7 +193,7 @@ export default function SpielePage({ konto }: { konto: Konto }) {
             <select
               value={gastFilter}
               onChange={(e) => setGastFilter(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-[12.5px] outline-none focus:border-accent"
+              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-[11.5px] outline-none focus:border-accent"
             >
               <option value="">Alle</option>
               {teams.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -231,7 +231,7 @@ export default function SpielePage({ konto }: { konto: Konto }) {
               */}
               <div className="mb-2 flex items-end justify-between gap-2 px-1">
                 <div className="min-w-0">
-                  <h2 className="flex flex-wrap items-center gap-2 text-[13px] font-bold uppercase tracking-[0.12em]">
+                  <h2 className="flex flex-wrap items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em]">
                     {tag}. Spieltag
                     {istNaechster && (
                       <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[9.5px] font-semibold normal-case tracking-normal text-accent-ink">
@@ -352,7 +352,7 @@ function Zeile({ s }: { s: Spiel }) {
 
           {/* Ergebnis */}
           <span
-            className={`shrink-0 rounded-md px-1.5 py-1 text-[12.5px] font-bold tabular-nums ${
+            className={`shrink-0 rounded-md px-1.5 py-1 text-[11.5px] font-bold tabular-nums ${
               s.live ? 'bg-danger-soft text-danger' : hatErgebnis ? 'bg-surface-2' : 'text-muted'
             }`}
           >
