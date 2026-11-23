@@ -1,177 +1,170 @@
 /**
- * Icehockey-Server.
+ * Icehockey-Server mit Benutzerkonten.
  *
- * Datenquelle ist del-2.org (kostenlos, kein Abo). Der Server hält alles im
- * Speicher und aktualisiert im Hintergrund:
+ * Aufbau:
+ *  - Konten: Registrierung/Login mit JWT, Profil in Postgres (Lieblingsverein, Liga)
+ *  - Daten: drei Ligen, im Speicher zwischengespeichert
+ *  - News: nativer Volltext, Quelle steht nur als Hinweis darunter
+ *  - Pushover: Tore und Spielende je Konto
  *
- *  - Tabelle: alle 10 Minuten
- *  - Spiele/News: alle 5 Minuten
- *  - Live-Spiele: alle 15 Sekunden — aber nur, solange ein Spiel läuft
- *
- * Warum 15 Sekunden, obwohl die Quelle nur im Minutentakt schreibt: Tim will
- * möglichst schnell dran sein, und die Quelle aktualisiert unregelmäßig. Wenn
- * kein Spiel läuft, wird nicht gepollt — das spart Anfragen.
+ * Aktualisierung: Tabelle 10 Min, Spiele 5 Min, live alle 15 s.
  */
 
 import express from 'express';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  ladeTabelle,
-  ladeLiveSpiele,
-  ladeSpielplan,
-  ladeNews,
-  ladeSpielDetail,
+  tabelleFuer,
+  spieleFuer,
+  newsFuer,
+  ladeArtikel,
+  reicheNewsAn,
   rechneLiveTabelle,
-  type TabellenZeile,
+  type Liga,
   type Spiel,
+  type TabellenZeile,
   type News,
-  type SpielDetail,
-} from './server/del2.js';
+} from './server/ligen.js';
 import { pushClient, type PushoverZugang } from './server/pushover.js';
+import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './server/konten.js';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '256kb' }));
 
-/* --------------------------------------------------------------- Speicher */
+/* ---------------------------------------------------------- Zwischenspeicher */
 
-type Cache = {
+type LigaCache = {
   tabelle: TabellenZeile[];
   tabelleStand: number;
   spiele: Spiel[];
   spieleStand: number;
   news: News[];
   newsStand: number;
-  /** Spiel-IDs, für die bereits ein Push rausging (verhindert Doppelmeldungen). */
-  gemeldet: Set<string>;
 };
 
-const cache: Cache = {
-  tabelle: [],
-  tabelleStand: 0,
-  spiele: [],
-  spieleStand: 0,
-  news: [],
-  newsStand: 0,
-  gemeldet: new Set(),
+const CACHE: Record<Liga, LigaCache> = {
+  del2: { tabelle: [], tabelleStand: 0, spiele: [], spieleStand: 0, news: [], newsStand: 0 },
+  del: { tabelle: [], tabelleStand: 0, spiele: [], spieleStand: 0, news: [], newsStand: 0 },
+  nhl: { tabelle: [], tabelleStand: 0, spiele: [], spieleStand: 0, news: [], newsStand: 0 },
 };
 
-/** Laufende Einheiten je Abruf, damit sich Polls nicht überholen. */
-let laedtTabelle = false;
-let laedtSpiele = false;
-let laedtNews = false;
+const laeuft: Record<string, boolean> = {};
 
-async function aktualisiereTabelle() {
-  if (laedtTabelle) return;
-  laedtTabelle = true;
+async function aktualisiere(liga: Liga, was: 'tabelle' | 'spiele' | 'news') {
+  const key = `${liga}:${was}`;
+  if (laeuft[key]) return;
+  laeuft[key] = true;
   try {
-    const t = await ladeTabelle();
-    if (t.length) {
-      cache.tabelle = t;
-      cache.tabelleStand = Date.now();
+    if (was === 'tabelle') {
+      const t = await tabelleFuer(liga);
+      if (t.length) {
+        CACHE[liga].tabelle = t;
+        CACHE[liga].tabelleStand = Date.now();
+      }
+    } else if (was === 'spiele') {
+      const s = await spieleFuer(liga);
+      if (s.length) {
+        CACHE[liga].spiele = s;
+        CACHE[liga].spieleStand = Date.now();
+        await pruefePush(liga, s);
+      }
+    } else {
+      const n = await newsFuer(liga);
+      if (n.length) {
+        // Titel und Bilder aus den Artikeln nachziehen — die Liste allein
+        // liefert nur Slug-Reste.
+        CACHE[liga].news = await reicheNewsAn(liga, n, 6);
+        CACHE[liga].newsStand = Date.now();
+      }
     }
   } catch (e) {
-    console.warn('[tabelle]', e instanceof Error ? e.message : e);
+    console.warn(`[${key}]`, e instanceof Error ? e.message : e);
   } finally {
-    laedtTabelle = false;
+    laeuft[key] = false;
   }
 }
 
-async function aktualisiereSpiele() {
-  if (laedtSpiele) return;
-  laedtSpiele = true;
-  try {
-    const s = await ladeLiveSpiele();
-    if (s.length) {
-      cache.spiele = s;
-      cache.spieleStand = Date.now();
-      await pruefePush(s);
-    }
-  } catch (e) {
-    console.warn('[spiele]', e instanceof Error ? e.message : e);
-  } finally {
-    laedtSpiele = false;
-  }
-}
+/* --------------------------------------------------------------- Pushover */
 
-async function aktualisiereNews() {
-  if (laedtNews) return;
-  laedtNews = true;
-  try {
-    const n = await ladeNews();
-    if (n.length) {
-      cache.news = n;
-      cache.newsStand = Date.now();
-    }
-  } catch (e) {
-    console.warn('[news]', e instanceof Error ? e.message : e);
-  } finally {
-    laedtNews = false;
-  }
-}
-
-/* ------------------------------------------------------------- Pushover */
+const gemeldet = new Set<string>();
 
 /**
- * Nach Spielende eine Benachrichtigung schicken.
- *
- * Nur einmal pro Spiel — der Zeitstempel im `gemeldet`-Set verhindert, dass
- * bei jedem Poll erneut gepusht wird.
+ * Nach Spielende benachrichtigen — je Konto nur, wenn der Verein beteiligt ist
+ * und Pushover hinterlegt ist.
  */
-async function pruefePush(spiele: Spiel[]) {
+async function pruefePush(liga: Liga, spiele: Spiel[]) {
   if (!pushClient.istKonfiguriert()) return;
-  for (const spiel of spiele) {
-    if (!spiel.beendet || spiel.heimTore == null || spiel.gastTore == null) continue;
-    if (cache.gemeldet.has(spiel.id)) continue;
-    cache.gemeldet.add(spiel.id);
-    // Nur Spiele der letzten 3 Stunden melden — beim ersten Start sonst 28 alte Ergebnisse.
-    const zeit = spiel.datum ? new Date(`${spiel.datum}T12:00:00`) : null;
-    if (zeit && Date.now() - zeit.getTime() > 3 * 60 * 60 * 1000) continue;
+  const fertig = spiele.filter((s) => s.beendet && s.heimTore != null && s.gastTore != null);
+  if (!fertig.length) return;
 
-    await pushClient.sende({
-      titel: `${spiel.heim.kurz} ${spiel.heimTore}:${spiel.gastTore} ${spiel.gast.kurz}`,
-      text: `${spiel.heim.name} – ${spiel.gast.name} · Spiel beendet`,
-      url: `https://icehockey.nas-timgreen.com/#/spiel/${spiel.id}`,
-    });
+  const konten = await holeKontoMitFavorit(liga).catch(() => [] as Konto[]);
+  for (const spiel of fertig) {
+    const marke = `${liga}:${spiel.id}`;
+    if (gemeldet.has(marke)) continue;
+    gemeldet.add(marke);
+
+    // Nur Spiele der letzten 3 Stunden — sonst kommen beim Start 28 alte Ergebnisse.
+    if (spiel.datum) {
+      const zeit = new Date(`${spiel.datum}T20:00:00`).getTime();
+      if (Date.now() - zeit > 3 * 60 * 60 * 1000) continue;
+    }
+
+    for (const k of konten) {
+      if (!k.pushover_user || !k.pushover_token || !k.push_aktiv) continue;
+      const beteiligt =
+        spiel.heim.name.toLowerCase().includes(k.verein_name.toLowerCase()) ||
+        spiel.gast.name.toLowerCase().includes(k.verein_name.toLowerCase());
+      if (!beteiligt) continue;
+
+      await pushClient.sende(
+        {
+          titel: `${spiel.heim.kurz} ${spiel.heimTore}:${spiel.gastTore} ${spiel.gast.kurz}`,
+          text: `${spiel.heim.name} – ${spiel.gast.name} · Spiel beendet`,
+          url: 'https://icehockey.nas-timgreen.com/#/spiele',
+        },
+        { userKey: k.pushover_user, appToken: k.pushover_token },
+      );
+    }
   }
 }
 
-/* ------------------------------------------------------------ Endpunkte */
+/* -------------------------------------------------------------- Endpunkte */
 
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,
-    tabelle: cache.tabelle.length,
-    spiele: cache.spiele.length,
-    news: cache.news.length,
-    tabelleStand: cache.tabelleStand,
-    spieleStand: cache.spieleStand,
-    newsStand: cache.newsStand,
+    ligen: Object.fromEntries(
+      Object.entries(CACHE).map(([l, c]) => [
+        l,
+        { tabelle: c.tabelle.length, spiele: c.spiele.length, news: c.news.length },
+      ]),
+    ),
     push: pushClient.istKonfiguriert(),
   });
 });
 
-/** Tabelle, optional schon mit laufenden Spielen hochgerechnet. */
-app.get('/api/tabelle', (req, res) => {
+/** Tabelle, optional live hochgerechnet. */
+app.get('/api/:liga/tabelle', (req, res) => {
+  const liga = ligaAus(req.params.liga);
+  if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
   const live = String(req.query.live ?? '') === '1';
-  if (live) {
-    res.json({
-      zeilen: rechneLiveTabelle(cache.tabelle, cache.spiele),
-      stand: cache.tabelleStand,
-      liveBerechnet: true,
-    });
-    return;
-  }
-  res.json({ zeilen: cache.tabelle, stand: cache.tabelleStand, liveBerechnet: false });
+  const c = CACHE[liga];
+  res.json({
+    zeilen: live ? rechneLiveTabelle(c.tabelle, c.spiele) : c.tabelle,
+    stand: c.tabelleStand,
+    liveBerechnet: live,
+  });
 });
 
-/** Spiele: laufende, beendete und kommende. */
-app.get('/api/spiele', (req, res) => {
+app.get('/api/:liga/spiele', (req, res) => {
+  const liga = ligaAus(req.params.liga);
+  if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
   const nurLive = String(req.query.live ?? '') === '1';
   const verein = String(req.query.verein ?? '').toLowerCase();
-  let liste = cache.spiele;
+  let liste = CACHE[liga].spiele;
   if (nurLive) liste = liste.filter((s) => s.live);
   if (verein) {
     liste = liste.filter(
@@ -182,53 +175,33 @@ app.get('/api/spiele', (req, res) => {
         s.gast.kurz.toLowerCase() === verein,
     );
   }
-  res.json({ spiele: liste, stand: cache.spieleStand });
+  res.json({ spiele: liste, stand: CACHE[liga].spieleStand });
 });
 
-/** News, optional für einen Verein (DEL2-Club-ID). */
-app.get('/api/news', async (req, res) => {
-  const club = Number(req.query.club);
-  if (Number.isFinite(club) && club > 0) {
-    try {
-      res.json({ news: await ladeNews(club, 12), verein: club });
-    } catch (e) {
-      res.json({ news: cache.news, fehler: e instanceof Error ? e.message : 'Fehler' });
-    }
-    return;
+app.get('/api/:liga/news', (req, res) => {
+  const liga = ligaAus(req.params.liga);
+  if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
+  res.json({ news: CACHE[liga].news, stand: CACHE[liga].newsStand });
+});
+
+/** Artikel im Volltext — damit die News in der App gelesen werden können. */
+app.get('/api/:liga/artikel', async (req, res) => {
+  const liga = ligaAus(req.params.liga);
+  if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
+  const url = String(req.query.url ?? '');
+  if (!/^https:\/\/(www\.(del-2\.org|penny-del\.org)|www\.nhl\.com)\//.test(url)) {
+    return res.status(400).json({ fehler: 'Nur Quellen der drei Ligen erlaubt.' });
   }
-  res.json({ news: cache.news, stand: cache.newsStand });
+  const artikel = await ladeArtikel(liga, url);
+  if (!artikel) return res.status(404).json({ fehler: 'Artikel nicht lesbar.' });
+  res.json(artikel);
 });
 
-/** Spielplan für einen Verein. */
-app.get('/api/spielplan', async (req, res) => {
-  const club = Number(req.query.club);
-  try {
-    res.json({ spiele: await ladeSpielplan(Number.isFinite(club) ? club : undefined) });
-  } catch (e) {
-    res.status(500).json({ fehler: e instanceof Error ? e.message : 'Spielplan nicht lesbar.' });
-  }
-});
-
-/** Ein Spiel im Detail (Drittel, Aufstellung, Boxscore). */
-app.get('/api/spiel/:slug', async (req, res) => {
-  try {
-    const detail: SpielDetail | null = await ladeSpielDetail(String(req.params.slug));
-    if (!detail) {
-      res.status(404).json({ fehler: 'Spiel nicht gefunden.' });
-      return;
-    }
-    res.json(detail);
-  } catch (e) {
-    res.status(500).json({ fehler: e instanceof Error ? e.message : 'Spiel nicht lesbar.' });
-  }
-});
-
-/** Pushover-Zugang setzen (kommt aus der App, wird nur im Speicher gehalten). */
+/** Push-Test mit den Keys des angemeldeten Kontos. */
 app.post('/api/push/test', async (req, res) => {
   const zugang = req.body as PushoverZugang;
   if (!zugang?.userKey || !zugang?.appToken) {
-    res.status(400).json({ fehler: 'userKey und appToken angeben.' });
-    return;
+    return res.status(400).json({ fehler: 'userKey und appToken angeben.' });
   }
   const ok = await pushClient.sende(
     { titel: 'Icehockey', text: 'Testnachricht — die Verbindung funktioniert.' },
@@ -237,12 +210,17 @@ app.post('/api/push/test', async (req, res) => {
   res.json({ ok });
 });
 
+function ligaAus(roh: string): Liga | null {
+  return roh === 'del2' || roh === 'del' || roh === 'nhl' ? roh : null;
+}
+
 /* -------------------------------------------------------------- Ausliefern */
+
+app.use('/api/konto', kontoRouter);
 
 const DIST = path.join(HIER, 'dist');
 if (fs.existsSync(DIST)) {
   app.use(express.static(DIST));
-  // Alles, was keine API ist, geht an die Single-Page-App.
   app.get(/^(?!\/api).*/, (_req, res) => {
     res.sendFile(path.join(DIST, 'index.html'));
   });
@@ -252,27 +230,35 @@ if (fs.existsSync(DIST)) {
 
 const MINUTE = 60_000;
 
-/** Prüft, ob gerade ein Spiel läuft. */
-function spielLaeuft(): boolean {
-  return cache.spiele.some((s) => s.live);
-}
-
-// Tabelle: alle 10 Minuten
-setInterval(() => void aktualisiereTabelle(), 10 * MINUTE);
-// Spiele: alle 5 Minuten die Liste, alle 15 Sekunden wenn etwas läuft
-setInterval(() => void aktualisiereSpiele(), 5 * MINUTE);
 setInterval(() => {
-  if (spielLaeuft()) void aktualisiereSpiele();
-}, 15_000);
-// News: alle 10 Minuten
-setInterval(() => void aktualisiereNews(), 10 * MINUTE);
+  for (const l of ['del2', 'del', 'nhl'] as Liga[]) void aktualisiere(l, 'tabelle');
+}, 10 * MINUTE);
 
-// Erster Abruf beim Start, damit die App sofort Daten hat.
-void aktualisiereTabelle();
-void aktualisiereSpiele();
-void aktualisiereNews();
+setInterval(() => {
+  for (const l of ['del2', 'del', 'nhl'] as Liga[]) void aktualisiere(l, 'spiele');
+}, 5 * MINUTE);
+
+setInterval(() => {
+  for (const l of ['del2', 'del', 'nhl'] as Liga[]) {
+    if (CACHE[l].spiele.some((s) => s.live)) void aktualisiere(l, 'spiele');
+  }
+}, 15_000);
+
+setInterval(() => {
+  for (const l of ['del2', 'del', 'nhl'] as Liga[]) void aktualisiere(l, 'news');
+}, 10 * MINUTE);
 
 const PORT = Number(process.env.PORT) || 3000;
-app.listen(PORT, () => {
-  console.log(`[icehockey] laeuft auf Port ${PORT}`);
-});
+
+async function start() {
+  await initKonten();
+  // Erster Abruf, damit die App sofort Daten hat.
+  for (const l of ['del2', 'del', 'nhl'] as Liga[]) {
+    void aktualisiere(l, 'tabelle');
+    void aktualisiere(l, 'spiele');
+    void aktualisiere(l, 'news');
+  }
+  app.listen(PORT, () => console.log(`[icehockey] laeuft auf Port ${PORT}`));
+}
+
+void start();

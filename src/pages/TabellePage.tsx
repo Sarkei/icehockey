@@ -1,142 +1,119 @@
-/**
- * Tabelle mit Umschalter auf die Live-Tabelle.
- *
- * Die Live-Tabelle rechnet laufende Spiele mit ein: der aktuelle Spielstand
- * zählt wie ein Sieg, die Tabelle wird neu sortiert. So sieht man, wie sie
- * aussähe, wenn jetzt Schluss wäre.
- */
+/** Tabelle mit Umschalter auf die Live-Berechnung. */
 
 import { useEffect, useState } from 'react';
 import { Radio, Table2 } from 'lucide-react';
-import { api, ladeEinstellungen, type TabellenZeile } from '../lib/api';
+import { api, LIGA_LABEL, type Konto, type TabellenZeile } from '../lib/api';
 
-export default function TabellePage() {
-  const [einst] = useState(() => ladeEinstellungen());
+export default function TabellePage({ konto }: { konto: Konto }) {
   const [zeilen, setZeilen] = useState<TabellenZeile[]>([]);
   const [live, setLive] = useState(false);
   const [laedt, setLaedt] = useState(true);
-  const [stand, setStand] = useState<number>(0);
+  const [stand, setStand] = useState(0);
 
   useEffect(() => {
-    let abgebrochen = false;
+    let ab = false;
     setLaedt(true);
     api
-      .tabelle(live)
-      .then((r) => {
-        if (abgebrochen) return;
-        setZeilen(r.zeilen ?? []);
-        setStand(r.stand ?? 0);
-      })
+      .tabelle(konto.liga, live)
+      .then((r) => { if (!ab) { setZeilen(r.zeilen ?? []); setStand(r.stand ?? 0); } })
       .catch(() => {})
-      .finally(() => {
-        if (!abgebrochen) setLaedt(false);
-      });
-    return () => {
-      abgebrochen = true;
-    };
-  }, [live]);
+      .finally(() => { if (!ab) setLaedt(false); });
+    return () => { ab = true; };
+  }, [live, konto.liga]);
 
-  // Bei Live-Ansicht alle 15 Sekunden nachziehen
   useEffect(() => {
     if (!live) return;
-    const takt = window.setInterval(() => {
-      void api.tabelle(true).then((r) => setZeilen(r.zeilen ?? [])).catch(() => {});
+    const t = window.setInterval(() => {
+      void api.tabelle(konto.liga, true).then((r) => setZeilen(r.zeilen ?? [])).catch(() => {});
     }, 15_000);
-    return () => window.clearInterval(takt);
-  }, [live]);
+    return () => window.clearInterval(t);
+  }, [live, konto.liga]);
 
-  const eigener = einst.vereinName.toLowerCase();
+  const eigener = konto.verein_name.toLowerCase();
 
   return (
-    <div className="space-y-3">
-      <div className="flex gap-1.5">
-        <button
-          type="button"
-          onClick={() => setLive(false)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition ${
-            !live
-              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
-              : 'border-[var(--line)] text-[var(--muted)]'
-          }`}
-        >
-          <Table2 size={13} /> Tabelle
-        </button>
-        <button
-          type="button"
-          onClick={() => setLive(true)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition ${
-            live
-              ? 'border-[var(--danger)] bg-[var(--danger)] text-white'
-              : 'border-[var(--line)] text-[var(--muted)]'
-          }`}
-        >
-          <Radio size={13} /> Live-Tabelle
-        </button>
-      </div>
-
-      {live && (
-        <p className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-[11px] leading-relaxed text-[var(--muted)]">
-          Laufende Spiele sind mit dem aktuellen Stand eingerechnet — Sieg zählt 3 Punkte.
-          Aktualisiert alle 15 Sekunden.
-        </p>
-      )}
-
-      {laedt ? (
-        <p className="py-12 text-center text-sm text-[var(--muted)]">Tabelle wird geladen …</p>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-          <table className="w-full text-[12px]">
-            <thead className="bg-[var(--surface-2)] text-[9.5px] uppercase tracking-[0.08em] text-[var(--muted)]">
-              <tr>
-                <th className="px-2 py-2 text-left font-semibold">#</th>
-                <th className="px-2 py-2 text-left font-semibold">Team</th>
-                <th className="px-1.5 py-2 text-right font-semibold">Sp</th>
-                <th className="px-1.5 py-2 text-right font-semibold">T</th>
-                <th className="px-1.5 py-2 text-right font-semibold">GT</th>
-                <th className="px-1.5 py-2 text-right font-semibold">+/-</th>
-                <th className="px-2 py-2 text-right font-semibold">P</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--line)]">
-              {zeilen.map((z) => {
-                const ich = z.team.toLowerCase() === eigener;
-                const rang = live ? z.liveRang ?? z.rang : z.rang;
-                const punkte = live ? z.livePunkte ?? z.punkte : z.punkte;
-                const delta = live ? (z.livePunkte ?? z.punkte) - z.punkte : 0;
-                return (
-                  <tr key={z.kurz || z.team} className={ich ? 'bg-[var(--accent-soft)]' : undefined}>
-                    <td className="px-2 py-1.5 tabular-nums text-[var(--muted)]">{rang}</td>
-                    <td className={`px-2 py-1.5 ${ich ? 'font-semibold' : ''}`}>
-                      <span className="truncate">{z.team}</span>
-                    </td>
-                    <td className="px-1.5 py-1.5 text-right tabular-nums">{z.spiele}</td>
-                    <td className="px-1.5 py-1.5 text-right tabular-nums">{z.tore}</td>
-                    <td className="px-1.5 py-1.5 text-right tabular-nums">{z.gegentore}</td>
-                    <td className="px-1.5 py-1.5 text-right tabular-nums text-[var(--muted)]">
-                      {z.diff > 0 ? '+' : ''}
-                      {z.diff}
-                    </td>
-                    <td className="px-2 py-1.5 text-right font-semibold tabular-nums">
-                      {punkte}
-                      {delta > 0 && (
-                        <span className="ml-1 text-[9.5px] font-bold text-[var(--accent)]">
-                          +{delta}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+    <>
+      <header className="app-hero">
+        <div className="app-container">
+          <p className="app-badge">
+            <span className="app-badge__dot" />
+            {live ? 'Live-Berechnung' : LIGA_LABEL[konto.liga]}
+          </p>
+          <h1 className="app-title">Tabelle</h1>
+          <p className="app-lede">
+            {live
+              ? 'Laufende Spiele sind mit dem aktuellen Stand eingerechnet — Sieg zählt drei Punkte.'
+              : 'Der aktuelle Stand. Umschalten auf live zeigt die Tabelle, wenn jetzt Schluss wäre.'}
+          </p>
         </div>
-      )}
+      </header>
 
-      {stand > 0 && (
-        <p className="text-[10.5px] text-[var(--muted)]">
-          Stand: {new Date(stand).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-        </p>
-      )}
-    </div>
+      <section className="app-container pb-4">
+        <div className="flex gap-1.5">
+          <button type="button" onClick={() => setLive(false)} className={`app-tab${!live ? ' is-active' : ''}`}>
+            <Table2 size={13} className="mr-1 inline" /> Tabelle
+          </button>
+          <button type="button" onClick={() => setLive(true)} className={`app-tab${live ? ' is-active' : ''}`}>
+            <Radio size={13} className="mr-1 inline" /> Live
+          </button>
+        </div>
+      </section>
+
+      <section className="app-container pb-12">
+        {laedt ? (
+          <p className="app-card text-sm text-muted">Tabelle wird geladen …</p>
+        ) : (
+          <div className="app-card overflow-x-auto p-0">
+            <table className="w-full text-[12.5px]">
+              <thead className="bg-surface-2 text-[9.5px] uppercase tracking-[0.08em] text-muted">
+                <tr>
+                  <th className="px-3 py-2.5 text-left font-semibold">#</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">Club</th>
+                  <th className="px-2 py-2.5 text-right font-semibold">Sp</th>
+                  <th className="px-2 py-2.5 text-right font-semibold">T</th>
+                  <th className="px-2 py-2.5 text-right font-semibold">GT</th>
+                  <th className="px-2 py-2.5 text-right font-semibold">+/-</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">P</th>
+                </tr>
+              </thead>
+              <tbody>
+                {zeilen.map((z) => {
+                  const ich = z.team.toLowerCase().includes(eigener);
+                  const rang = live ? z.liveRang ?? z.rang : z.rang;
+                  const punkte = live ? z.livePunkte ?? z.punkte : z.punkte;
+                  const delta = live ? (z.livePunkte ?? z.punkte) - z.punkte : 0;
+                  return (
+                    <tr key={z.kurz || z.team} className={`border-t border-line${ich ? ' app-row--ich' : ''}`}>
+                      <td className="px-3 py-2 tabular-nums text-muted">{rang}</td>
+                      <td className={`px-2 py-2 ${ich ? 'font-semibold' : ''}`}>
+                        <span className="flex items-center gap-2">
+                          {z.logo && <img src={z.logo} alt="" className="h-5 w-5 shrink-0 object-contain" loading="lazy" />}
+                          <span className="min-w-0 truncate">{z.team}</span>
+                        </span>
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums">{z.spiele}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{z.tore || '—'}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{z.gegentore || '—'}</td>
+                      <td className="px-2 py-2 text-right tabular-nums text-muted">
+                        {z.diff > 0 ? '+' : ''}{z.diff}
+                      </td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                        {punkte}
+                        {delta > 0 && <span className="ml-1 text-[9.5px] font-bold text-accent">+{delta}</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {stand > 0 && (
+          <p className="mt-3 text-[10.5px] text-muted">
+            Stand: {new Date(stand).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+          </p>
+        )}
+      </section>
+    </>
   );
 }

@@ -1,168 +1,159 @@
 /**
- * Einstellungen: Liga, Lieblingsverein und Pushover.
- *
- * Alles bleibt im Browser (localStorage) — es gibt keine Konten. Die
- * Pushover-Keys gehen nur beim Test und beim Server-Push an den Server.
+ * Einstellungen: Liga und Lieblingsverein als Auswahllisten, Pushover-Zugang.
+ * Alles wird im Konto gespeichert, damit es auf jedem Gerät gilt.
  */
 
 import { useState } from 'react';
-import { Bell, Check, Globe, Star } from 'lucide-react';
-import {
-  api,
-  ladeEinstellungen,
-  speichereEinstellungen,
-  type Einstellungen,
-  type Liga,
-} from '../lib/api';
+import { Bell, Check, Globe } from 'lucide-react';
+import { api, LIGA_LABEL, VEREINE, type Konto, type Liga } from '../lib/api';
 
-const LIGEN: Array<{ id: Liga; label: string; hinweis: string }> = [
-  { id: 'del2', label: 'DEL2', hinweis: 'Zweite Liga — volle Daten' },
-  { id: 'del', label: 'DEL', hinweis: 'Erste Liga — Quelle folgt' },
-  { id: 'nhl', label: 'NHL', hinweis: 'Nordamerika — Quelle folgt' },
-];
-
-/** Bekannte DEL2-Vereine für die Auswahl. */
-const VEREINE: Array<{ id: number; name: string }> = [
-  { id: 44, name: 'Starbulls Rosenheim' },
-  { id: 16, name: 'Eisbären Regensburg' },
-  { id: 3, name: 'Dresdner Eislöwen' },
-  { id: 212, name: 'Blue Devils Weiden' },
-  { id: 213, name: 'Düsseldorfer EG' },
-  { id: 14, name: 'Bietigheim Steelers' },
-];
-
-export default function EinstellungenPage() {
-  const [e, setE] = useState<Einstellungen>(() => ladeEinstellungen());
+export default function EinstellungenPage({
+  konto,
+  onKonto,
+}: {
+  konto: Konto;
+  onKonto: (k: Konto) => void;
+}) {
+  const [speichert, setSpeichert] = useState(false);
   const [gespeichert, setGespeichert] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
   const [pushStatus, setPushStatus] = useState<string | null>(null);
 
-  const setzen = (teil: Partial<Einstellungen>) => {
-    const neu = { ...e, ...teil };
-    setE(neu);
-    speichereEinstellungen(neu);
-    setGespeichert(true);
-    window.setTimeout(() => setGespeichert(false), 1500);
+  const [userKey, setUserKey] = useState(konto.pushover_user ?? '');
+  const [token, setToken] = useState(konto.pushover_token ?? '');
+
+  const sichere = async (teil: Record<string, unknown>) => {
+    setSpeichert(true);
+    setFehler(null);
+    try {
+      const r = await api.speichern(teil);
+      onKonto(r.konto);
+      setGespeichert(true);
+      window.setTimeout(() => setGespeichert(false), 1500);
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : 'Speichern fehlgeschlagen.');
+    } finally {
+      setSpeichert(false);
+    }
   };
 
   const testePush = async () => {
     setPushStatus('wird gesendet …');
     try {
-      const r = await api.pushTest(e.pushoverUser.trim(), e.pushoverToken.trim());
+      await sichere({ pushoverUser: userKey.trim(), pushoverToken: token.trim(), pushAktiv: true });
+      const r = await api.pushTest(userKey.trim(), token.trim());
       setPushStatus(r.ok ? 'Testnachricht angekommen ✓' : 'Fehlgeschlagen — Keys prüfen');
     } catch {
-      setPushStatus('Fehlgeschlagen — Server nicht erreichbar');
+      setPushStatus('Fehlgeschlagen');
     }
   };
 
+  const vereine = VEREINE[konto.liga] ?? [];
+
   return (
-    <div className="space-y-3">
-      {/* Liga */}
-      <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
-        <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-          <Globe size={12} /> Liga
-        </p>
-        <div className="space-y-1.5">
-          {LIGEN.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              onClick={() => setzen({ liga: l.id })}
-              className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${
-                e.liga === l.id
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                  : 'border-[var(--line)]'
-              }`}
-            >
-              <span>
-                <span className="block text-[13px] font-semibold">{l.label}</span>
-                <span className="block text-[10.5px] text-[var(--muted)]">{l.hinweis}</span>
-              </span>
-              {e.liga === l.id && <Check size={15} className="shrink-0 text-[var(--accent)]" />}
-            </button>
-          ))}
+    <>
+      <header className="app-hero">
+        <div className="app-container">
+          <p className="app-badge">
+            <span className="app-badge__dot" />
+            {konto.email}
+          </p>
+          <h1 className="app-title">Einstellungen</h1>
+          <p className="app-lede">
+            Liga, Lieblingsverein und Benachrichtigungen — gilt für dein Konto auf jedem Gerät.
+          </p>
         </div>
-        {e.liga !== 'del2' && (
-          <p className="mt-2 rounded-lg bg-[var(--warn-soft)] px-2.5 py-2 text-[10.5px] leading-relaxed text-[var(--warn)]">
-            Für {e.liga.toUpperCase()} ist noch keine Datenquelle angebunden. Die App zeigt weiter
-            DEL2-Daten, bis die Quelle ergänzt ist.
+      </header>
+
+      <section className="app-container space-y-4 pb-12">
+        {/* Liga */}
+        <div className="app-card">
+          <p className="app-label"><Globe size={12} /> Liga</p>
+          <select
+            value={konto.liga}
+            onChange={(e) => {
+              const liga = e.target.value as Liga;
+              const ersterVerein = VEREINE[liga][0];
+              void sichere({
+                liga,
+                vereinName: ersterVerein.name,
+                vereinId: ersterVerein.id ?? null,
+              });
+            }}
+            className="mt-2 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-accent"
+          >
+            {(Object.keys(LIGA_LABEL) as Liga[]).map((l) => (
+              <option key={l} value={l}>{LIGA_LABEL[l]}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Lieblingsverein als Dropdown */}
+        <div className="app-card">
+          <p className="app-label">Lieblingsverein</p>
+          <select
+            value={konto.verein_name}
+            onChange={(e) => {
+              const v = vereine.find((x) => x.name === e.target.value);
+              void sichere({ vereinName: e.target.value, vereinId: v?.id ?? null });
+            }}
+            className="mt-2 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-accent"
+          >
+            {vereine.map((v) => (
+              <option key={v.name} value={v.name}>{v.name}</option>
+            ))}
+          </select>
+          <p className="mt-2 text-[11px] leading-relaxed text-muted">
+            Bestimmt Startseite, Hervorhebung in der Tabelle und welche Spiele als Push kommen.
+          </p>
+        </div>
+
+        {/* Pushover */}
+        <div className="app-card">
+          <p className="app-label"><Bell size={12} /> Benachrichtigungen (Pushover)</p>
+          <p className="mt-2 text-[12px] leading-relaxed text-muted">
+            Pushover schickt Spielenden aufs Handy. Beide Werte stehen in deinem Pushover-Konto.
+          </p>
+
+          <label className="mt-3 block">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">User Key</span>
+            <input
+              value={userKey}
+              onChange={(e) => setUserKey(e.target.value)}
+              placeholder="u…"
+              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[12px] outline-none focus:border-accent"
+            />
+          </label>
+          <label className="mt-2 block">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">App-Token</span>
+            <input
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder="a…"
+              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[12px] outline-none focus:border-accent"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={() => void testePush()}
+            disabled={!userKey.trim() || !token.trim() || speichert}
+            className="mt-3 w-full rounded-full bg-accent px-4 py-2.5 text-[12.5px] font-semibold text-on-accent disabled:opacity-40"
+          >
+            Testnachricht senden
+          </button>
+          {pushStatus && <p className="mt-2 text-[11.5px] font-semibold text-muted">{pushStatus}</p>}
+        </div>
+
+        {fehler && (
+          <p className="rounded-xl bg-danger-soft px-3 py-2 text-[12.5px] font-medium text-danger">{fehler}</p>
+        )}
+        {gespeichert && (
+          <p className="flex items-center justify-center gap-1.5 text-[11.5px] font-semibold text-accent">
+            <Check size={13} /> gespeichert
           </p>
         )}
       </section>
-
-      {/* Lieblingsverein */}
-      <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
-        <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-          <Star size={12} /> Lieblingsverein
-        </p>
-        <ul className="divide-y divide-[var(--line)]">
-          {VEREINE.map((v) => (
-            <li key={v.id}>
-              <button
-                type="button"
-                onClick={() => setzen({ vereinId: v.id, vereinName: v.name })}
-                className="flex w-full items-center justify-between gap-2 py-2 text-left"
-              >
-                <span className="text-[13px]">{v.name}</span>
-                {e.vereinId === v.id && <Check size={15} className="shrink-0 text-[var(--accent)]" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Pushover */}
-      <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
-        <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-          <Bell size={12} /> Benachrichtigungen (Pushover)
-        </p>
-        <p className="mb-3 text-[11px] leading-relaxed text-[var(--muted)]">
-          Pushover schickt Tore und Spielenden aufs Handy. Beide Werte stehen in deinem
-          Pushover-Konto unter „Your User Key" und in der angelegten Anwendung.
-        </p>
-
-        <label className="block">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
-            User Key
-          </span>
-          <input
-            value={e.pushoverUser}
-            onChange={(ev) => setzen({ pushoverUser: ev.target.value })}
-            placeholder="u…"
-            className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 font-mono text-[12px] outline-none focus:border-[var(--accent)]"
-          />
-        </label>
-
-        <label className="mt-2 block">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
-            App-Token
-          </span>
-          <input
-            value={e.pushoverToken}
-            onChange={(ev) => setzen({ pushoverToken: ev.target.value })}
-            placeholder="a…"
-            className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 font-mono text-[12px] outline-none focus:border-[var(--accent)]"
-          />
-        </label>
-
-        <button
-          type="button"
-          onClick={() => void testePush()}
-          disabled={!e.pushoverUser.trim() || !e.pushoverToken.trim()}
-          className="mt-3 w-full rounded-xl bg-[var(--accent)] px-3 py-2 text-[12px] font-semibold text-[var(--on-accent)] disabled:opacity-40"
-        >
-          Testnachricht senden
-        </button>
-
-        {pushStatus && (
-          <p className="mt-2 text-[11px] font-semibold text-[var(--muted)]">{pushStatus}</p>
-        )}
-      </section>
-
-      {gespeichert && (
-        <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[var(--accent)]">
-          <Check size={13} /> gespeichert
-        </p>
-      )}
-    </div>
+    </>
   );
 }

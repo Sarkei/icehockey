@@ -1,5 +1,23 @@
 # TODO — Icehockey-App (DEL2/DEL/NHL)
 
+## NEUAUFBAU 2.0 (23.11.2026, Tim)
+„Inhalt nicht gut, nicht liebevoll. Mach die App komplett anders. Anmeldung mit
+Benutzerkonto, damit mehrere sie nutzen können. Scrape Bilder von der DEL2 für
+alles. Mach es so schön, dass man die App gerne benutzt."
+
+### Bilder — geprüft und verfügbar
+- **Team-Logos:** `https://assets.holema.de/core/image/<ID>`, 14 Stück, alle Clubs.
+  IDs aus dem HTML ziehen → Tabelle Club → Logo-ID.
+- **News-Bilder:** `/media/news/1200/<name>.jpg`, auch als `og:image` im Artikel.
+- **KEINE Spielerfotos** — die Seiten haben nur Logos.
+
+### Pakete
+1. [ ] Benutzerkonten: Registrierung, Login, JWT, Postgres, Favorit je Konto
+2. [ ] Logo-Scraper: Club → Logo-URL, in Tabelle und Spiele einbauen
+3. [ ] News-Bilder über og:image, in der Liste zeigen
+4. [ ] Design neu: Hero mit Vereinslogo, große Karten, Bilder, Live-Karte
+5. [ ] Deploy, Route icehockey.nas-timgreen.com bleibt
+
 ## Ziel
 Eine Web-App, die Tims DEL2-App und Starbulls-App ersetzt: Lieblingsverein im Profil,
 Startseite mit allem zum Verein, Live-Board bei Spieltagen, Tabellen mit Live-Umschaltung,
