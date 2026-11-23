@@ -170,18 +170,16 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                               Rang plus Farbstreifen ihrer Zone. Die Form
                               unterscheidet, nicht nur der Farbton.
                             */}
-                            {zone === 'heimrecht' ? (
-                              <span className="rang-chip">{rang}</span>
+                            {/*
+                              Jeder Rang ist ein farbiges Abzeichen in der Farbe
+                              seiner Zone. Heimrecht ist gefüllt, Playoffs
+                              zart hinterlegt mit Rahmen — bei voller Füllung
+                              wären sich die beiden Grüntöne zu ähnlich.
+                            */}
+                            {zone ? (
+                              <span className={`rang-chip rang-chip--${zone}`}>{rang}</span>
                             ) : (
-                              <>
-                                {zone && (
-                                  <span
-                                    className="rang-streifen"
-                                    style={{ background: ZONEN[zone].farbe }}
-                                  />
-                                )}
-                                <span className="rang-zahl">{rang}</span>
-                              </>
+                              <span className="rang-zahl">{rang}</span>
                             )}
                           </span>
                         </td>
@@ -278,20 +276,13 @@ export default function TabellePage({ konto }: { konto: Konto }) {
           <div className="app-card mt-3">
             <p className="app-label mb-2">Was die Markierungen bedeuten</p>
             <ul className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-              <li className="flex items-center gap-2 text-[11.5px]">
-                <span className="rang-chip rang-chip--klein">1</span>
-                <span className="min-w-0 flex-1">Playoffs mit Heimrecht</span>
-                <span className="shrink-0 text-muted">Plätze 1–4</span>
-              </li>
-              {(Object.keys(ZONEN) as Zone[])
-                .filter((k) => k !== 'heimrecht')
-                .map((k) => (
-                  <li key={k} className="flex items-center gap-2 text-[11.5px]">
-                    <span className="legende-streifen" style={{ background: ZONEN[k].farbe }} />
-                    <span className="min-w-0 flex-1">{ZONEN[k].label}</span>
-                    <span className="shrink-0 text-muted">{ZONEN[k].hinweis}</span>
-                  </li>
-                ))}
+              {(Object.keys(ZONEN) as Zone[]).map((k) => (
+                <li key={k} className="flex items-center gap-2 text-[11.5px]">
+                  <span className={`rang-chip rang-chip--klein rang-chip--${k}`}>1</span>
+                  <span className="min-w-0 flex-1">{ZONEN[k].label}</span>
+                  <span className="shrink-0 text-muted">{ZONEN[k].hinweis}</span>
+                </li>
+              ))}
             </ul>
             <p className="mt-2.5 border-t border-line pt-2 text-[10.5px] leading-relaxed text-muted">
               Plätze 1–10 und der Playdown-Sieger halten die Klasse. Der Verlierer der zweiten
