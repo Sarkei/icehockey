@@ -1,19 +1,21 @@
 /**
- * Spiele in drei Kategorien, gruppiert nach Spieltag, mit Team-Filtern.
+ * Spiele: eine Box je Spieltag, darüber der Spieltag als Überschrift.
+ *
+ * Tim wollte die Kategorien (nächster/zukünftig/vergangen) nicht mehr — stattdessen
+ * sieht man beim Scrollen direkt, welcher Spieltag kommt und wo man steht.
+ * Zeigt standardmäßig beim aktuellen Spieltag, ältere Tage sind aufklappbar.
  */
 
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Radio } from 'lucide-react';
 import { api, LIGA_LABEL, type Konto, type Spiel } from '../lib/api';
 
-type Kategorie = 'naechste' | 'zukuenftig' | 'vergangen';
-
 export default function SpielePage({ konto }: { konto: Konto }) {
   const [spiele, setSpiele] = useState<Spiel[]>([]);
   const [laedt, setLaedt] = useState(true);
-  const [kat, setKat] = useState<Kategorie>('naechste');
   const [heimFilter, setHeimFilter] = useState('');
   const [gastFilter, setGastFilter] = useState('');
+  const [offen, setOffen] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     let ab = false;
@@ -29,90 +31,53 @@ export default function SpielePage({ konto }: { konto: Konto }) {
     return () => { ab = true; window.clearInterval(t); };
   }, [konto.liga]);
 
-  /** Alle Teamnamen für die Auswahllisten. */
   const teams = useMemo(() => {
     const s = new Set<string>();
-    for (const x of spiele) {
-      s.add(x.heim.name);
-      s.add(x.gast.name);
-    }
+    for (const x of spiele) { s.add(x.heim.name); s.add(x.gast.name); }
     return [...s].sort((a, b) => a.localeCompare(b, 'de'));
   }, [spiele]);
 
-  /** Spiele nach Filter, Kategorie und Spieltag gruppieren. */
-  const gruppen = useMemo(() => {
+  /** Spieltage in Reihenfolge, gefiltert. */
+  const tage = useMemo(() => {
     const gefiltert = spiele.filter((s) => {
       if (heimFilter && s.heim.name !== heimFilter) return false;
       if (gastFilter && s.gast.name !== gastFilter) return false;
       return true;
     });
-
-    const mitDatum = gefiltert.filter((s) => s.datum);
-    const sortiert = [...mitDatum].sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
-    const offen = sortiert.filter((s) => !s.beendet && !s.live);
-    const gespielt = sortiert.filter((s) => s.beendet || s.live).reverse();
-
-    // „Nächste": nur der nächste anstehende Spieltag
-    let auswahl: Spiel[] = [];
-    if (kat === 'naechste') {
-      const naechsterTag = offen[0]?.spieltag ?? null;
-      auswahl = naechsterTag != null ? offen.filter((s) => s.spieltag === naechsterTag) : offen.slice(0, 9);
-      // Läuft gerade etwas, das zuerst zeigen
-      const live = sortiert.filter((s) => s.live);
-      if (live.length) auswahl = [...live, ...auswahl];
-    } else if (kat === 'zukuenftig') {
-      auswahl = offen;
-    } else {
-      auswahl = gespielt;
+    const karte = new Map<number, Spiel[]>();
+    for (const s of gefiltert) {
+      if (s.spieltag == null) continue;
+      if (!karte.has(s.spieltag)) karte.set(s.spieltag, []);
+      karte.get(s.spieltag)!.push(s);
     }
+    return [...karte.entries()]
+      .map(([tag, liste]) => ({
+        tag,
+        liste: liste.sort((a, b) => String(a.datum).localeCompare(String(b.datum))),
+        datum: liste.find((s) => s.datum)?.datum ?? null,
+        // Aktuell = der erste Tag mit einem nicht beendeten Spiel
+        aktuell: liste.some((s) => !s.beendet),
+        gespielt: liste.every((s) => s.beendet),
+      }))
+      .sort((a, b) => a.tag - b.tag);
+  }, [spiele, heimFilter, gastFilter]);
 
-    // Nach Spieltag gruppieren
-    const karte = new Map<string, Spiel[]>();
-    for (const s of auswahl) {
-      const key = s.spieltag != null ? `Spieltag ${s.spieltag}` : 'Ohne Spieltag';
-      if (!karte.has(key)) karte.set(key, []);
-      karte.get(key)!.push(s);
-    }
+  /** Der Spieltag, der als nächstes ansteht. */
+  const naechsterTag = tage.find((t) => t.aktuell)?.tag ?? null;
+  const letzterGespielter = [...tage].reverse().find((t) => t.gespielt)?.tag ?? null;
 
-    const eintraege = [...karte.entries()];
-    if (kat === 'vergangen') eintraege.reverse();
-    return eintraege;
-  }, [spiele, kat, heimFilter, gastFilter]);
+  if (laedt) {
+    return (
+      <>
+        <SpieleKopf konto={konto} />
+        <p className="app-container pb-12 text-sm text-muted">Spiele werden geladen …</p>
+      </>
+    );
+  }
 
   return (
     <>
-      <header className="app-hero">
-        <div className="app-container">
-          <p className="app-badge">
-            <span className="app-badge__dot" />
-            {LIGA_LABEL[konto.liga]}
-          </p>
-          <h1 className="app-title">Spiele</h1>
-          <p className="app-lede">
-            Spieltag für Spieltag — filterbar nach Heim- und Auswärtsmannschaft.
-          </p>
-        </div>
-      </header>
-
-      {/* Kategorien */}
-      <section className="app-container pb-3">
-        <div className="flex flex-wrap gap-1.5">
-          {([
-            ['naechste', 'Nächste Spiele'],
-            ['zukuenftig', 'Zukünftig'],
-            ['vergangen', 'Vergangen'],
-          ] as Array<[Kategorie, string]>).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setKat(id)}
-              className={`app-tab${kat === id ? ' is-active' : ''}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </section>
+      <SpieleKopf konto={konto} />
 
       {/* Filter */}
       <section className="app-container pb-5">
@@ -151,33 +116,87 @@ export default function SpielePage({ konto }: { konto: Konto }) {
         )}
       </section>
 
-      {/* Liste */}
-      <section className="app-container space-y-4 pb-12">
-        {laedt ? (
-          <p className="app-card text-sm text-muted">Spiele werden geladen …</p>
-        ) : gruppen.length === 0 ? (
+      {/* Spieltags-Boxen */}
+      <section className="app-container space-y-5 pb-12">
+        {tage.length === 0 && (
           <p className="app-card text-sm text-muted">Keine Spiele für diese Auswahl.</p>
-        ) : (
-          gruppen.map(([titel, liste]) => (
-            <details key={titel} className="app-card p-0" open={kat !== 'zukuenftig' || gruppen.length < 4}>
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3">
-                <span className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-muted">
-                  {titel}
-                </span>
-                <span className="flex items-center gap-2 text-[11px] text-muted">
-                  {liste[0]?.datum ? formatKurz(liste[0].datum) : ''}
-                  <span className="rounded-full bg-surface-2 px-2 py-0.5">{liste.length}</span>
-                  <ChevronDown size={13} />
-                </span>
-              </summary>
-              <ul className="divide-y divide-line border-t border-line">
-                {liste.map((s) => <Zeile key={s.id} s={s} />)}
-              </ul>
-            </details>
-          ))
         )}
+
+        {tage.map(({ tag, liste, datum, aktuell, gespielt }) => {
+          const istNaechster = tag === naechsterTag;
+          const istLetzter = tag === letzterGespielter;
+          // Standardmäßig offen: der nächste und der zuletzt gespielte Spieltag.
+          const aufgeklappt = offen.has(tag) || istNaechster || istLetzter;
+
+          return (
+            <div key={tag}>
+              {/* Überschrift über der Box */}
+              <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
+                <h2 className="text-[13px] font-bold uppercase tracking-[0.12em]">
+                  {tag}. Spieltag
+                  {istNaechster && (
+                    <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[9.5px] font-semibold normal-case tracking-normal text-accent-ink">
+                      als Nächstes
+                    </span>
+                  )}
+                </h2>
+                <span className="text-[11px] tabular-nums text-muted">
+                  {datum ? formatKurz(datum) : ''} · {liste.length} Spiele
+                </span>
+              </div>
+
+              <div className="app-card overflow-hidden p-0">
+                <button
+                  type="button"
+                  onClick={() => setOffen((alt) => {
+                    const neu = new Set(alt);
+                    if (neu.has(tag)) neu.delete(tag);
+                    else neu.add(tag);
+                    return neu;
+                  })}
+                  className="flex w-full items-center justify-between gap-2 px-4 py-2 text-[11.5px] font-semibold text-muted transition hover:bg-surface-2"
+                >
+                  <span>{aufgeklappt ? 'Ausblenden' : 'Alle anzeigen'}</span>
+                  <ChevronDown
+                    size={13}
+                    className={`transition-transform ${aufgeklappt ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {aufgeklappt && (
+                  <ul className="divide-y divide-line border-t border-line">
+                    {liste.map((s) => <Zeile key={s.id} s={s} />)}
+                  </ul>
+                )}
+
+                {!aufgeklappt && (
+                  <p className="border-t border-line px-4 py-2 text-[11.5px] text-muted">
+                    {gespielt ? 'Gespielt' : 'Angesetzt'} — zum Anzeigen aufklappen.
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </section>
     </>
+  );
+}
+
+function SpieleKopf({ konto }: { konto: Konto }) {
+  return (
+    <header className="app-hero">
+      <div className="app-container">
+        <p className="app-badge">
+          <span className="app-badge__dot" />
+          {LIGA_LABEL[konto.liga]}
+        </p>
+        <h1 className="app-title">Spiele</h1>
+        <p className="app-lede">
+          Spieltag für Spieltag — filterbar nach Heim- und Auswärtsmannschaft.
+        </p>
+      </div>
+    </header>
   );
 }
 

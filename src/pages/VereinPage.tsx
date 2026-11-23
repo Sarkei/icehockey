@@ -1,17 +1,26 @@
-/** Vereinsseite: Kader, Spiele und Tabellenplatz eines Clubs. */
+/**
+ * Vereinsseite — derselbe Umfang wie die Startseite des Lieblingsvereins:
+ * Kennzahlen, nächstes Spiel, letzte Spiele, Kader und Meldungen.
+ *
+ * Erreichbar über jeden Eintrag in der Tabelle.
+ */
 
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Users } from 'lucide-react';
-import { api, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile } from '../lib/api';
+import { Activity, ArrowLeft, CalendarDays, Users } from 'lucide-react';
+import {
+  api, VEREINE, type ClubInfo, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile,
+} from '../lib/api';
 
 export default function VereinPage({ konto }: { konto: Konto }) {
   const { name } = useParams<{ name: string }>();
-  const verein = decodeURIComponent(name ?? '');
+  const vereinRoh = decodeURIComponent(name ?? '');
+  /** Kürzel am Ende abschneiden — die API findet den Verein sonst nicht. */
+  const verein = vereinRoh.replace(/\s+[A-Z]{2,4}$/, '').trim();
   const [tabelle, setTabelle] = useState<TabellenZeile | null>(null);
   const [spiele, setSpiele] = useState<Spiel[]>([]);
   const [news, setNews] = useState<News[]>([]);
-  const [kader, setKader] = useState<{ torhueter: KaderSpieler[]; verteidiger: KaderSpieler[]; stuermer: KaderSpieler[] } | null>(null);
+  const [club, setClub] = useState<ClubInfo | null>(null);
   const [laedt, setLaedt] = useState(true);
 
   useEffect(() => {
@@ -30,14 +39,30 @@ export default function VereinPage({ konto }: { konto: Konto }) {
       setTabelle(eigener ?? null);
       setSpiele(s.spiele ?? []);
       setNews((n.news ?? []).slice(0, 4));
-      setLaedt(false);
+
+      // Club-Daten (Kader, Arena) nur für DEL2 — die ID kommt aus der Vereinsliste.
+      if (konto.liga === 'del2') {
+        const id = VEREINE.del2.find((v) => v.name === eigener?.team || verein.includes(v.name))?.id;
+        if (id) {
+          const c = await api.club(konto.liga, id).catch(() => null);
+          if (!ab) setClub(c);
+        }
+      }
+      if (!ab) setLaedt(false);
     };
     void laufen();
     return () => { ab = true; };
   }, [verein, konto.liga]);
 
-  const beendet = spiele.filter((s) => s.beendet).slice(0, 8);
-  const kommend = spiele.filter((s) => !s.beendet).slice(0, 5);
+  const heute = new Date().toISOString().slice(0, 10);
+  const anzeigeName = (tabelle?.team ?? verein).replace(/\s+[A-Z]{2,4}$/, '');
+  const naechstes = spiele
+    .filter((s) => !s.beendet && (!s.datum || s.datum >= heute))
+    .sort((a, b) => String(a.datum).localeCompare(String(b.datum)))[0];
+  const letzte = spiele.filter((s) => s.beendet).slice(0, 5);
+  const form = tabelle?.form ? tabelle.form.split('').slice(-5) : [];
+  const kader = club?.kader;
+  const anzahlSpieler = kader ? kader.torhueter.length + kader.verteidiger.length + kader.stuermer.length : 0;
 
   return (
     <>
@@ -52,9 +77,11 @@ export default function VereinPage({ konto }: { konto: Konto }) {
           <div className="flex items-center gap-5">
             {tabelle?.logo && <img src={tabelle.logo} alt="" className="h-20 w-20 shrink-0 object-contain" />}
             <div className="min-w-0">
-              <h1 className="app-title">{verein.replace(/\s+[A-Z]{2,4}$/, '')}</h1>
+              <h1 className="app-title">{anzeigeName}</h1>
               <p className="app-lede mt-1">
-                {tabelle ? `${tabelle.rang}. Platz · ${tabelle.punkte} Punkte · ${tabelle.tore}:${tabelle.gegentore} Tore` : 'Vereinsdaten'}
+                {tabelle
+                  ? `${tabelle.rang}. Platz · ${tabelle.punkte} Punkte · ${tabelle.tore}:${tabelle.gegentore} Tore`
+                  : 'Vereinsdaten'}
               </p>
             </div>
           </div>
@@ -62,65 +89,110 @@ export default function VereinPage({ konto }: { konto: Konto }) {
       </header>
 
       {tabelle && (
-        <section className="app-container pb-8">
+        <section className="app-container pb-9">
           <dl className="stat-row">
             <div className="stat">
               <dt className="stat__value">{tabelle.rang}.</dt>
-              <dd className="stat__label">Platz</dd>
+              <dd className="stat__label">Tabellenplatz</dd>
             </div>
             <div className="stat">
               <dt className="stat__value">{tabelle.punkte}</dt>
               <dd className="stat__label">Punkte</dd>
             </div>
             <div className="stat">
-              <dt className="stat__value">{tabelle.spiele}</dt>
-              <dd className="stat__label">Spiele</dd>
+              <dt className="stat__value">{tabelle.tore}:{tabelle.gegentore}</dt>
+              <dd className="stat__label">Tore</dd>
             </div>
             <div className="stat">
-              <dt className="stat__value">{tabelle.diff > 0 ? '+' : ''}{tabelle.diff}</dt>
-              <dd className="stat__label">Tordifferenz</dd>
+              <dt className="stat__value">{form.length ? form.join('') : '—'}</dt>
+              <dd className="stat__label">Form (letzte 5)</dd>
             </div>
           </dl>
         </section>
       )}
 
-      {kommend.length > 0 && (
-        <section className="app-container pb-8">
-          <h2 className="app-section-title">Kommende Spiele</h2>
-          <ul className="app-card mt-3 divide-y divide-line p-0">
-            {kommend.map((s) => (
-              <li key={s.id} className="flex items-center gap-2 px-4 py-2 text-[12.5px]">
-                <span className="w-11 shrink-0 text-[10px] tabular-nums text-muted">
-                  {s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—'}
-                </span>
-                <span className="min-w-0 flex-1 truncate">
-                  {s.heim.name} – {s.gast.name}
-                </span>
-                <span className="shrink-0 text-[11px] text-muted">{s.zeit ?? '–'}</span>
-              </li>
-            ))}
-          </ul>
+      {naechstes && (
+        <section className="app-container pb-9">
+          <div className="app-card">
+            <p className="app-label"><CalendarDays size={12} /> Nächstes Spiel</p>
+            <div className="mt-3 flex items-center gap-3">
+              {naechstes.heim.logo && <img src={naechstes.heim.logo} alt="" className="h-10 w-10 object-contain" />}
+              <span className="text-[15px] font-semibold leading-tight">{naechstes.heim.name}</span>
+            </div>
+            <p className="my-1.5 text-[11px] uppercase tracking-[0.14em] text-muted">gegen</p>
+            <div className="flex items-center gap-3">
+              {naechstes.gast.logo && <img src={naechstes.gast.logo} alt="" className="h-10 w-10 object-contain" />}
+              <span className="text-[15px] font-semibold leading-tight">{naechstes.gast.name}</span>
+            </div>
+            <p className="mt-3 text-[13px] text-muted">
+              {naechstes.datum ? formatDatum(naechstes.datum) : 'Termin offen'}
+              {naechstes.zeit ? ` · ${naechstes.zeit} Uhr` : ''}
+              {naechstes.spieltag ? ` · ${naechstes.spieltag}. Spieltag` : ''}
+            </p>
+          </div>
         </section>
       )}
 
-      {beendet.length > 0 && (
-        <section className="app-container pb-8">
-          <h2 className="app-section-title">Letzte Spiele</h2>
-          <ul className="app-card mt-3 divide-y divide-line p-0">
-            {beendet.map((s) => (
-              <li key={s.id} className="flex items-center gap-2 px-4 py-2 text-[12.5px]">
-                <span className="w-11 shrink-0 text-[10px] tabular-nums text-muted">
-                  {s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—'}
-                </span>
-                <span className="min-w-0 flex-1 truncate">
-                  {s.heim.name} – {s.gast.name}
-                </span>
-                <span className="shrink-0 rounded bg-surface-2 px-2 py-0.5 font-semibold tabular-nums">
-                  {s.heimTore}:{s.gastTore}
-                </span>
-              </li>
-            ))}
-          </ul>
+      {letzte.length > 0 && (
+        <section className="app-container pb-9">
+          <h2 className="app-section-title flex items-center gap-2">
+            <Activity size={18} className="text-accent" /> Letzte Spiele
+          </h2>
+          <div className="app-card mt-3 overflow-x-auto p-0">
+            <table className="w-full text-[12.5px]">
+              <thead className="bg-surface-2 text-[9.5px] uppercase tracking-[0.08em] text-muted">
+                <tr>
+                  <th className="px-3 py-2 text-left font-semibold">Datum</th>
+                  <th className="px-2 py-2 text-left font-semibold">Gegner</th>
+                  <th className="px-2 py-2 text-center font-semibold">H/A</th>
+                  <th className="px-2 py-2 text-center font-semibold">Ergebnis</th>
+                  <th className="px-3 py-2 text-center font-semibold">S/N</th>
+                </tr>
+              </thead>
+              <tbody>
+                {letzte.map((s) => {
+                  const heim = s.heim.name.toLowerCase().includes(anzeigeName.toLowerCase());
+                  const eigTore = heim ? s.heimTore : s.gastTore;
+                  const gegTore = heim ? s.gastTore : s.heimTore;
+                  const gewonnen = eigTore != null && gegTore != null && eigTore > gegTore;
+                  const gegner = heim ? s.gast : s.heim;
+                  return (
+                    <tr key={s.id} className="border-t border-line">
+                      <td className="px-3 py-2 tabular-nums text-muted">
+                        {s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—'}
+                      </td>
+                      <td className="px-2 py-2">
+                        <span className="flex items-center gap-2">
+                          {gegner.logo && <img src={gegner.logo} alt="" className="h-4 w-4 object-contain" loading="lazy" />}
+                          <span className="truncate">{gegner.name}</span>
+                        </span>
+                      </td>
+                      <td className="px-2 py-2 text-center text-[10.5px] text-muted">{heim ? 'H' : 'A'}</td>
+                      <td className="px-2 py-2 text-center font-semibold tabular-nums">{eigTore}:{gegTore}</td>
+                      <td className="px-3 py-2 text-center">
+                        <span className={`text-[11px] font-bold ${gewonnen ? 'text-accent' : 'text-danger'}`}>
+                          {gewonnen ? 'S' : 'N'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {kader && anzahlSpieler > 0 && (
+        <section className="app-container pb-9">
+          <h2 className="app-section-title flex items-center gap-2">
+            <Users size={18} className="text-accent" /> Kader
+          </h2>
+          <div className="mt-4 grid gap-3 lg:grid-cols-3">
+            <KaderBlock titel="Torhüter" spieler={kader.torhueter} />
+            <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} />
+            <KaderBlock titel="Stürmer" spieler={kader.stuermer} />
+          </div>
         </section>
       )}
 
@@ -146,4 +218,43 @@ export default function VereinPage({ konto }: { konto: Konto }) {
       {laedt && <p className="app-container pb-10 text-sm text-muted">Daten werden geladen …</p>}
     </>
   );
+}
+
+/** Eine Kadergruppe, nach Nummer sortiert. */
+function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[] }) {
+  if (!spieler.length) return null;
+  return (
+    <div className="app-card">
+      <p className="app-label flex items-center justify-between">
+        <span>{titel}</span>
+        <span className="text-[10px] font-normal normal-case tracking-normal">{spieler.length}</span>
+      </p>
+      <ul className="mt-2 divide-y divide-line">
+        {[...spieler].sort((a, b) => Number(a.nummer) - Number(b.nummer)).map((s) => (
+          <li key={`${s.nummer}-${s.name}`}>
+            {s.slug ? (
+              <Link to={`/spieler/${s.slug}`} className="flex items-baseline gap-2 py-1.5 text-[12.5px] transition hover:text-accent">
+                <span className="w-6 shrink-0 tabular-nums text-muted">{s.nummer}</span>
+                <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                <span className="shrink-0 text-[10.5px] tabular-nums text-muted">
+                  {s.alter ? `${s.alter} J.` : ''}{s.groesse ? ` · ${s.groesse} cm` : ''}
+                </span>
+              </Link>
+            ) : (
+              <span className="flex items-baseline gap-2 py-1.5 text-[12.5px]">
+                <span className="w-6 shrink-0 tabular-nums text-muted">{s.nummer}</span>
+                <span className="min-w-0 flex-1 truncate">{s.name}</span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function formatDatum(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: 'long' });
 }

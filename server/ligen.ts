@@ -879,6 +879,8 @@ export type KaderSpieler = {
 
 export type ClubInfo = {
   name: string;
+  /** Club-ID auf del-2.org. */
+  clubId: number;
   arena: string | null;
   adresse: string | null;
   gegruendet: string | null;
@@ -961,6 +963,7 @@ export async function ladeClubInfo(clubId: number): Promise<ClubInfo | null> {
 
     return {
       name: 'Starbulls Rosenheim',
+      clubId,
       arena: arenaMatch
         ? text(arenaMatch[1]).split(/Jahnstraße|derzeit nicht/i)[0].trim()
         : null,
