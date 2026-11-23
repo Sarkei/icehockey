@@ -1,0 +1,15 @@
+services:
+  icehockey:
+    build: .
+    container_name: icehockey
+    restart: unless-stopped
+    environment:
+      - PORT=3000
+      - PUSHOVER_USER_KEY=${PUSHOVER_USER_KEY:-}
+      - PUSHOVER_APP_TOKEN=${PUSHOVER_APP_TOKEN:-}
+    networks:
+      - cloudflare-tunnel-net
+
+networks:
+  cloudflare-tunnel-net:
+    external: true

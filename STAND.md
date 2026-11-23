@@ -1,0 +1,47 @@
+# Icehockey-App — Stand 23.11.2026
+
+## Fertig und getestet
+
+**Scraper (`server/del2.ts`)** — läuft gegen die echte Seite:
+- **Tabelle:** 14 Zeilen mit Rang, Team, Kürzel (SBR), Spielen, Toren, Punkten, Form.
+  Verifiziert: Düsseldorfer DEG 46 P, Eisbären Regensburg 35 P, **Starbulls Rosenheim 32 P, Rang 3**.
+- **Spiele:** 28 Stück aus der Live-Seite, mit Kürzeln, Ergebnis, Status
+  (beendet/live/geplant), Datum und Uhrzeit.
+- **News:** 12 Artikel mit Titel und URL, pro Verein filterbar (`?club=44` = Rosenheim).
+- **Spiel-Detail:** Drittel-Ergebnisse (1. 2:0 · 2. 0:2 · 3. 0:2), Zuschauer,
+  Spieltag, Arena. Boxscore-Tabelle mit Spielerstatistiken (Nr, Name, Pos, T, A, P, +/-).
+- **Live-Tabelle:** rechnet laufende Spiele in die Tabelle ein (3 Punkte Sieg,
+  Neusortierung nach Punkten und Tordifferenz).
+
+## Wichtige Erkenntnisse
+
+- **User-Agent ist Pflicht.** Ohne ihn antwortet del-2.org mit HTTP 403.
+- **Spiele am zuverlässigsten über `aria-label`:** `"Team A 2 zu 4 Team B, Beendet"`.
+- **Drittel über `<small>1.</small>2:0`** — das einzige belastbare Ergebnismuster.
+- **Es gibt KEINEN Tor-für-Tor-Verlauf mit Minute** im kostenlosen HTML.
+  Die Seite zeigt nur „Top 3 Spieler" mit Toren/Assists. Für echte Ticker-Daten
+  braucht es SportStatsAPI ab Stufe 3.
+- Live-Seite aktualisiert selbst nur alle 60 s (`location.reload()`).
+  Wir pollen trotzdem alle 15 s — bringt nur dann etwas, wenn die Quelle
+  schneller schreibt. **Ehrlich: der Gewinn ist begrenzt.**
+
+## WasTim wissen muss
+
+**Sekundenschnelle Aktualisierung ist mit kostenlosen Quellen nicht möglich.**
+DEL2.org schreibt selbst nur im Minutentakt. Wer wirklich „Tor fällt → Push in
+2 Sekunden" will, braucht eine bezahlte Quelle:
+- **SportsAPI365 MEGA**: Socket.IO-Push, Preis nicht öffentlich gelistet
+- **SportStatsAPI ab Stufe 3**: Live-Scores + Stats
+
+Empfehlung: App jetzt mit 15-s-Polling fertig bauen, Pushover für Tore und
+Spielende anhängen. Wenn das zu langsam ist, Abo nachrüsten — der Scraper ist
+so gebaut, dass die Datenquelle austauschbar ist.
+
+## Offen
+- Grundgerüst UI (Vite/React/Express/Postgres)
+- Endpunkte + 15-s-Cache
+- Startseite, Tabelle, Spielplan, News, Spiel-Detail
+- Einstellungen: Liga (DEL2/DEL/NHL), Lieblingsverein, Pushover
+- Pushover-Benachrichtigungen
+- Deploy auf NAS
+- DEL und NHL: noch nicht angebunden (Quellen dafür fehlen noch)

@@ -1,0 +1,57 @@
+# Icehockey
+
+Eishockey-App für DEL2, DEL und NHL — Ersatz für die offizielle DEL2-App plus
+Vereins-App. Lieblingsverein im Profil, Live-Spiele, Tabelle mit Live-Umschaltung,
+News und Push-Benachrichtigungen per Pushover.
+
+## Was drin ist
+
+- **Startseite:** Lieblingsverein mit Tabellenplatz, nächstem Spiel, letzten
+  Ergebnissen und Vereins-News. Laufende Spiele erscheinen rot ganz oben.
+- **Tabelle:** mit Umschalter auf **Live-Tabelle** — laufende Spiele werden mit
+  dem aktuellen Stand eingerechnet und die Tabelle neu sortiert.
+- **Spiele:** laufende, kommende und beendete, filterbar nach Verein.
+- **Spiel-Detail:** Ergebnis, Drittel, Top-Spieler, Spielerstatistiken.
+- **News:** Liga und Verein getrennt.
+- **Einstellungen:** Liga (DEL2/DEL/NHL), Lieblingsverein, Pushover-Zugang mit
+  Testknopf.
+
+## Datenquelle
+
+`del-2.org`, kostenlos, kein Abo. Der Server liest das HTML:
+
+- **Tabelle:** alle 10 Minuten
+- **Spiele:** alle 5 Minuten; **alle 15 Sekunden**, solange ein Spiel läuft
+- **News:** alle 10 Minuten
+
+**Wichtig:** ein normaler User-Agent ist Pflicht, sonst HTTP 403. Ohne ihn
+liefert die Seite nichts.
+
+## Grenzen der kostenlosen Quelle
+
+- **Kein Tor-für-Tor-Verlauf mit Spielminute.** Die Seite zeigt nur Top-Spieler
+  mit Toren und Assists. Für einen echten Ticker braucht es eine bezahlte
+  Schnittstelle (SportStatsAPI ab Stufe 3, SportsAPI365 MEGA mit Socket.IO).
+- **Die Quelle selbst aktualisiert nur im Minutentakt.** 15-Sekunden-Polling
+  bringt deshalb begrenzt etwas — es ist die Obergrenze des Möglichen.
+- **DEL und NHL sind noch nicht angebunden.** Die Liga-Auswahl ist vorhanden,
+  zeigt aber weiter DEL2-Daten, bis eine Quelle ergänzt ist.
+- Manche Vereine haben keine eigenen News. Dann erscheinen Liga-Meldungen, die
+  den Vereinsnamen enthalten.
+
+## Starten
+
+```bash
+npm install
+npm run build && npm run build:server
+node server.js
+```
+
+Container: `node:20-alpine`, Code liegt unter `/app`, Port 3000, Netz
+`cloudflare-tunnel-net`. IP: `172.19.0.25:3000`.
+
+## Pushover
+
+Keys in den Einstellungen eintragen (bleiben im Browser) oder als Umgebungs-
+variablen `PUSHOVER_USER_KEY` und `PUSHOVER_APP_TOKEN` setzen. Gesendet wird
+bei Spielende; Tore sind mit der kostenlosen Quelle nicht möglich.
