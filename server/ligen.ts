@@ -214,7 +214,14 @@ export async function del2Spiele(): Promise<Spiel[]> {
    * Tages-Sektionen über ihre Startpositionen schneiden — ein Regex auf
    * `</section>` bricht an der ersten verschachtelten Sektion ab.
    */
-  const starts = [...html.matchAll(/<section class="games-day" data-date="([\d-]+)">/g)];
+  /*
+   * Zukünftige Spieltage tragen zusätzlich `data-future="1"`:
+   *   <section class="games-day" data-date="2027-02-28" data-future="1">
+   * Das alte Muster verlangte `data-date="…">` direkt und erkannte deshalb nur
+   * die 19 bereits gespielten Tage. Alle späteren Spiele fielen in die letzte
+   * Sektion — Spieltag 19 bekam 238 statt 7 Spiele.
+   */
+  const starts = [...html.matchAll(/<section class="games-day" data-date="([\d-]+)"[^>]*>/g)];
   const sektionen: Array<[string, string, string]> = starts.map((m, i) => {
     const start = (m.index ?? 0) + m[0].length;
     const ende = i + 1 < starts.length ? starts[i + 1].index ?? html.length : html.length;

@@ -74,6 +74,19 @@ export default function SpielePage({ konto }: { konto: Konto }) {
           String(a.datum).localeCompare(String(b.datum)) || String(a.zeit).localeCompare(String(b.zeit)),
         ),
         datum: liste.find((s) => s.datum)?.datum ?? null,
+        /*
+         * Ein Spieltag läuft normalerweise an einem Tag. Manchmal weicht ein
+         * einzelnes Spiel auf einen anderen Tag aus (z. B. Mittwoch statt
+         * Sonntag). Diese Fälle werden nach Datum getrennt, damit man auf einen
+         * Blick sieht, wann gespielt wird.
+         */
+        proTag: [...new Map(liste.map((s) => [s.datum ?? '', s.datum ?? ''])).entries()]
+          .filter(([k]) => k)
+          .map(([datum]) => ({
+            datum,
+            spiele: liste.filter((s) => s.datum === datum),
+          }))
+          .sort((a, b) => a.datum.localeCompare(b.datum)),
         // Aktuell = der Tag mit einem noch nicht beendeten Spiel
         aktuell: liste.some((s) => !s.beendet),
         gespielt: liste.every((s) => s.beendet),
@@ -206,31 +219,65 @@ export default function SpielePage({ konto }: { konto: Konto }) {
           <p className="app-card text-sm text-muted">Keine Spiele für diese Auswahl.</p>
         )}
 
-        {sichtbar.map(({ tag, liste, datum, gespielt }) => {
+        {sichtbar.map(({ tag, liste, datum, proTag }) => {
           const istNaechster = tag === naechsterTag;
 
           return (
             <div key={tag}>
-              {/* Überschrift über der Box */}
-              <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
-                <h2 className="text-[13px] font-bold uppercase tracking-[0.12em]">
-                  {tag}. Spieltag
-                  {istNaechster && (
-                    <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[9.5px] font-semibold normal-case tracking-normal text-accent-ink">
-                      als Nächstes
-                    </span>
+              {/*
+                Beschriftung über der Box: Spieltag als Überschrift, darunter
+                Wochentag und volles Datum. Der Wochentag ist wichtig, weil man
+                sonst erst das Datum im Kopf umrechnen muss.
+              */}
+              <div className="mb-2 flex items-end justify-between gap-2 px-1">
+                <div className="min-w-0">
+                  <h2 className="flex flex-wrap items-center gap-2 text-[13px] font-bold uppercase tracking-[0.12em]">
+                    {tag}. Spieltag
+                    {istNaechster && (
+                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[9.5px] font-semibold normal-case tracking-normal text-accent-ink">
+                        als Nächstes
+                      </span>
+                    )}
+                  </h2>
+                  {datum && (
+                    <p className="mt-0.5 text-[11px] text-muted">{formatLang(datum)}</p>
                   )}
-                </h2>
-                <span className="text-[11px] tabular-nums text-muted">
-                  {datum ? formatKurz(datum) : ''} · {liste.length} Spiele
+                </div>
+                <span className="shrink-0 pb-0.5 text-[11px] tabular-nums text-muted">
+                  {liste.length} {liste.length === 1 ? 'Spiel' : 'Spiele'}
                 </span>
               </div>
 
               <div className="app-card overflow-hidden p-0">
-                {/* Immer offen: kein Klick nötig, um Ergebnisse zu sehen. */}
-                <ul className="divide-y divide-line">
-                  {liste.map((s) => <Zeile key={s.id} s={s} />)}
-                </ul>
+                {/*
+                  Liegt ein Spieltag auf mehreren Tagen, wird je Tag getrennt.
+                  So sieht man sofort, dass ein Spiel am Mittwoch steigt und
+                  nicht am Sonntag wie der Rest.
+                */}
+                {proTag.length > 1 ? (
+                  proTag.map((g, gi) => (
+                    <div key={g.datum} className={gi > 0 ? 'border-t border-line' : ''}>
+                      <p className={`flex items-baseline justify-between gap-2 px-3 py-2 text-[10.5px] ${
+                        gi % 2 === 0 ? 'bg-surface-2' : 'bg-surface-2'
+                      }`}>
+                        <span className="font-semibold uppercase tracking-[0.08em] text-muted">
+                          {formatLang(g.datum)}
+                        </span>
+                        <span className="tabular-nums text-muted">
+                          {g.spiele.length} {g.spiele.length === 1 ? 'Spiel' : 'Spiele'}
+                        </span>
+                      </p>
+                      <ul className="divide-y divide-line">
+                        {g.spiele.map((s) => <Zeile key={s.id} s={s} />)}
+                      </ul>
+                    </div>
+                  ))
+                ) : (
+                  /* Immer offen: kein Klick nötig, um Ergebnisse zu sehen. */
+                  <ul className="divide-y divide-line">
+                    {liste.map((s) => <Zeile key={s.id} s={s} />)}
+                  </ul>
+                )}
               </div>
             </div>
           );
@@ -317,6 +364,13 @@ function Zeile({ s }: { s: Spiel }) {
       </Link>
     </li>
   );
+}
+
+/** Datum mit Wochentag: „Samstag, 22. November". */
+function formatLang(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long' });
 }
 
 function formatKurz(iso: string): string {
