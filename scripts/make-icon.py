@@ -20,6 +20,7 @@ Sicherheitsrand und die beiden Push-Badges.
 """
 
 from PIL import Image, ImageDraw
+import hashlib
 import math
 import os
 
@@ -179,7 +180,16 @@ def badge(size: int) -> Image.Image:
     return ebene.resize((size, size), Image.LANCZOS)
 
 
+def _hash(pfad: str) -> str:
+    """Kurzer Inhalts-Hash für den Dateinamen (8 Zeichen genügen)."""
+    with open(pfad, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:8]
+
+
 def main():
+    import json
+    import re
+
     groessen = {
         "icon-192.png": (192, False),
         "icon-512.png": (512, False),
@@ -193,17 +203,84 @@ def main():
         bild = icon(groesse, mask)
         pfad = os.path.join(ZIEL, name)
         bild.save(pfad, "PNG", optimize=True)
-        print(f"{name}: {os.path.getsize(pfad)} B")
 
     ico = os.path.join(ZIEL, "favicon.ico")
     icon(64).save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
-    print(f"favicon.ico: {os.path.getsize(ico)} B")
 
     for name, groesse in (("badge-96.png", 96), ("badge-24.png", 24)):
-        bild = badge(groesse)
-        pfad = os.path.join(ZIEL, name)
-        bild.save(pfad, "PNG", optimize=True)
-        print(f"{name}: {os.path.getsize(pfad)} B")
+        badge(groesse).save(os.path.join(ZIEL, name), "PNG", optimize=True)
+
+    # Dateien zusätzlich unter gehashtem Namen ablegen.
+    # Chrome hält Manifest-Icons und Favicons sehr lange (4 h HTTP-Cache, teils
+    # dauerhaft pro Domain). Unter dem gleichen Dateinamen sah der Install-Dialog
+    # nach dem Icon-Wechsel weiter das alte Bild — auch nach dem Löschen aller
+    # Cookies. Ein neuer Dateiname ist eine neue URL und wird sicher geladen.
+    def mit_hash(name: str) -> str:
+        quell = os.path.join(ZIEL, name)
+        stamm, endung = os.path.splitext(name)
+        ziel_name = f"{stamm}.{_hash(quell)}{endung}"
+        with open(quell, "rb") as f:
+            daten = f.read()
+        with open(os.path.join(ZIEL, ziel_name), "wb") as f:
+            f.write(daten)
+        return ziel_name
+
+    icon_dateien = {n: mit_hash(n) for n in groessen}
+    ico_name = mit_hash("favicon.ico")
+
+    manifest = {
+        "name": "Icehockey",
+        "short_name": "Icehockey",
+        "description": "DEL2, DEL und NHL: Tabelle, Spiele, Live-Ergebnisse und News zum Lieblingsverein.",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "orientation": "portrait",
+        "background_color": "#101312",
+        "theme_color": "#101312",
+        "lang": "de",
+        "categories": ["sports", "news"],
+        "icons": [
+            {"src": f"/{icon_dateien['icon-192.png']}", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": f"/{icon_dateien['icon-512.png']}", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": f"/{icon_dateien['icon-maskable-192.png']}", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+            {"src": f"/{icon_dateien['icon-maskable-512.png']}", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+    }
+    with open(os.path.join(ZIEL, "manifest.webmanifest"), "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+    # index.html auf die gehashten Favicons umstellen
+    html_pfad = os.path.join(os.path.dirname(__file__), "..", "index.html")
+    with open(html_pfad, encoding="utf-8") as f:
+        html = f.read()
+
+    html = re.sub(
+        r'<link rel="apple-touch-icon"[^>]*>',
+        f'<link rel="apple-touch-icon" sizes="180x180" href="/{icon_dateien["apple-touch-icon.png"]}" />',
+        html,
+    )
+    html = re.sub(
+        r'<link rel="icon" type="image/png" sizes="32x32"[^>]*>',
+        f'<link rel="icon" type="image/png" sizes="32x32" href="/{icon_dateien["favicon-32.png"]}" />',
+        html,
+    )
+    html = re.sub(
+        r'<link rel="icon" type="image/png" sizes="16x16"[^>]*>',
+        f'<link rel="icon" type="image/png" sizes="16x16" href="/{icon_dateien["favicon-16.png"]}" />',
+        html,
+    )
+    html = re.sub(
+        r'<link rel="shortcut icon"[^>]*>',
+        f'<link rel="shortcut icon" href="/{ico_name}" />',
+        html,
+    )
+    with open(html_pfad, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    for datei in list(icon_dateien.values()) + [ico_name]:
+        print(f"{datei}: {os.path.getsize(os.path.join(ZIEL, datei))} B")
 
 
 if __name__ == "__main__":
