@@ -1,90 +1,182 @@
 #!/usr/bin/env python3
 """
-App-Icon für Icehockey erzeugen.
+App-Icon und Push-Badge für Icehockey erzeugen.
 
-Motiv: ein Puck von schräg oben mit zwei Schlägerblättern — ohne Text, damit es
-auch als 48-px-Favicon lesbar bleibt. Farben aus dem Design-System der anderen
-Apps: dunkler Grund (#101312), Grün als Akzent (#3f9c6f auf dunkel), Puck in
-Anthrazit mit heller Kante.
+Motiv nach Tims Vorlage: ein Eishockeyschläger, dessen Schaft von oben rechts nach
+unten links läuft und am Knick in ein breites, flaches Blatt übergeht; davor ein
+Puck in 3D-Perspektive.
 
-Erzeugt werden alle Größen, die Android, iOS und Browser erwarten, plus eine
-maskable Variante mit Sicherheitsrand (Android schneidet sonst das Motiv an).
+Weiß auf grünem Grund — Grün ist die Hauptfarbe wie bei den anderen Apps, darin
+sitzt das Motiv.
+
+Zeichentechnik: Schaft und Blatt sind „Stadion"-Formen (Balken mit halbkreisförmigen
+Enden). Dadurch schließen alle Enden sauber rund ab, ohne angeklebte Kreise —
+frühere Fassungen mit einzelnen Kappen hatten sichtbare Knubbel an Blatt- und
+Griffende. Der Puck wird massiv gezeichnet; ein weißer Trennstrich wirkte wie ein
+Renderingfehler und ließ den Puck zweiteilig aussehen.
+
+Erzeugt alle Größen für Android, iOS und Browser, eine maskable Variante mit
+Sicherheitsrand und die beiden Push-Badges.
 """
 
 from PIL import Image, ImageDraw
+import math
 import os
 
 ZIEL = os.path.join(os.path.dirname(__file__), "..", "public")
 os.makedirs(ZIEL, exist_ok=True)
 
-# Farben — bewusst wenige, damit das Icon auf dem Homescreen nicht bunt wirkt
-GRUND = (16, 19, 18)          # #101312 wie theme_color
-GRUEN = (63, 156, 111)        # Akzent
-GRUEN_HELL = (92, 190, 140)
-PUCK = (28, 33, 31)
-PUCK_KANTE = (58, 66, 62)
-WEISS = (240, 245, 242)
+GRUEN = (47, 125, 90)          # --accent #2f7d5a
+GRUEN_RING = (39, 106, 75)
+WEISS = (247, 250, 248)
+# Puck weiß mit dunklem Rand: ein schwarzer Puck verschwand bei 32 px auf dem
+# grünen Grund fast. Weiß mit Rand ist auch klein noch klar als Scheibe lesbar.
+PUCK = (247, 250, 248)
+PUCK_KANTE = (22, 31, 26)
+SCHATTEN = (33, 92, 66)
+
+# --- Geometrie im lokalen 0..100-Raster (y wächst nach unten) ---------------
+GRIFF = (78.0, 8.0)            # Griffende oben rechts
+FERSE = (48.0, 57.0)           # Knick zwischen Schaft und Blatt
+TOE = (10.0, 65.0)             # Blattende links
+
+SCHAFT_BREITE = 7.0            # volle Schaftbreite
+BLATT_DICKE = 10.5             # volle Blattdicke — Blatt ist kräftiger als der Schaft
+
+# Puck: liegt vor dem Blatt
+PUCK_MITTE = (34.0, 45.0)
+PUCK_RX = 13.0
+PUCK_RY = 4.7
+PUCK_HOEHE = 5.4
+
+
+def _stadium(d, p1, p2, dicke, farbe):
+    """Balken mit halbkreisförmigen Enden — saubere, runde Abschlüsse."""
+    dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+    laenge = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / laenge * dicke / 2, dx / laenge * dicke / 2
+
+    d.polygon(
+        [
+            (p1[0] + nx, p1[1] + ny),
+            (p2[0] + nx, p2[1] + ny),
+            (p2[0] - nx, p2[1] - ny),
+            (p1[0] - nx, p1[1] - ny),
+        ],
+        fill=farbe,
+    )
+    r = dicke / 2
+    for p in (p1, p2):
+        d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=farbe)
+
+
+def _zeichne_motiv(skala, off_x, off_y, stick_farbe, puck_farbe, mit_schatten, dr, puck_kante=None):
+    """Schläger und Puck in das übergebene Zeichenobjekt malen."""
+    def T(p):
+        return (p[0] * skala + off_x, p[1] * skala + off_y)
+
+    griff = T(GRIFF)
+    ferse = T(FERSE)
+    toe = T(TOE)
+    schaft_d = SCHAFT_BREITE * skala
+    blatt_d = BLATT_DICKE * skala
+
+    pc = T(PUCK_MITTE)
+    rx, ry = PUCK_RX * skala, PUCK_RY * skala
+    hoehe = PUCK_HOEHE * skala
+
+    def puck_zeichnen(farbe, dx=0.0, dy=0.0, kante=None):
+        """Puck als flacher Zylinder: Wand, Boden, Deckel — optional mit Rand."""
+        cx, cy = pc[0] + dx, pc[1] + dy
+        # Wand
+        dr.rectangle([cx - rx, cy, cx + rx, cy + hoehe], fill=farbe)
+        # Boden
+        dr.ellipse([cx - rx, cy + hoehe - ry, cx + rx, cy + hoehe + ry], fill=farbe)
+        # Deckel
+        dr.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=farbe)
+        if kante:
+            """Dunkle Kante als Umriss, damit der Puck auf Grün Kontur hat."""
+            w = max(1, int(skala * 0.8))
+            dr.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], outline=kante, width=w)
+            dr.ellipse([cx - rx, cy + hoehe - ry, cx + rx, cy + hoehe + ry], outline=kante, width=w)
+            dr.line([cx - rx, cy, cx - rx, cy + hoehe], fill=kante, width=w)
+            dr.line([cx + rx, cy, cx + rx, cy + hoehe], fill=kante, width=w)
+
+    if mit_schatten:
+        sch = skala * 1.2
+        _stadium(dr, (griff[0] + sch, griff[1] + sch * 1.4),
+                 (ferse[0] + sch, ferse[1] + sch * 1.4), schaft_d, SCHATTEN)
+        _stadium(dr, (ferse[0] + sch, ferse[1] + sch * 1.4),
+                 (toe[0] + sch, toe[1] + sch * 1.4), blatt_d, SCHATTEN)
+        puck_zeichnen(SCHATTEN, sch, sch * 1.4)
+
+    puck_zeichnen(puck_farbe, kante=puck_kante)
+
+    # Schläger: Schaft und Blatt überlappen an der Ferse, gleiche Farbe → eine Form
+    _stadium(dr, griff, ferse, schaft_d, stick_farbe)
+    _stadium(dr, ferse, toe, blatt_d, stick_farbe)
+
+    return pc, rx, ry, hoehe
+
+
+def _feld(s, anteil=0.78):
+    """
+    Skalierung und Versatz so wählen, dass das Motiv mittig sitzt.
+
+    `anteil` ist der Anteil der Kantenlänge, den das Motiv einnehmen soll. Vorher
+    waren es 62 % — im Install-Dialog wirkte das Icon dadurch leer und billig,
+    weil das Motiv in der Fläche verloren ging.
+    """
+    punkte = [
+        GRIFF, FERSE, TOE,
+        (PUCK_MITTE[0] - PUCK_RX, PUCK_MITTE[1] - PUCK_RY),
+        (PUCK_MITTE[0] + PUCK_RX, PUCK_MITTE[1] + PUCK_RY + PUCK_HOEHE),
+    ]
+    rand_puffer = BLATT_DICKE / 2
+    xs = [p[0] for p in punkte]
+    ys = [p[1] for p in punkte]
+    min_x, max_x = min(xs) - rand_puffer, max(xs) + rand_puffer
+    min_y, max_y = min(ys) - rand_puffer, max(ys) + rand_puffer
+    bw, bh = max_x - min_x, max_y - min_y
+
+    feld = s * anteil
+    skala = feld / max(bw, bh)
+    off_x = (s - bw * skala) / 2 - min_x * skala
+    off_y = (s - bh * skala) / 2 - min_y * skala
+    return skala, off_x, off_y
 
 
 def icon(size: int, maskable: bool = False) -> Image.Image:
-    """
-    Icon in der gewünschten Größe zeichnen.
-
-    `maskable` lässt rundum 20 % Rand frei — Android schneidet Icons sonst
-    kreisförmig zu und das Motiv wäre angeschnitten.
-    """
-    # Vierfach zeichnen und am Ende verkleinern: glatte Kanten ohne Extra-Bibliothek
+    """Icon mit grünem Grund und weißem Motiv."""
     s = size * 4
-    img = Image.new("RGBA", (s, s), GRUND + (255,))
+    img = Image.new("RGBA", (s, s), GRUEN + (255,))
     d = ImageDraw.Draw(img)
 
-    rand = s * 0.22 if maskable else s * 0.10
-    feld = s - 2 * rand
-    cx, cy = s / 2, s / 2
+    # Maskable: Android schneidet bis zu 33 % weg. Das Motiv darf deshalb nur
+    # 70 % einnehmen, sonst wird der Schläger angeschnitten.
+    anteil = 0.66 if maskable else 0.80
 
-    # Hintergrund-Scheibe: leichter radialer Anklang über zwei Ringe
-    d.ellipse([cx - feld * 0.52, cy - feld * 0.52, cx + feld * 0.52, cy + feld * 0.52],
-              fill=(22, 27, 25))
+    # Kein Zier-Ring mehr: bei 48 px und 32 px verschwand er zu einem grauen
+    # Matsch und ließ das Icon unruhig wirken. Die Fläche trägt jetzt allein
+    # das Motiv — das bleibt auch als Favicon klar.
 
-    # Puck: Ellipse (Draufsicht) mit Rand — wirkt wie ein Puck von schräg oben
-    puck_w = feld * 0.62
-    puck_h = feld * 0.40
-    links, oben = cx - puck_w / 2, cy - puck_h / 2 + feld * 0.10
-    rechts, unten = cx + puck_w / 2, cy + puck_h / 2 + feld * 0.10
-
-    # Schatten unter dem Puck
-    d.ellipse([links, oben + feld * 0.045, rechts, unten + feld * 0.045], fill=(10, 12, 11))
-    # Puck-Körper
-    d.ellipse([links, oben, rechts, unten], fill=PUCK, outline=PUCK_KANTE, width=int(s * 0.012))
-    # Puck-Oberseite etwas heller
-    d.ellipse(
-        [links + puck_w * 0.09, oben + puck_h * 0.10, rechts - puck_w * 0.09, unten - puck_h * 0.16],
-        fill=(36, 42, 39),
-    )
-
-    # Zwei Schlägerblätter: schräge Balken, die auf den Puck zielen
-    def schlaeger(winkel_grad: float, farbe):
-        """Ein Schlägerblatt als Linie mit runder Kappe, um den Puck gedreht."""
-        import math
-        w = math.radians(winkel_grad)
-        laenge = feld * 0.44
-        start = feld * 0.30
-        x1 = cx + math.cos(w) * start
-        y1 = cy + math.sin(w) * start
-        x2 = cx + math.cos(w) * (start + laenge)
-        y2 = cy + math.sin(w) * (start + laenge)
-        d.line([x1, y1, x2, y2], fill=farbe, width=int(s * 0.045))
-        r = s * 0.0225
-        d.ellipse([x2 - r, y2 - r, x2 + r, y2 + r], fill=farbe)
-
-    schlaeger(-145, GRUEN)
-    schlaeger(-35, GRUEN_HELL)
-
-    # Puck-Mitte: kleine helle Markierung
-    r = feld * 0.055
-    d.ellipse([cx - r, cy + feld * 0.10 - r * 0.7, cx + r, cy + feld * 0.10 + r * 0.7], fill=WEISS)
-
+    skala, off_x, off_y = _feld(s, anteil)
+    _zeichne_motiv(skala, off_x, off_y, WEISS, PUCK, True, d, puck_kante=PUCK_KANTE)
     return img.resize((size, size), Image.LANCZOS)
+
+
+def badge(size: int) -> Image.Image:
+    """
+    Push-Badge: reine Silhouette, weiß auf transparentem Grund.
+
+    Android färbt das Badge selbst ein — es dürfen nur Formen mit Alpha drin sein.
+    """
+    s = size * 8
+    ebene = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ebene)
+    skala, off_x, off_y = _feld(s, 0.86)
+    _zeichne_motiv(skala, off_x, off_y, (255, 255, 255, 255), (255, 255, 255, 255), False, d)
+    return ebene.resize((size, size), Image.LANCZOS)
 
 
 def main():
@@ -103,10 +195,15 @@ def main():
         bild.save(pfad, "PNG", optimize=True)
         print(f"{name}: {os.path.getsize(pfad)} B")
 
-    # favicon.ico mit mehreren Größen
     ico = os.path.join(ZIEL, "favicon.ico")
     icon(64).save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
     print(f"favicon.ico: {os.path.getsize(ico)} B")
+
+    for name, groesse in (("badge-96.png", 96), ("badge-24.png", 24)):
+        bild = badge(groesse)
+        pfad = os.path.join(ZIEL, name)
+        bild.save(pfad, "PNG", optimize=True)
+        print(f"{name}: {os.path.getsize(pfad)} B")
 
 
 if __name__ == "__main__":

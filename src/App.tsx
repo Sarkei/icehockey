@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { PuckMark } from './components/PuckMark';
 import AuthPage from './pages/AuthPage';
 import StartPage from './pages/StartPage';
 import TabellePage from './pages/TabellePage';
@@ -82,18 +83,11 @@ export default function App() {
     return <AuthPage onAngemeldet={(k) => { setKonto(k); navigate('/'); }} />;
   }
 
-  const vereinKuerzel = konto.verein_name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-
   return (
     <AppShell
       name="Icehockey"
       subtitle={`${LIGA_LABEL[konto.liga] ?? konto.liga} · ${konto.verein_name}`}
-      mark={<span className="text-[12px] font-semibold">{vereinKuerzel}</span>}
+      mark={<PuckMark size={22} />}
       items={NAV}
       active={pfadZuId(ort.pathname)}
       onNavigate={(id) => navigate(ID_ZU_PFAD[id] ?? '/')}

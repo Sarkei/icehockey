@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { api, setzeToken, type Konto } from '../lib/api';
+import { PuckMark } from '../components/PuckMark';
 
 export default function AuthPage({ onAngemeldet }: { onAngemeldet: (k: Konto) => void }) {
   const [modus, setModus] = useState<'anmelden' | 'registrieren'>('anmelden');
@@ -40,7 +41,7 @@ export default function AuthPage({ onAngemeldet }: { onAngemeldet: (k: Konto) =>
         {/* Marke */}
         <div className="mb-7 flex flex-col items-center gap-3">
           <span className="app-brand__mark" aria-hidden="true">
-            IH
+            <PuckMark size={24} />
           </span>
           <div className="text-center">
             <p className="font-serif text-lg leading-tight">Icehockey</p>
