@@ -11,6 +11,10 @@ News und Push-Benachrichtigungen per Pushover.
 - **Tabelle:** mit Umschalter auf **Live-Tabelle** — laufende Spiele werden mit
   dem aktuellen Stand eingerechnet und die Tabelle neu sortiert.
 - **Spiele:** laufende, kommende und beendete, filterbar nach Verein.
+- **Duell-Seite (neu):** Klick aufs nächste Spiel öffnet den direkten Vergleich —
+  Tabellenlage, Tore/Gegentore pro Spiel, Formkurve mit Serie, Siegquote,
+  Heim-/Auswärtsbilanz, die letzten fünf Spiele beider Teams, Direktduelle und
+  Kaderkennzahlen, jeweils links gegen rechts.
 - **Spiel-Detail:** Ergebnis, Drittel, Top-Spieler, Spielerstatistiken.
 - **News:** Liga und Verein getrennt.
 - **Einstellungen:** Liga (DEL2/DEL/NHL), Lieblingsverein, Pushover-Zugang mit

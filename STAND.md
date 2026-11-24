@@ -23,6 +23,9 @@
   (Helfer: `src/lib/spiele.ts`).
 - **Form-Zellen (`S/N`) liefert die Quelle bereits neuestes zuerst.** Nicht
   umdrehen, sonst stehen die letzten fünf Spiele spiegelverkehrt.
+- **Spiele haben kein Kürzel.** `spiel.heim.kurz` bleibt leer, nur die Tabelle
+  führt Kürzel. Deshalb zeigt die Duell-Seite in den Kurzlisten den Namen
+  (zweizeilig) statt eines Kürzels.
 - **Drittel über `<small>1.</small>2:0`** — das einzige belastbare Ergebnismuster.
 - **Es gibt KEINEN Tor-für-Tor-Verlauf mit Minute** im kostenlosen HTML.
   Die Seite zeigt nur „Top 3 Spieler" mit Toren/Assists. Für echte Ticker-Daten
