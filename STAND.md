@@ -29,6 +29,13 @@
 - **Club-News haben eine eigene ID.** `/news/?club=16` liefert fremde Meldungen —
   die Club-News-ID der Starbulls ist 188. Vereinsnews deshalb aus dem Abschnitt
   `#club-news` der Clubseite lesen.
+- **Gastname fehlt im HTML-Kopf bei manchen Spielen** (kein Drittelblock in der
+  erwarteten Form). Dann bleibt `gast` leer — und die Logo-Suche darf ohne Namen
+  nicht matchen, sonst bekommen beide Teams das erste Wappen der Tabelle. Der
+  Server füllt Heim/Gast samt Kürzel aus den Query-Parametern der App.
+- **Pro Spiel gibt es genau ein Foto** (`/media/news/…` im Spielbericht),
+  manchmal keins. Eine Galerie führt del-2.org nicht; die Bilder in der
+  Seitenleiste eines Artikels gehören zu anderen Meldungen.
 - **Spielerfotos** stehen nur in der Kartenansicht (`player-card-avatar`), nicht
   in den Kadertabellen. Pro Karte parsen, sonst greift man das Nationalitäten-
   Fähnchen oder das Bild des nächsten Spielers.

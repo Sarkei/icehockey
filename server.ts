@@ -597,6 +597,26 @@ app.get('/api/del2/spiel/:id', async (req, res) => {
   const detail = await ladeSpielDetail(id, slug);
   if (!detail) return res.status(404).json({ fehler: 'Spiel nicht gefunden.' });
 
+  /*
+   * Fehlt im HTML ein Mannschaftsname (bei manchen Spielen steht der Gast nicht
+   * im Kopftext), kommt er aus den Query-Parametern der App. Ohne diesen Schritt
+   * blieb `gast` leer — und die App griff beim Wappen auf den ersten
+   * Tabelleneintrag zurück, sodass beide Teams dasselbe Logo zeigten.
+   */
+  if (!detail.heim && heim) detail.heim = heim;
+  if (!detail.gast && gast) detail.gast = gast;
+  const zeile = CACHE.del2.tabelle;
+  const kurzFuer = (name: string): string | null => {
+    const n = name.toLowerCase();
+    const treffer = zeile.find((z) => {
+      const t = z.team.toLowerCase();
+      return t === n || t.startsWith(n) || n.startsWith(t.replace(/\s+[a-z]{2,4}$/, ''));
+    });
+    return treffer?.kurz ?? null;
+  };
+  if (!detail.heimKurz) detail.heimKurz = kurzFuer(detail.heim);
+  if (!detail.gastKurz) detail.gastKurz = kurzFuer(detail.gast);
+
   spielDetailCache.set(schluessel, { zeit: jetzt, wert: detail });
   // Cache nicht unbegrenzt wachsen lassen
   if (spielDetailCache.size > 300) {

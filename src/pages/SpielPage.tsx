@@ -117,10 +117,17 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   }
 
   const logoFuer = (name: string, kurz: string | null): string | null => {
-    const n = name.toLowerCase();
+    const n = (name ?? '').toLowerCase().trim();
+    /*
+     * Ohne Namen darf nichts gematcht werden: `k.startsWith('')` ist immer wahr
+     * und lieferte das erste Wappen der Tabelle — dann stand bei beiden Teams
+     * dasselbe Logo.
+     */
+    if (n.length < 3) return kurz ? logoMap.get(kurz.toLowerCase()) ?? null : null;
     if (logoMap.has(n)) return logoMap.get(n) ?? null;
     if (kurz && logoMap.has(kurz.toLowerCase())) return logoMap.get(kurz.toLowerCase()) ?? null;
     for (const [k, v] of logoMap) {
+      if (k.length < 3) continue;
       if (k.startsWith(n) || n.startsWith(k)) return v;
     }
     return null;
