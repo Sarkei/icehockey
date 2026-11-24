@@ -11,6 +11,7 @@ import { Activity, ArrowLeft, CalendarDays, Users } from 'lucide-react';
 import {
   api, VEREINE, type ClubInfo, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile,
 } from '../lib/api';
+import { letzteSpiele } from '../lib/spiele';
 
 export default function VereinPage({ konto }: { konto: Konto }) {
   const { name } = useParams<{ name: string }>();
@@ -59,7 +60,8 @@ export default function VereinPage({ konto }: { konto: Konto }) {
   const naechstes = spiele
     .filter((s) => !s.beendet && (!s.datum || s.datum >= heute))
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)))[0];
-  const letzte = spiele.filter((s) => s.beendet).slice(0, 5);
+  // Neuestes Spiel oben, fünftletztes unten (Quelle liefert aufsteigend).
+  const letzte = letzteSpiele(spiele, 5);
   // Neuestes Spiel links: Quelle liefert ältestes zuerst, deshalb umdrehen.
   const form = tabelle?.form ? tabelle.form.split('').slice(-5).reverse() : [];
   const kader = club?.kader;
