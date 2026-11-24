@@ -109,17 +109,39 @@ export type SpielerInfo = {
   nummer: string;
   position: string;
   nation: string | null;
+  /** Flagge zur Nationalität (absolute URL). */
+  nationFlagge: string | null;
+  club: string | null;
+  clubLogo: string | null;
   geburtstag: string | null;
+  geburtsort: string | null;
   groesse: number | null;
   gewicht: number | null;
   alter: number | null;
   fanghand: string | null;
   vertrag: string | null;
   foto: string | null;
+  /** Überschrift der Saisonkacheln, z. B. „2026-2027 · Hauptrunde". */
+  saisonLabel: string | null;
+  /** Kacheln der laufenden Saison: Spiele, Siege, GAA, SV%, Shutouts, Minuten. */
+  saisonWerte: Array<{ label: string; wert: string }>;
+  /** Die letzten fünf Einsätze mit Ergebnis und Spiel-Link. */
+  letzte: Array<{
+    spielId: string | null;
+    datum: string;
+    gegner: string;
+    heim: boolean;
+    ergebnis: string;
+    art: 'S' | 'N' | 'U';
+    werte: Array<{ label: string; wert: string }>;
+  }>;
   spiele: Array<{ datum: string; gegner: string; heim: boolean; werte: string[] }>;
   spalten: string[];
-  saisonen: Array<{ saison: string; club: string; werte: string[] }>;
+  saisonen: Array<{ saison: string; runde?: string; club: string; werte: string[] }>;
   saisonSpalten: string[];
+  /** Kompletter Werdegang: Stationen mit Liga und Werten. */
+  karriere: { spalten: string[]; zeilen: string[][] };
+  news: News[];
 };
 
 export type Offizieller = {

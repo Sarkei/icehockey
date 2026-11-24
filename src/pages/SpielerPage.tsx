@@ -1,20 +1,39 @@
-/** Spieler-Detailseite: Werte, Spiel für Spiel, Saisonhistorie. */
+/**
+ * Spielerprofil.
+ *
+ * del-2.org liefert zu einem Spieler deutlich mehr als die Zahlen einer
+ * Tabelle. Gezeigt wird deshalb:
+ *
+ *   - Kopf mit Foto, Nummer, Verein, Position, Nationalität sowie Alter mit
+ *     Geburtsdatum, Geburtsort, Größe, Gewicht und Fanghand.
+ *   - Kacheln der laufenden Saison (bei Torhütern GAA, SV%, Shutouts, Minuten,
+ *     bei Feldspielern Tore, Assists, Punkte, Strafen).
+ *   - Die letzten fünf Einsätze mit Ergebnis, Einzelwerten und Link zum Spiel.
+ *   - Game Logs Spiel für Spiel, DEL2-Karriere und der komplette Werdegang
+ *     (Stationen von eliteprospects, wie sie del-2.org einbindet).
+ *   - Meldungen, in denen der Spieler vorkommt.
+ */
 
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Maximize2, User, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ExternalLink, Newspaper, User, X } from 'lucide-react';
 import { api, type Konto, type SpielerInfo } from '../lib/api';
+
+function datumKurz(iso: string | null): string {
+  if (!iso) return '—';
+  return `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+}
 
 export default function SpielerPage({ konto }: { konto: Konto }) {
   const { slug } = useParams<{ slug: string }>();
   const [p, setP] = useState<SpielerInfo | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
-  /** Spielerbild in voller Größe anzeigen. */
   const [bildGross, setBildGross] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
     let ab = false;
+    setP(null);
     api
       .spieler(slug)
       .then((r) => { if (!ab) setP(r); })
@@ -32,50 +51,82 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
 
   if (!p) return <p className="app-container py-10 text-sm text-muted">Spieler wird geladen …</p>;
 
+  const verein = p.club || konto.verein_name;
+  const fakten = [
+    p.alter ? { label: 'Alter', wert: `${p.alter}`, zusatz: p.geburtstag ? `(${datumKurz(p.geburtstag)})` : '' } : null,
+    p.geburtsort ? { label: 'Geburtsort', wert: p.geburtsort, zusatz: '' } : null,
+    p.groesse ? { label: 'Größe', wert: `${p.groesse} cm`, zusatz: '' } : null,
+    p.gewicht ? { label: 'Gewicht', wert: `${p.gewicht} kg`, zusatz: '' } : null,
+    p.fanghand ? { label: 'Fanghand', wert: p.fanghand, zusatz: '' } : null,
+    p.vertrag ? { label: 'Vertrag bis', wert: p.vertrag, zusatz: '' } : null,
+  ].filter(Boolean) as Array<{ label: string; wert: string; zusatz: string }>;
+
   return (
     <>
-      <section className="app-container pt-6">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
-          <ArrowLeft size={14} /> Zurück
+      <section className="app-container pt-6 pb-4">
+        <Link
+          to={`/verein/${encodeURIComponent(verein)}`}
+          className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent"
+        >
+          <ArrowLeft size={14} /> Zurück zu {verein}
         </Link>
       </section>
 
-      <header className="app-hero">
-        <div className="app-container">
-          <p className="app-badge">
-            <span className="app-badge__dot" />
-            {konto.verein_name} · {p.position || 'Spieler'}
-          </p>
-          <div className="mt-4 flex items-center gap-5">
-            {p.foto ? (
-              <button
-                type="button"
-                onClick={() => setBildGross(true)}
-                className="group relative h-28 w-[84px] shrink-0 overflow-hidden rounded-2xl bg-surface-2"
-                aria-label="Spielerbild groß anzeigen"
-              >
-                {/* object-contain: das Bild ist hochkant, mit object-cover wurde oben und unten abgeschnitten. */}
-                <img src={p.foto} alt={p.name} className="h-full w-full object-contain" loading="lazy" />
-                <span className="absolute inset-0 hidden items-center justify-center bg-black/45 text-white group-hover:flex">
-                  <Maximize2 size={18} />
-                </span>
-              </button>
-            ) : (
-              <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-surface-2 text-muted">
-                <User size={34} />
-              </span>
+      {/* Kopf */}
+      <section className="app-container pb-4">
+        <div className="spieler-hero">
+          {p.foto ? (
+            <button
+              type="button"
+              onClick={() => setBildGross(true)}
+              className="spieler-hero__foto"
+              aria-label="Spielerbild groß anzeigen"
+            >
+              <img src={p.foto} alt={p.name} loading="lazy" />
+              <span className="spieler-hero__nr">#{p.nummer || '–'}</span>
+            </button>
+          ) : (
+            <span className="spieler-hero__foto spieler-hero__foto--leer">
+              <User size={30} />
+              {p.nummer && <span className="spieler-hero__nr">#{p.nummer}</span>}
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="spieler-hero__name">{p.name}</h1>
+            <p className="spieler-hero__rolle">{p.position || 'Spieler'}</p>
+            {p.club && (
+              <Link to={`/verein/${encodeURIComponent(p.club)}`} className="spieler-hero__club">
+                {p.clubLogo && <img src={p.clubLogo} alt="" />}
+                {p.club}
+                <ChevronRight size={12} />
+              </Link>
             )}
-            <div className="min-w-0">
-              <h1 className="app-title">{p.name}</h1>
-              <p className="app-lede mt-1">
-                {p.nummer ? `#${p.nummer}` : ''}
-                {p.position ? ` · ${p.position}` : ''}
-                {p.alter ? ` · ${p.alter} Jahre` : ''}
-              </p>
+            <div className="spieler-badges">
+              {p.nation && (
+                <span className="spieler-badge">
+                  {p.nationFlagge && <img src={p.nationFlagge} alt="" />}
+                  {p.nation}
+                </span>
+              )}
+              {p.saisonLabel && <span className="spieler-badge">{p.saisonLabel}</span>}
             </div>
           </div>
         </div>
-      </header>
+
+        {fakten.length > 0 && (
+          <div className="spieler-fakten">
+            {fakten.map((f) => (
+              <div key={f.label} className="spieler-fakt">
+                <p className="spieler-fakt__label">{f.label}</p>
+                <p className="spieler-fakt__wert">
+                  {f.wert}
+                  {f.zusatz && <span className="spieler-fakt__zusatz"> {f.zusatz}</span>}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Bild groß */}
       {bildGross && p.foto && (
@@ -101,63 +152,86 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
         </div>
       )}
 
-      {/* Werte — nur Felder, die auch gefüllt sind. Fanghand und Vertrag waren
-          bei allen Spielern leer und standen als Strich da. */}
-      <section className="app-container pb-8">
-        <dl className="stat-row">
-          {p.groesse ? (
-            <div className="stat">
-              <dt className="stat__value">{p.groesse}</dt>
-              <dd className="stat__label">Größe (cm)</dd>
-            </div>
-          ) : null}
-          {p.gewicht ? (
-            <div className="stat">
-              <dt className="stat__value">{p.gewicht}</dt>
-              <dd className="stat__label">Gewicht (kg)</dd>
-            </div>
-          ) : null}
-          {p.fanghand && (
-            <div className="stat">
-              <dt className="stat__value">{p.fanghand}</dt>
-              <dd className="stat__label">Fanghand</dd>
-            </div>
-          )}
-          {p.vertrag && (
-            <div className="stat">
-              <dt className="stat__value">{p.vertrag}</dt>
-              <dd className="stat__label">Vertrag bis</dd>
-            </div>
-          )}
-        </dl>
-      </section>
-
-      {/* Spiel für Spiel */}
-      {p.spiele.length > 0 && (
-        <section className="app-container pb-8">
+      {/* Saisonkacheln */}
+      {p.saisonWerte.length > 0 && (
+        <section className="app-container pb-7">
           <h2 className="app-section-title">Diese Saison</h2>
-          <div className="app-card mt-3 overflow-x-auto p-0">
-            <table className="w-full text-[12px]">
-              <thead className="bg-surface-2 text-[9.5px] uppercase tracking-[0.08em] text-muted">
+          <div className="spieler-kacheln mt-3">
+            {p.saisonWerte.map((w) => (
+              <div key={w.label} className="spieler-kachel">
+                <p className="spieler-kachel__wert">{w.wert}</p>
+                <p className="spieler-kachel__label">{w.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Letzte fünf Spiele */}
+      {p.letzte.length > 0 && (
+        <section className="app-container pb-7">
+          <h2 className="app-section-title">Letzte Einsätze</h2>
+          <div className="spieler-tabelle mt-3">
+            {p.letzte.map((s) => {
+              const inhalt = (
+                <>
+                  <span className={`spieler-spiel__art spieler-spiel__art--${s.art.toLowerCase()}`}>{s.art}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{s.gegner}</span>
+                    <span className="block text-[10px] text-muted">{datumKurz(s.datum)}</span>
+                  </span>
+                  <span className="spieler-spiel__ergebnis">{s.ergebnis}</span>
+                  <span className="spieler-spiel__werte">
+                    {s.werte.map((w) => (
+                      <span key={w.label} className="spieler-spiel__wert">
+                        <b>{w.wert}</b>
+                        <span>{w.label}</span>
+                      </span>
+                    ))}
+                  </span>
+                </>
+              );
+              return s.spielId ? (
+                <Link
+                  key={`${s.datum}-${s.spielId}`}
+                  to={`/spiel/${s.spielId}?heim=${encodeURIComponent(p.club ?? '')}&gast=${encodeURIComponent(s.gegner.replace(/^[@vs.\s]+/i, ''))}`}
+                  className="spieler-spiel"
+                >
+                  {inhalt}
+                </Link>
+              ) : (
+                <div key={`${s.datum}-${s.ergebnis}`} className="spieler-spiel">{inhalt}</div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Game Logs */}
+      {p.spiele.length > 0 && (
+        <section className="app-container pb-7">
+          <h2 className="app-section-title">Alle Spiele</h2>
+          <div className="spieler-tabelle mt-3">
+            <table>
+              <thead>
                 <tr>
-                  <th className="px-3 py-2 text-left font-semibold">Datum</th>
-                  <th className="px-2 py-2 text-left font-semibold">Gegner</th>
+                  <th className="text-left">Datum</th>
+                  <th className="text-left">Gegner</th>
                   {p.spalten.map((s) => (
-                    <th key={s} className="px-2 py-2 text-right font-semibold">{s}</th>
+                    <th key={s} className="text-right">{s}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {p.spiele.map((s, i) => (
-                  <tr key={`${s.datum}-${i}`} className="border-t border-line">
-                    <td className="px-3 py-1.5 tabular-nums text-muted">
-                      {s.datum.slice(8, 10)}.{s.datum.slice(5, 7)}.
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <span className="text-[10px] text-muted">{s.heim ? 'vs' : '@'}</span> {s.gegner}
+                  <tr key={`${s.datum}-${i}`}>
+                    <td className="text-muted">{s.datum.slice(8, 10)}.{s.datum.slice(5, 7)}.</td>
+                    <td>
+                      <span className="text-[9px] uppercase tracking-wide text-muted">{s.heim ? 'vs' : '@'}</span>{' '}
+                      {s.gegner}
                     </td>
                     {s.werte.map((w, j) => (
-                      <td key={j} className="px-2 py-1.5 text-right tabular-nums">{w}</td>
+                      <td key={j} className="text-right">{w}</td>
                     ))}
                   </tr>
                 ))}
@@ -167,33 +241,101 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
         </section>
       )}
 
-      {/* Saisonhistorie */}
+      {/* DEL2-Karriere */}
       {p.saisonen.length > 0 && (
-        <section className="app-container pb-12">
-          <h2 className="app-section-title">Bisherige Saisons</h2>
-          <div className="app-card mt-3 overflow-x-auto p-0">
-            <table className="w-full text-[12px]">
-              <thead className="bg-surface-2 text-[9.5px] uppercase tracking-[0.08em] text-muted">
+        <section className="app-container pb-7">
+          <h2 className="app-section-title">DEL2-Karriere</h2>
+          <div className="spieler-tabelle mt-3">
+            <table>
+              <thead>
                 <tr>
-                  <th className="px-3 py-2 text-left font-semibold">Saison</th>
-                  <th className="px-2 py-2 text-left font-semibold">Club</th>
+                  <th className="text-left">Saison</th>
+                  <th className="text-left">Club</th>
                   {p.saisonSpalten.map((s) => (
-                    <th key={s} className="px-2 py-2 text-right font-semibold">{s}</th>
+                    <th key={s} className="text-right">{s}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {p.saisonen.map((s, i) => (
-                  <tr key={`${s.saison}-${i}`} className="border-t border-line">
-                    <td className="px-3 py-1.5 tabular-nums text-muted">{s.saison}</td>
-                    <td className="px-2 py-1.5">{s.club}</td>
+                  <tr key={`${s.saison}-${i}`}>
+                    <td className="tabular-nums text-muted">{s.saison}</td>
+                    <td>
+                      {s.club}
+                      {s.runde && <span className="block text-[9.5px] text-muted">{s.runde}</span>}
+                    </td>
                     {s.werte.map((w, j) => (
-                      <td key={j} className="px-2 py-1.5 text-right tabular-nums">{w}</td>
+                      <td key={j} className="text-right">{w}</td>
                     ))}
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        </section>
+      )}
+
+      {/* Kompletter Werdegang — leere Spalten fliegen raus, sonst muss man auf dem
+          Handy seitlich schieben, um an die Playoff-Werte zu kommen. */}
+      {p.karriere.zeilen.length > 0 && (() => {
+        const zeilen = p.karriere.zeilen.map((z) => z.map((w) => w.replace(/&nbsp;/g, '').trim()));
+        const kopf = p.karriere.spalten.map((s) => s.replace(/&nbsp;/g, '').trim());
+        const behalten = kopf
+          .map((_, i) => i)
+          .filter((i) => zeilen.some((z) => (z[i] ?? '') !== '' && z[i] !== '|'));
+        return (
+          <section className="app-container pb-7">
+            <h2 className="app-section-title">Werdegang</h2>
+            <div className="spieler-tabelle mt-3">
+              <table>
+                <thead>
+                  <tr>
+                    {behalten.map((i) => (
+                      <th key={`k-${i}`} className={i <= 2 ? 'text-left' : 'text-right'}>
+                        {kopf[i] || '·'}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {zeilen.map((z, r) => (
+                    <tr key={r}>
+                      {behalten.map((i) => (
+                        <td key={`${r}-${i}`} className={i <= 2 ? 'text-left' : 'text-right'}>
+                          {z[i]}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-2 flex items-center gap-1 text-[10px] text-muted">
+              Stationen und Werte von eliteprospects.com, eingebunden über del-2.org
+              <a href="https://www.eliteprospects.com" target="_blank" rel="noopener" className="text-accent">
+                <ExternalLink size={10} />
+              </a>
+            </p>
+          </section>
+        );
+      })()}
+
+      {/* News zum Spieler */}
+      {p.news.length > 0 && (
+        <section className="app-container pb-10">
+          <h2 className="app-section-title flex items-center gap-2">
+            <Newspaper size={16} className="text-accent" /> Meldungen
+          </h2>
+          <div className="app-card mt-3 p-0">
+            {p.news.map((n) => (
+              <Link key={n.url} to={`/artikel?url=${encodeURIComponent(n.url)}`} className="spieler-news">
+                {n.bild && <img src={n.bild} alt="" loading="lazy" />}
+                <span className="min-w-0">
+                  <span className="block leading-snug">{n.titel}</span>
+                  {n.datum && <span className="mt-0.5 block text-[10px] text-muted">{datumKurz(n.datum)}</span>}
+                </span>
+              </Link>
+            ))}
           </div>
         </section>
       )}

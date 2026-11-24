@@ -1149,22 +1149,44 @@ export type SpielerInfo = {
   nummer: string;
   position: string;
   nation: string | null;
+  /** Flagge zur Nationalität (absolute URL). */
+  nationFlagge: string | null;
+  club: string | null;
+  clubLogo: string | null;
   geburtstag: string | null;
+  geburtsort: string | null;
   groesse: number | null;
   gewicht: number | null;
-  /** Alter, aus dem Geburtsdatum berechnet. */
   alter: number | null;
   /** Fanghand bei Torhütern. */
   fanghand: string | null;
   vertrag: string | null;
   foto: string | null;
+  /** Überschrift der Saisonkacheln, z. B. „2026-2027 · Hauptrunde". */
+  saisonLabel: string | null;
+  /** Kacheln der laufenden Saison: Spiele, Siege, GAA, SV%, Shutouts, Minuten. */
+  saisonWerte: Array<{ label: string; wert: string }>;
+  /** Die letzten fünf Einsätze mit Ergebnis und Spiel-Link. */
+  letzte: Array<{
+    spielId: string | null;
+    datum: string;
+    gegner: string;
+    heim: boolean;
+    ergebnis: string;
+    art: 'S' | 'N' | 'U';
+    werte: Array<{ label: string; wert: string }>;
+  }>;
   /** Statistik je Spiel: Datum, Gegner, Werte. */
   spiele: Array<{ datum: string; gegner: string; heim: boolean; werte: string[] }>;
   /** Kopfzeile der Spieltabelle. */
   spalten: string[];
-  /** Saisonhistorie: Saison, Runde, Club, Werte. */
-  saisonen: Array<{ saison: string; club: string; werte: string[] }>;
+  /** Saisonhistorie in der DEL2: Saison, Runde, Club, Werte. */
+  saisonen: Array<{ saison: string; runde?: string; club: string; werte: string[] }>;
   saisonSpalten: string[];
+  /** Kompletter Werdegang (eliteprospects): stationenweise mit Liga und Werten. */
+  karriere: { spalten: string[]; zeilen: string[][] };
+  /** Meldungen zu diesem Spieler. */
+  news: News[];
 };
 
 /**
@@ -1178,25 +1200,84 @@ export async function ladeSpielerInfo(slug: string): Promise<SpielerInfo | null>
   try {
     const html = await holeHtml(`${DEL2}/spieler/${slug}`);
 
-    const h1 = html.match(/<h1[^>]*>([\s\S]{0,200}?)<\/h1>/i);
-    const name = h1 ? text(h1[1]) : '';
+    /*
+     * Kopfbereich: <section class="teamHeader …"> mit Foto, Nummer, Verein,
+     * Positions- und Nationalitäten-Badge sowie einer Kachelreihe
+     * (Alter, Geburtsort, Größe, Gewicht, Fanghand).
+     */
+    const kopfStart = html.indexOf('teamHeader');
+    const kopf = kopfStart >= 0 ? html.slice(kopfStart, kopfStart + 12_000) : html;
+
+    const vorname = text(kopf.match(/class="d-block fs-4 fw-light">([\s\S]{1,60}?)<\/span>/)?.[1] ?? '');
+    const nachname = text(kopf.match(/class="display-6 fw-bold">([\s\S]{1,60}?)<\/span>/)?.[1] ?? '');
+    const name = [vorname, nachname].filter(Boolean).join(' ') || text(html.match(/<h1[^>]*>([\s\S]{0,200}?)<\/h1>/i)?.[1] ?? '');
     if (!name) return null;
 
-    const nummer = html.match(/<span[^>]*class="[^"]*player-number[^"]*"[^>]*>\s*#?(\d{1,2})/i)?.[1]
-      ?? html.match(/#(\d{1,2})\s*<\/span>/)?.[1] ?? '';
-    const position = html.match(/Position[^<]*<\/[^>]+>\s*[^<]*?>(G|D|F|Torhüter|Verteidiger|Stürmer)</i)?.[1]
-      ?? html.match(/\b(Torhüter|Verteidiger|Stürmer|Goalie)\b/i)?.[1] ?? '';
+    const nummer = kopf.match(/#(\d{1,2})\s*<\/span>/)?.[1] ?? '';
+    const halt = kopf.match(/<h1[^>]*>[\s\S]*?<\/h1>([\s\S]{0,900}?)<\/div>/)?.[1] ?? '';
+    const position = text(halt.match(/class="badge rounded-pill[^"]*"[^>]*>([^<]{3,60})<\/span>/)?.[1] ?? '');
+    const nationBild = halt.match(/<img src="(\/assets\/img\/nations\/[a-z]+\.png)"[^>]*>\s*([A-Z]{2,3})/i);
+    const nation = nationBild?.[2] ?? null;
+    const nationFlagge = nationBild ? `${DEL2}${nationBild[1]}` : null;
+    const clubName = text(kopf.match(/class="bg-white rounded-circle p-1 d-lg-none"[^>]*>\s*([^<]{3,60})</)?.[1] ?? '');
+    const clubLogo = kopf.match(/<img[^>]*alt="Teamlogo"[^>]*src="([^"]+)"/i)?.[1]
+      ?? kopf.match(/<img[^>]*src="([^"]+)"[^>]*alt="Teamlogo"/i)?.[1]
+      ?? null;
 
-    const geburtstag = html.match(/(\d{2})\.(\d{2})\.(\d{4})/);
-    const groesse = html.match(/(\d{3})\s*cm/);
-    const gewicht = html.match(/(\d{2,3})\s*kg/);
-    const fanghand = html.match(/Fanghand[^<]*<\/[^>]+>\s*[^<]*?>?\s*(Links|Rechts|Left|Right)/i)?.[1] ?? null;
-    const vertragRoh = html.match(/(?:Vertrag|vertrag)[^<]{0,60}?(\d{2}\.\d{2}\.\d{4}|20\d{2})/i)?.[1];
-    // Nur plausible Jahre — sonst landet eine Spieler-ID wie „7403" im Feld.
-    const vertrag = vertragRoh && /^(20[2-4]\d|\d{2}\.\d{2}\.20[2-4]\d)$/.test(vertragRoh)
-      ? vertragRoh
-      : null;
-    const foto = html.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i)?.[1];
+    /** Kacheln „Label über Wert" aus einem Ausschnitt lesen. */
+    const kacheln = (ausschnitt: string): Array<{ label: string; wert: string }> => {
+      const liste: Array<{ label: string; wert: string }> = [];
+      const muster = /<div class="small[^"]*text-uppercase[^"]*"[^>]*>([^<]{2,40})<\/div>\s*<div class="fw-bold[^"]*"[^>]*>([\s\S]{1,80}?)<\/div>/gi;
+      for (const m of ausschnitt.matchAll(muster)) {
+        const label = text(m[1]);
+        const wert = text(m[2].replace(/<span[^>]*>([\s\S]*?)<\/span>/i, ''));
+        if (label && wert) liste.push({ label, wert });
+      }
+      return liste;
+    };
+    const kopfWerte = kacheln(kopf);
+    const wertVon = (label: string) => kopfWerte.find((k) => k.label.toLowerCase().startsWith(label.toLowerCase()))?.wert ?? null;
+
+    const gebTag = kopf.match(/\((\d{2})\.(\d{2})\.(\d{4})\)/);
+    const geburtstag = gebTag ? `${gebTag[3]}-${gebTag[2]}-${gebTag[1]}` : null;
+    const geburtsort = wertVon('Geburtsort');
+    const groesseRoh = wertVon('Gr');
+    const gewichtRoh = wertVon('Gewicht');
+    const fanghand = wertVon('Fanghand');
+    const alter = wertVon('Alter')?.match(/^(\d{1,2})/)?.[1];
+
+    const vertragRoh = html.match(/Vertrag[^<]{0,60}?(\d{2}\.\d{2}\.\d{4}|20\d{2})/i)?.[1];
+    const vertrag = vertragRoh && /^(20[2-4]\d|\d{2}\.\d{2}\.20[2-4]\d)$/.test(vertragRoh) ? vertragRoh : null;
+    const foto = html.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i)?.[1] ?? null;
+
+    /* Saisonkacheln: „2026-2027 · Hauptrunde" mit Werten wie Spiele/Siege/GAA/SV%. */
+    const saisonLabel = text(html.match(/game-sidebar-card-heading[^>]*>\s*<span class="flex-fill">([^<]{4,40})<\/span>/)?.[1] ?? '');
+    const saisonWerte = [...html.matchAll(
+      /<div class="fs-3 fw-bold lh-1">([^<]{1,10})<\/div>\s*<div class="small fw-bold text-uppercase[^"]*">([^<]{2,20})<\/div>/g,
+    )].slice(0, 8).map((m) => ({ wert: text(m[1]), label: text(m[2]) }));
+
+    /* Letzte fünf Spiele mit Ergebnis und Link. */
+    const letzteBlock = html.slice(html.indexOf('Letzte 5 Spiele'), html.indexOf('id="playerround"'));
+    const letzte = [...letzteBlock.matchAll(
+      /<a href="\/spiel\/([a-z0-9-]+_(\d+))"[^>]*>([\s\S]{0,2500}?)<\/a>/gi,
+    )].map((m) => {
+      const inhalt = m[3];
+      const art = /bg-success"[^>]*>\s*S/.test(inhalt) ? 'S' : /bg-danger"[^>]*>\s*N/.test(inhalt) ? 'N' : 'U';
+      const gegner = text(inhalt.match(/class="d-block text-truncate">([^<]{2,40})<\/span>/)?.[1] ?? '');
+      const datumRoh = inhalt.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+      const ergebnis = text(inhalt.match(/bg-light border rounded fw-bold[^"]*">([^<]{3,10})<\/span>/)?.[1] ?? '');
+      const werte = [...inhalt.matchAll(/<div class="fw-bold">([^<]{1,12})<\/div>\s*<div class="small text-muted">([^<]{1,12})<\/div>/g)]
+        .map((w) => ({ wert: text(w[1]), label: text(w[2]) }));
+      return {
+        spielId: m[2],
+        datum: datumRoh ? `${datumRoh[3]}-${datumRoh[2]}-${datumRoh[1]}` : '',
+        gegner,
+        heim: !gegner.startsWith('@'),
+        ergebnis,
+        art: art as 'S' | 'N' | 'U',
+        werte,
+      };
+    }).filter((s) => s.datum);
 
     const tabellen = [...html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)].map((m) => m[1]);
 
@@ -1225,35 +1306,65 @@ export async function ladeSpielerInfo(slug: string): Promise<SpielerInfo | null>
         };
       });
 
-    // Tabelle 2: Saisonhistorie
+    // Tabelle 2: DEL2-Karriere (Saison, Runde, Club, …)
     const saisonTabelle = tabellen[1] ? liesTabelle(tabellen[1]) : { spalten: [], zeilen: [] };
     const saisonen = saisonTabelle.zeilen
       .filter((z) => /^\d{4}-\d{4}$/.test(z[0] ?? ''))
-      .map((z) => ({ saison: z[0], club: z[2] ?? '', werte: z.slice(3) }));
+      .map((z) => ({ saison: z[0], runde: z[1] ?? '', club: z[2] ?? '', werte: z.slice(3) }));
+
+    /*
+     * Tabelle 3: kompletter Werdegang (eliteprospects). Spalten je nach Position
+     * unterschiedlich, deshalb unverändert durchreichen.
+     */
+    const karriereTabelle = tabellen[2] ? liesTabelle(tabellen[2]) : { spalten: [], zeilen: [] };
+
+    /* News zum Spieler. */
+    const newsStart = html.indexOf('id="player-news"');
+    const newsBlock = newsStart >= 0 ? html.slice(newsStart, newsStart + 20_000) : '';
+    const news: News[] = [];
+    const gesehen = new Set<string>();
+    for (const m of newsBlock.matchAll(/href="(\/news\/[a-z0-9-]+_\d+)"/gi)) {
+      if (gesehen.has(m[1])) continue;
+      gesehen.add(m[1]);
+      const umgebung = newsBlock.slice(m.index ?? 0, (m.index ?? 0) + 900);
+      const titel = text(umgebung.match(/<h[34][^>]*>([\s\S]{5,160}?)<\/h[34]>/i)?.[1] ?? '');
+      if (!titel) continue;
+      const bild = umgebung.match(/src="(\/media\/news\/[^"]+\.(?:jpg|jpeg|png|webp))"/i)?.[1];
+      const iso = umgebung.match(/<time[^>]*datetime="(\d{4}-\d{2}-\d{2})"/i)?.[1] ?? null;
+      news.push({
+        titel,
+        url: `${DEL2}${m[1]}`,
+        datum: iso,
+        bild: bild ? `${DEL2}${bild}` : undefined,
+      });
+      if (news.length >= 5) break;
+    }
 
     return {
       name,
       nummer,
       position,
-      nation: null,
-      geburtstag: geburtstag ? `${geburtstag[3]}-${geburtstag[2]}-${geburtstag[1]}` : null,
-      groesse: groesse ? Number(groesse[1]) : null,
-      gewicht: gewicht ? Number(gewicht[1]) : null,
-      alter: geburtstag
-        ? (() => {
-            const g = new Date(`${geburtstag[3]}-${geburtstag[2]}-${geburtstag[1]}`);
-            if (Number.isNaN(g.getTime())) return null;
-            const diff = Date.now() - g.getTime();
-            return Math.floor(diff / (365.25 * 24 * 3600 * 1000));
-          })()
-        : null,
+      nation,
+      nationFlagge,
+      club: clubName || null,
+      clubLogo,
+      geburtstag,
+      geburtsort,
+      alter: alter ? Number(alter) : null,
+      groesse: groesseRoh ? Number(groesseRoh.replace(/[^\d]/g, '')) || null : null,
+      gewicht: gewichtRoh ? Number(gewichtRoh.replace(/[^\d]/g, '')) || null : null,
       fanghand,
-      vertrag: vertrag ?? null,
-      foto: foto ?? null,
+      vertrag,
+      foto,
+      saisonLabel: saisonLabel || null,
+      saisonWerte,
+      letzte,
       spiele,
       spalten: spielTabelle.spalten.slice(2),
       saisonen,
       saisonSpalten: saisonTabelle.spalten.slice(3),
+      karriere: { spalten: karriereTabelle.spalten, zeilen: karriereTabelle.zeilen },
+      news,
     };
   } catch {
     return null;
