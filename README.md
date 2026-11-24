@@ -15,6 +15,10 @@ News und Push-Benachrichtigungen per Pushover.
   Tabellenlage, Tore/Gegentore pro Spiel, Formkurve mit Serie, Siegquote,
   Heim-/Auswärtsbilanz, die letzten fünf Spiele beider Teams, Direktduelle und
   Kaderkennzahlen, jeweils links gegen rechts.
+- **Spielerprofil:** Foto, Nummer, Verein, Geburtsdatum/-ort, Größe, Gewicht,
+  Fanghand, Saisonkacheln (GAA/SV% bzw. Tore/Assists/Punkte), letzte fünf
+  Einsätze mit Einzelwerten, Game Logs, DEL2-Karriere, kompletter Werdegang
+  (eliteprospects) und Meldungen zum Spieler.
 - **Spiel-Detail:** Ergebnis, Drittel, Top-Spieler, Spielerstatistiken.
 - **News:** Liga und Verein getrennt.
 - **Einstellungen:** Liga (DEL2/DEL/NHL), Lieblingsverein, Pushover-Zugang mit

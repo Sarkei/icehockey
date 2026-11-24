@@ -32,6 +32,9 @@
 - **Spielerfotos** stehen nur in der Kartenansicht (`player-card-avatar`), nicht
   in den Kadertabellen. Pro Karte parsen, sonst greift man das Nationalitäten-
   Fähnchen oder das Bild des nächsten Spielers.
+- **Spielerprofil hat mehr als zwei Tabellen:** 0 = Game Logs, 1 = DEL2-Karriere,
+  2 = kompletter Werdegang von eliteprospects. Der Kopfbereich (`teamHeader`)
+  trägt Geburtstag, Geburtsort, Größe, Gewicht und Fanghand als Kacheln.
 - **Drittel über `<small>1.</small>2:0`** — das einzige belastbare Ergebnismuster.
 - **Es gibt KEINEN Tor-für-Tor-Verlauf mit Minute** im kostenlosen HTML.
   Die Seite zeigt nur „Top 3 Spieler" mit Toren/Assists. Für echte Ticker-Daten
