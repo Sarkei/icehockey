@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Ticket, Users, MapPin, TrendingUp, Shield, Timer } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Timer, TrendingUp, Users, X } from 'lucide-react';
 import { api, type Konto, type SpielDetail } from '../lib/api';
 
 /** Situation eines Tors in Klartext. */
@@ -39,6 +39,10 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
 
   const [d, setD] = useState<SpielDetail | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Gerade abgespieltes Video (YouTube-ID) — erst auf Klick wird geladen. */
+  const [videoAktiv, setVideoAktiv] = useState<string | null>(null);
+  /** Bild, das groß angezeigt wird (Index in d.bilder). */
+  const [bildAktiv, setBildAktiv] = useState<number | null>(null);
 
   useEffect(() => {
     if (!id || !heim || !gast) {
@@ -420,19 +424,115 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
           </section>
         )}
 
-        {/* Bilder */}
-        {d.bilder.length > 0 && (
-          <section className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {d.bilder.slice(0, 6).map((b) => (
-              <img
-                key={b}
-                src={b}
-                alt=""
-                className="h-28 w-full rounded-xl object-cover"
-                loading="lazy"
-              />
-            ))}
+        {/* Videos: Highlights und Pressekonferenz */}
+        {d.videos.length > 0 && (
+          <section className="app-card mt-4">
+            <h2 className="app-section-title flex items-center gap-2">
+              <Play size={16} className="text-accent" /> Videos zum Spiel
+            </h2>
+            <div className="spiel-videos mt-3">
+              {d.videos.map((v) => {
+                const art = /pressekonferenz|pk\b/i.test(v.titel) ? 'Pressekonferenz' : 'Highlights';
+                return videoAktiv === v.id ? (
+                  <div key={v.id}>
+                    <iframe
+                      className="spiel-video__rahmen"
+                      src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0`}
+                      title={v.titel}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setVideoAktiv(v.id)}
+                    className="spiel-video"
+                    aria-label={`${v.titel} abspielen`}
+                  >
+                    <img src={v.bild} alt="" className="spiel-video__thumb" loading="lazy" />
+                    <span className="spiel-video__schleier">
+                      <span className="spiel-video__play">
+                        <span>
+                          <Play size={20} />
+                        </span>
+                      </span>
+                      <span className="spiel-video__text">
+                        <span className="spiel-video__art">{art}</span>
+                        <span className="block">{v.titel}</span>
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[10px] text-muted">Videos von DEL-2.TV (YouTube). Erst mit dem Klick wird geladen.</p>
           </section>
+        )}
+
+        {/* Fotos aus dem Spielbericht — nur echte Bilder, keine Logos */}
+        {d.bilder.length > 0 && (
+          <section className="app-card mt-4">
+            <h2 className="app-section-title">Fotos</h2>
+            <div className="spiel-galerie mt-3">
+              <button
+                type="button"
+                onClick={() => setBildAktiv(bildAktiv ?? 0)}
+                className="p-0"
+                aria-label="Foto groß anzeigen"
+              >
+                <img src={d.bilder[bildAktiv ?? 0]} alt="" className="spiel-galerie__haupt" loading="lazy" />
+              </button>
+              {d.bilder.length > 1 && (
+                <div className="spiel-galerie__streifen">
+                  {d.bilder.map((b, i) => (
+                    <img
+                      key={b}
+                      src={b}
+                      alt=""
+                      className={`spiel-galerie__bild ${i === (bildAktiv ?? 0) ? 'is-aktiv' : ''}`}
+                      loading="lazy"
+                      onClick={() => setBildAktiv(i)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Großansicht */}
+        {bildAktiv != null && d.bilder[bildAktiv] && (
+          <div className="spiel-lightbox" onClick={() => setBildAktiv(null)} role="presentation">
+            <button type="button" className="spiel-lightbox__zu" aria-label="Schließen" onClick={() => setBildAktiv(null)}>
+              <X size={20} />
+            </button>
+            {d.bilder.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="spiel-lightbox__nav spiel-lightbox__nav--links"
+                  aria-label="Vorheriges Bild"
+                  onClick={(e) => { e.stopPropagation(); setBildAktiv((bildAktiv - 1 + d.bilder.length) % d.bilder.length); }}
+                >
+                  <ChevronLeft size={22} />
+                </button>
+                <button
+                  type="button"
+                  className="spiel-lightbox__nav spiel-lightbox__nav--rechts"
+                  aria-label="Nächstes Bild"
+                  onClick={(e) => { e.stopPropagation(); setBildAktiv((bildAktiv + 1) % d.bilder.length); }}
+                >
+                  <ChevronRight size={22} />
+                </button>
+                <span className="spiel-lightbox__zaehler">
+                  {bildAktiv + 1} / {d.bilder.length}
+                </span>
+              </>
+            )}
+            <img src={d.bilder[bildAktiv]} alt="" onClick={(e) => e.stopPropagation()} />
+          </div>
         )}
 
         {!hatDetails && (

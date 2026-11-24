@@ -86,6 +86,8 @@ export type SpielDetail = {
   berichtTitel: string | null;
   berichtText: string | null;
   bilder: string[];
+  /** Videos zum Spiel (DEL-2.TV: Highlights und Pressekonferenz). */
+  videos: Array<{ id: string; titel: string; bild: string }>;
 };
 
 export type News = { titel: string; url: string; datum: string | null; bild?: string; anreisser?: string };

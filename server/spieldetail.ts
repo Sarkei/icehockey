@@ -13,6 +13,9 @@
 
 import { hole, text } from './del2';
 
+/** Basis für absolute Bild- und Videopfade. */
+const BASIS = 'https://www.del-2.org';
+
 /** Ein Tor mit Zeit, Schütze und Assists. */
 export type Tor = {
   /** Spielminute als „03:22". */
@@ -94,8 +97,10 @@ export type SpielDetail = {
   berichtTitel: string | null;
   /** Erster Absatz des Spielberichts. */
   berichtText: string | null;
-  /** Bilder von der Spielseite. */
+  /** Fotos aus dem Spielbericht (nur echte Artikelbilder). */
   bilder: string[];
+  /** Videos zum Spiel (DEL-2.TV auf YouTube). */
+  videos: Array<{ id: string; titel: string; bild: string }>;
 };
 
 /* --------------------------------------------------------------- Parsing */
@@ -416,14 +421,36 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
     const teamStats = teamStatsAus(ganz);
     const { titel: berichtTitel, text: berichtText } = berichtAus(html);
 
-    // Bilder: og:image und Spielbericht-Fotos
+    /*
+     * Fotos: ausschließlich Artikelbilder aus /media/news. Vorher wurden alle
+     * <img> der Seite eingesammelt — dadurch landeten das DEL2-Logo und das
+     * Vorschaubild des Videos in der Galerie.
+     */
     const bilder: string[] = [];
     const og = html.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i)?.[1];
-    if (og) bilder.push(og);
-    for (const m of html.matchAll(/<img[^>]+src="(\/media\/[^"]+\.(?:jpg|jpeg|png|webp))"/gi)) {
-      const url = `https://www.del-2.org${m[1]}`;
+    if (og && /\/media\/news\//.test(og) && !bilder.includes(og)) bilder.push(og);
+    for (const m of html.matchAll(/<img[^>]+src="(\/media\/news\/[^"]+\.(?:jpg|jpeg|png|webp))"/gi)) {
+      const url = `${BASIS}${m[1]}`;
       if (!bilder.includes(url)) bilder.push(url);
-      if (bilder.length >= 6) break;
+      if (bilder.length >= 10) break;
+    }
+
+    /*
+     * Videos: Der Block „Videos zum Spiel" verlinkt auf /videos/<id>; die ID ist
+     * die YouTube-Kennung, das Vorschaubild liegt unter /media/videos/<id>.jpg.
+     */
+    const videos: Array<{ id: string; titel: string; bild: string }> = [];
+    const videoStart = html.indexOf('Videos zum Spiel');
+    if (videoStart >= 0) {
+      const videoBlock = html.slice(videoStart, videoStart + 12_000);
+      for (const m of videoBlock.matchAll(
+        /href="\/videos\/([A-Za-z0-9_-]{6,})"[\s\S]{0,900}?<h3[^>]*>([\s\S]{3,200}?)<\/h3>/gi,
+      )) {
+        const id = m[1];
+        if (videos.some((v) => v.id === id)) continue;
+        videos.push({ id, titel: text(m[2]), bild: `${BASIS}/media/videos/${id}.jpg` });
+        if (videos.length >= 4) break;
+      }
     }
 
     return {
@@ -450,6 +477,7 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
       berichtTitel,
       berichtText,
       bilder,
+      videos,
     };
   } catch {
     return null;

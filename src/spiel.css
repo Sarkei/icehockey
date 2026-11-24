@@ -104,3 +104,181 @@
 .spiel-stat-balken__fuellung--schwach {
   background: var(--line-strong);
 }
+
+/* Videos zum Spiel: Vorschau mit Play-Knopf, Klick lädt den Player */
+.spiel-videos {
+  display: grid;
+  gap: 0.55rem;
+}
+
+@media (min-width: 640px) {
+  .spiel-videos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.spiel-video {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #000;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  color: #fff;
+}
+
+.spiel-video__thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.spiel-video__schleier {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.05) 0%, rgb(0 0 0 / 0.15) 45%, rgb(0 0 0 / 0.72) 100%);
+}
+
+.spiel-video__play {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.spiel-video__play span {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.92);
+  color: #101312;
+}
+
+.spiel-video__text {
+  padding: 0 0.6rem 0.5rem;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.spiel-video__art {
+  display: inline-block;
+  margin-bottom: 0.2rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.18);
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.spiel-video__rahmen {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  display: block;
+}
+
+/* Bildergalerie mit Großansicht */
+.spiel-galerie {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.spiel-galerie__haupt {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  cursor: zoom-in;
+  padding: 0;
+}
+
+.spiel-galerie__streifen {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.spiel-galerie__bild {
+  flex: 0 0 auto;
+  width: 76px;
+  height: 54px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  opacity: 0.8;
+  padding: 0;
+  background: var(--surface-2);
+}
+
+.spiel-galerie__bild.is-aktiv {
+  opacity: 1;
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.spiel-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.92);
+}
+
+.spiel-lightbox img {
+  max-width: 100%;
+  max-height: 82vh;
+  object-fit: contain;
+  border-radius: var(--radius);
+}
+
+.spiel-lightbox__zu {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  padding: 0.4rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  cursor: pointer;
+}
+
+.spiel-lightbox__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  cursor: pointer;
+}
+
+.spiel-lightbox__nav--links { left: 0.6rem; }
+.spiel-lightbox__nav--rechts { right: 0.6rem; }
+
+.spiel-lightbox__zaehler {
+  position: absolute;
+  bottom: 1rem;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
