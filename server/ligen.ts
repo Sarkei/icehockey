@@ -52,6 +52,10 @@ export type News = {
   datum: string | null;
   /** Artikelbild, wenn vorhanden. */
   bild?: string;
+  /** Kurzfassung: erst der Teaser der Quelle, später die KI-Fassung. */
+  anreisser?: string;
+  /** true, sobald `anreisser` von der KI stammt. */
+  ki?: boolean;
 };
 
 const UA =
@@ -359,6 +363,8 @@ function parseNewsAus(html: string, limit: number): News[] {
 
     const bild = umgebung.match(/src="(\/media\/news\/\d{3,4}\/[^"]+\.(?:jpg|jpeg|png|webp))"/i)?.[1]
       ?? umgebung.match(/src="(https:\/\/www\.del-2\.org\/media\/news\/[^"]+)"[^>]*>/i)?.[1];
+    /* Teaser unter der Überschrift — dient als Sofort-Text, bis die KI liefert. */
+    const teaser = umgebung.match(/<p[^>]*>([\s\S]{10,400}?)<\/p>/i)?.[1];
     /* Datum steht entweder als ISO im datetime-Attribut oder als 22.11.2026 im Text. */
     const isoDatum = umgebung.match(/<time[^>]*datetime="(\d{4}-\d{2}-\d{2})"/i)?.[1] ?? null;
     const datum = umgebung.match(/(\d{2})\.(\d{2})\.(\d{4})/);
@@ -368,6 +374,7 @@ function parseNewsAus(html: string, limit: number): News[] {
       url: `${DEL2}${url}`,
       datum: isoDatum ?? (datum ? `${datum[3]}-${datum[2]}-${datum[1]}` : null),
       bild: bild ? (bild.startsWith('http') ? bild : `${DEL2}${bild}`) : undefined,
+      anreisser: teaser ? text(teaser).slice(0, 180) : undefined,
     });
     if (eintraege.size >= limit) break;
   }
@@ -382,6 +389,22 @@ export async function del2News(club?: number, limit = 12): Promise<News[]> {
    * Deshalb wird hier die Clubseite gelesen, die nur eigene News zeigt.
    */
   if (club) {
+    const vereinName = Object.entries(DEL2_CLUBS).find(([, id]) => id === club)?.[0] ?? '';
+    /*
+     * Der News-Abschnitt der Clubseite enthält auch Liga-Rundumschläge, in denen
+     * der Verein nur nebenbei vorkommt („Füchse überraschen in Düsseldorf").
+     * Für Tim zählt nur, was ihn betrifft — deshalb muss der Vereinsname im
+     * Titel stehen. Taugt der Titel nicht, fällt die Meldung raus.
+     */
+    const woerter = vereinName
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length > 3);
+    const betrifftVerein = (titel: string) => {
+      const t = titel.toLowerCase();
+      return woerter.some((w) => t.includes(w));
+    };
+
     const slug = DEL2_CLUB_SLUG[club];
     if (slug) {
       try {
@@ -390,20 +413,17 @@ export async function del2News(club?: number, limit = 12): Promise<News[]> {
         if (start >= 0) {
           const ende = seite.indexOf('id="club-videos"', start);
           const block = seite.slice(start, ende > start ? ende : start + 60_000);
-          const eigene = parseNewsAus(block, limit);
-          if (eigene.length) return eigene;
+          const eigene = parseNewsAus(block, limit * 2).filter((n) => betrifftVerein(n.titel));
+          if (eigene.length) return eigene.slice(0, limit);
         }
       } catch {
         // Clubseite nicht erreichbar: unten auf Liga-News zurückfallen.
       }
     }
 
-    // Fallback: Liga-News, aber ausschließlich solche mit dem Vereinsnamen.
+    // Fallback: Liga-News, ausschließlich solche mit dem Vereinsnamen im Titel.
     const alle = await del2News(undefined, 40);
-    const vereinName = Object.entries(DEL2_CLUBS).find(([, id]) => id === club)?.[0] ?? '';
-    const wort = vereinName.split(' ')[0].toLowerCase();
-    const passend = wort ? alle.filter((n) => n.titel.toLowerCase().includes(wort)) : [];
-    return passend.slice(0, limit);
+    return alle.filter((n) => betrifftVerein(n.titel)).slice(0, limit);
   }
 
   const html = await holeHtml(`${DEL2}/news`);

@@ -103,23 +103,38 @@ async function aktualisiere(liga: Liga, was: 'tabelle' | 'spiele' | 'news') {
 /* ------------------------------------------------------ Zusammenfassungen */
 
 /**
- * Für die neuesten Meldungen je eine Kurzfassung erzeugen.
+ * Kurzfassungen für eine Liste von Meldungen erzeugen.
  *
- * Läuft nach dem News-Abgleich im Hintergrund — die Liste ist sofort da, die
- * Zusammenfassungen trudeln nach. Fehlt die KI, bleibt das Feld leer.
+ * Reihenfolge: Der Teaser von del-2.org steht sofort da (Feld `anreisser`),
+ * die KI-Fassung ersetzt ihn, sobald sie da ist — dann wird `ki` gesetzt, damit
+ * dieselbe Meldung nicht bei jedem Abruf erneut zusammengefasst wird.
  */
-async function reicheZusammenfassungenAn(liga: Liga) {
-  for (const n of CACHE[liga].news.slice(0, 6)) {
-    if ('anreisser' in n && (n as { anreisser?: string }).anreisser) continue;
+async function ergaenzeZusammenfassungen(liste: News[]) {
+  for (const n of liste) {
+    if ((n as { ki?: boolean }).ki) continue;
     try {
-      const artikel = await ladeArtikel(liga, n.url);
+      const artikel = await ladeArtikel(ligaFuerUrl(n.url), n.url);
       if (!artikel) continue;
       const text = await zusammenfassen(artikel.titel || n.titel, artikel.absaetze);
-      if (text) (n as { anreisser?: string }).anreisser = text;
+      if (text) {
+        (n as { anreisser?: string; ki?: boolean }).anreisser = text;
+        (n as { ki?: boolean }).ki = true;
+      }
     } catch {
       /* nächste Meldung */
     }
   }
+}
+
+/** Liga anhand der Artikel-URL bestimmen. */
+function ligaFuerUrl(url: string): Liga {
+  if (url.includes('penny-del.org')) return 'del';
+  if (url.includes('nhl.com')) return 'nhl';
+  return 'del2';
+}
+
+async function reicheZusammenfassungenAn(liga: Liga) {
+  await ergaenzeZusammenfassungen(CACHE[liga].news.slice(0, 6));
 }
 
 /* --------------------------------------------------------------- Pushover */
@@ -495,11 +510,15 @@ app.get('/api/:liga/news', async (req, res) => {
   const schluessel = `${liga}:${club}`;
   const treffer = newsCache.get(schluessel);
   if (treffer && Date.now() - treffer.zeit < 10 * MINUTE) {
+    /* Fehlt noch die eine oder andere KI-Fassung, im Hintergrund nachziehen. */
+    if (treffer.wert.some((n) => !n.ki)) void ergaenzeZusammenfassungen(treffer.wert);
     return res.json({ news: treffer.wert, stand: treffer.zeit, gefiltert: true });
   }
   try {
     const news = await newsFuer(liga, club, 12);
     newsCache.set(schluessel, { zeit: Date.now(), wert: news });
+    /* Teaser stehen sofort, die KI-Kurzfassungen trudeln im Hintergrund nach. */
+    void ergaenzeZusammenfassungen(news);
     res.json({ news, stand: Date.now(), gefiltert: true });
   } catch {
     // Quelle nicht erreichbar: lieber Liga-News als gar nichts.
