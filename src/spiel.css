@@ -187,48 +187,50 @@
   display: block;
 }
 
-/* Bildergalerie mit Großansicht */
+/* Bildergalerie: kleine Kacheln, Klick öffnet die Großansicht */
 .spiel-galerie {
   display: grid;
+  /* Zwei Kacheln pro Zeile: klein genug für die Übersicht, groß genug, dass
+     man erkennt, ob sich das Öffnen lohnt. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.45rem;
 }
 
-.spiel-galerie__haupt {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  cursor: zoom-in;
+@media (min-width: 640px) {
+  .spiel-galerie {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.spiel-galerie__kachel {
+  position: relative;
   padding: 0;
-}
-
-.spiel-galerie__streifen {
-  display: flex;
-  gap: 0.4rem;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-
-.spiel-galerie__bild {
-  flex: 0 0 auto;
-  width: 76px;
-  height: 54px;
-  object-fit: cover;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  cursor: pointer;
-  opacity: 0.8;
-  padding: 0;
   background: var(--surface-2);
+  overflow: hidden;
+  cursor: zoom-in;
+  aspect-ratio: 4 / 3;
 }
 
-.spiel-galerie__bild.is-aktiv {
+.spiel-galerie__kachel img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.spiel-galerie__kachel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 60%, rgb(0 0 0 / 0.25));
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.spiel-galerie__kachel:hover::after {
   opacity: 1;
-  border-color: var(--accent);
-  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .spiel-lightbox {

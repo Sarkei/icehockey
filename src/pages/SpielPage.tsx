@@ -476,29 +476,19 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
           <section className="app-card mt-4">
             <h2 className="app-section-title">Fotos</h2>
             <div className="spiel-galerie mt-3">
-              <button
-                type="button"
-                onClick={() => setBildAktiv(bildAktiv ?? 0)}
-                className="p-0"
-                aria-label="Foto groß anzeigen"
-              >
-                <img src={d.bilder[bildAktiv ?? 0]} alt="" className="spiel-galerie__haupt" loading="lazy" />
-              </button>
-              {d.bilder.length > 1 && (
-                <div className="spiel-galerie__streifen">
-                  {d.bilder.map((b, i) => (
-                    <img
-                      key={b}
-                      src={b}
-                      alt=""
-                      className={`spiel-galerie__bild ${i === (bildAktiv ?? 0) ? 'is-aktiv' : ''}`}
-                      loading="lazy"
-                      onClick={() => setBildAktiv(i)}
-                    />
-                  ))}
-                </div>
-              )}
+              {d.bilder.map((b, i) => (
+                <button
+                  key={b}
+                  type="button"
+                  className="spiel-galerie__kachel"
+                  onClick={() => setBildAktiv(i)}
+                  aria-label={`Foto ${i + 1} groß anzeigen`}
+                >
+                  <img src={b} alt="" loading="lazy" />
+                </button>
+              ))}
             </div>
+            <p className="mt-2 text-[10px] text-muted">Tippen vergrößert das Foto.</p>
           </section>
         )}
 
