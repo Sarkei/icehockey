@@ -1,0 +1,87 @@
+/* ============================================================
+   Trainer-Seite: Kopf mit Foto, Kennzahlen seines Teams.
+   Nur Tokens aus theme.css.
+   ============================================================ */
+
+.trainer-kopf {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 0.9rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.trainer-kopf__bild {
+  flex: 0 0 auto;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-pill);
+  object-fit: cover;
+  object-position: top center;
+  background: var(--surface-2);
+}
+
+.trainer-kopf__initialen {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.trainer-kopf__name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.trainer-kopf__rolle {
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.trainer-kopf__verein {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-top: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 650;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.trainer-zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.74rem;
+}
+
+.trainer-zeile:first-child {
+  border-top: 0;
+}
+
+.trainer-zeile__label {
+  font-size: 0.6rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.trainer-zeile__wert {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}

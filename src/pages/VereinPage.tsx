@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Activity, ArrowLeft, CalendarDays, Users } from 'lucide-react';
+import { Activity, ArrowLeft, CalendarDays, ChevronRight, ClipboardList, Users } from 'lucide-react';
 import {
   api, VEREINE, type ClubInfo, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile,
 } from '../lib/api';
@@ -215,7 +215,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
       )}
 
       {kader && anzahlSpieler > 0 && (
-        <section className="app-container pb-9">
+        <section className="app-container pb-6">
           <h2 className="app-section-title flex items-center gap-2">
             <Users size={18} className="text-accent" /> Kader
           </h2>
@@ -228,6 +228,40 @@ export default function VereinPage({ konto }: { konto: Konto }) {
           </div>
         </section>
       )}
+
+      {/* Trainer und Offizielle — ganz unten im Kader, jede Zeile mit eigener Seite */}
+      {club?.offizielle?.length ? (
+        <section className="app-container pb-9">
+          <h2 className="app-section-title flex items-center gap-2">
+            <ClipboardList size={18} className="text-accent" /> Trainer &amp; Offizielle
+          </h2>
+          <div className="app-card mt-3 p-0">
+            {club.offizielle.map((o) => (
+              <Link
+                key={`${o.name}-${o.rolle}`}
+                to={`/trainer/${encodeURIComponent(o.name)}?rolle=${encodeURIComponent(o.rolle)}&verein=${encodeURIComponent(anzeigeName)}&bild=${encodeURIComponent(o.bild ?? '')}&nation=${encodeURIComponent(o.nation ?? '')}`}
+                className="flex items-center gap-3 border-t border-line px-3 py-2.5 transition first:border-t-0 hover:bg-surface-2"
+              >
+                {o.bild ? (
+                  <img src={o.bild} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover object-top" loading="lazy" />
+                ) : (
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-[10.5px] text-muted">
+                    {o.name.split(/\s+/).slice(0, 2).map((t) => t[0]).join('')}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12.5px] font-medium">{o.name}</span>
+                  <span className="block truncate text-[10.5px] text-muted">
+                    {o.rolle}
+                    {o.nation ? ` · ${o.nation}` : ''}
+                  </span>
+                </span>
+                <ChevronRight size={15} className="shrink-0 text-muted" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {news.length > 0 && (
         <section className="app-container pb-12">

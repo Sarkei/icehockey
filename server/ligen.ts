@@ -233,6 +233,21 @@ export async function del2Spiele(): Promise<Spiel[]> {
     const spieltag = tagMatch ? Number(tagMatch[1]) : null;
 
     /*
+     * Uhrzeiten je Spiel-ID einsammeln. Die Spielkarte ist so aufgebaut:
+     *   <div class="games-row …" data-gameday="20">
+     *     <div class="games-meta">
+     *       <span class="games-meta-day">20. Spt</span>
+     *       <span class="games-meta-time">19:30</span>
+     * Im aria-label des Links steht nur das Datum, deshalb dieser Umweg.
+     */
+    const zeiten = new Map<string, string>();
+    for (const zeile of block.split('<div class="games-row')) {
+      const zeitText = zeile.match(/games-meta-time[^>]*>\s*(\d{1,2}:\d{2})/)?.[1];
+      const idText = zeile.match(/\/spiel\/[a-z0-9-]+_(\d+)/)?.[1];
+      if (zeitText && idText && !zeiten.has(idText)) zeiten.set(idText, zeitText);
+    }
+
+    /*
      * Format der Spiel-Links auf der Spielplan-Seite:
      *   aria-label="Spielpaarung: A gegen B am 18.09.2026, Ergebnis: 3 zu 7"
      *   title="Drittel: 0:2, 2:2, 1:3"
@@ -256,13 +271,21 @@ export async function del2Spiele(): Promise<Spiel[]> {
 
       const kuerzel = [...m[0].matchAll(/<span class="fw-bold">([A-ZÄÖÜ]{2,4})<\/span>/g)].map((x) => x[1]);
       const logos = [...m[0].matchAll(/src="(https:\/\/assets\.holema\.de\/core\/image\/[A-Z0-9]+)"/g)].map((x) => x[1]);
-      const zeitMatch = label.match(/(\d{2}):(\d{2})/);
       const dm = datumRoh.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+
+      /*
+       * Die Uhrzeit steht nicht im aria-label des Spiel-Links, sondern in der
+       * Meta-Zeile der Spielkarte: <span class="games-meta-time">19:30</span>.
+       * Deshalb zuerst dort nachsehen, dann im Label.
+       */
+      const zeitAusKarte = zeiten.get(id);
+      const zeitAusLabel = label.match(/(\d{2}):(\d{2})/);
+      const zeitWert = zeitAusKarte ?? (zeitAusLabel ? `${zeitAusLabel[1]}:${zeitAusLabel[2]}` : null);
 
       spiele.push({
         id,
         datum: dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : datum,
-        zeit: !heimTore && zeitMatch ? `${zeitMatch[1]}:${zeitMatch[2]}` : null,
+        zeit: zeitWert,
         heim: { name: text(heimName), kurz: kuerzel[0] ?? '', logo: logos[0] },
         gast: { name: text(gastName), kurz: kuerzel[1] ?? '', logo: logos[1] },
         heimTore,
@@ -891,6 +914,16 @@ export type KaderSpieler = {
   slug?: string;
 };
 
+export type Offizieller = {
+  name: string;
+  /** Rolle im Verein, z. B. „Headcoach" oder „Geschäftsführer". */
+  rolle: string;
+  /** Länderkürzel, falls angegeben (GER, SWE, …). */
+  nation: string | null;
+  /** Absolute Bild-URL. */
+  bild: string | null;
+};
+
 export type ClubInfo = {
   name: string;
   /** Club-ID auf del-2.org. */
@@ -899,6 +932,8 @@ export type ClubInfo = {
   adresse: string | null;
   gegruendet: string | null;
   kader: { torhueter: KaderSpieler[]; verteidiger: KaderSpieler[]; stuermer: KaderSpieler[] };
+  /** Trainer, Geschäftsführung und Betreuer aus dem Abschnitt „Offizielle". */
+  offizielle: Offizieller[];
   /** Tabellenplatz und Form aus der Vereinstabelle. */
   platz: number | null;
   punkte: number | null;
@@ -967,6 +1002,40 @@ export async function ladeClubInfo(clubId: number): Promise<ClubInfo | null> {
       stuermer: tabellen[3] ? parseKader(tabellen[3]) : [],
     };
 
+    /*
+     * Abschnitt „Offizielle" (Trainer, Geschäftsführung, Betreuung).
+     * Aufbau je Person:
+     *   <div class="player-card">
+     *     <div class="player-card-avatar"><img src="/media/verantwortliche/70.png" alt="Christoph Sandner"></div>
+     *     <div class="player-card-body">
+     *       <div class="player-card-name">Christoph <b>Sandner</b></div>
+     *       <div class="player-card-meta"><img … alt="GER"><span>Headcoach</span></div>
+     *     </div>
+     *   </div>
+     * Der Abschnitt endet mit der nächsten Sektion.
+     */
+    const offizielle: Offizieller[] = [];
+    const offStart = html.indexOf('id="club-officials"');
+    if (offStart >= 0) {
+      const offEnde = html.indexOf('id="club-news"', offStart);
+      const offHtml = html.slice(offStart, offEnde > offStart ? offEnde : offStart + 40_000);
+      for (const teil of offHtml.split('<div class="player-card">').slice(1)) {
+        const nameRoh = teil.match(/class="player-card-name">([\s\S]*?)<\/div>/)?.[1];
+        if (!nameRoh) continue;
+        const metaRoh = teil.match(/class="player-card-meta">([\s\S]*?)<\/div>/)?.[1] ?? '';
+        const bildRoh = teil.match(/<img src="([^"]+)"[^>]*alt="/)?.[1];
+        const nation = metaRoh.match(/alt="([A-Z]{2,3})"/)?.[1] ?? null;
+        const rolle = text(metaRoh.replace(/<img[^>]*>/g, '')).trim();
+        if (!rolle) continue;
+        offizielle.push({
+          name: text(nameRoh),
+          rolle,
+          nation,
+          bild: bildRoh ? (bildRoh.startsWith('http') ? bildRoh : `${DEL2}${bildRoh}`) : null,
+        });
+      }
+    }
+
     // Eigene Zeile aus der Vereinstabelle
     let platz: number | null = null;
     let punkte: number | null = null;
@@ -993,6 +1062,7 @@ export async function ladeClubInfo(clubId: number): Promise<ClubInfo | null> {
       adresse: adresseMatch ? text(adresseMatch[0]) : null,
       gegruendet: gegruendetMatch ? gegruendetMatch[1] : null,
       kader,
+      offizielle,
       platz,
       punkte,
       spiele,

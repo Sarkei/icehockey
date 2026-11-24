@@ -120,12 +120,32 @@ export type SpielerInfo = {
   saisonSpalten: string[];
 };
 
+export type Offizieller = {
+  name: string;
+  /** Rolle im Verein, z. B. „Headcoach". */
+  rolle: string;
+  nation: string | null;
+  bild: string | null;
+};
+
+export type TrainerInfo = {
+  name: string;
+  titel: string | null;
+  /** Einleitung des Wikipedia-Artikels: Werdegang und aktuelle Station. */
+  text: string | null;
+  url: string | null;
+  bild: string | null;
+  quelle: string;
+};
+
 export type ClubInfo = {
   name: string;
   arena: string | null;
   adresse: string | null;
   gegruendet: string | null;
   kader: { torhueter: KaderSpieler[]; verteidiger: KaderSpieler[]; stuermer: KaderSpieler[] };
+  /** Trainer, Geschäftsführung, Betreuer — aus dem Abschnitt „Offizielle". */
+  offizielle?: Offizieller[];
   platz: number | null;
   punkte: number | null;
   spiele: number | null;
@@ -215,6 +235,8 @@ export const api = {
   health: () => anfrage<{ ok: boolean }>('/api/health'),
   club: (liga: Liga, clubId: number) => anfrage<ClubInfo | null>(`/api/${liga}/club/${clubId}`),
   spieler: (slug: string) => anfrage<SpielerInfo | null>(`/api/del2/spieler/${encodeURIComponent(slug)}`),
+  /** Werdegang eines Trainers (Wikipedia). `null`, wenn kein Artikel existiert. */
+  trainer: (name: string) => anfrage<TrainerInfo | null>(`/api/trainer?name=${encodeURIComponent(name)}`),
 
   registrieren: (email: string, passwort: string, name: string) =>
     anfrage<{ token: string; konto: Konto }>('/api/konto/registrieren', {

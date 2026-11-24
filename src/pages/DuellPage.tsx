@@ -12,7 +12,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, Flame, Share2, Swords, Users } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ClipboardList, Flame, Share2, Swords, Users } from 'lucide-react';
 import { api, VEREINE, type ClubInfo, type Konto, type Spiel, type TabellenZeile } from '../lib/api';
 import { bilanz, direktduelle, ergebnis, toreAusSicht, type FormZeichen, type TeamBilanz } from '../lib/duell';
 
@@ -463,6 +463,41 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
                 <span className="duell-zeile__wert duell-zeile__wert--rechts">{z.b != null ? komma(z.b, 1) : '—'}</span>
               </div>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* Trainer beider Teams */}
+      {(clubs[0]?.offizielle?.length || clubs[1]?.offizielle?.length) && (
+        <section className="app-container pb-6">
+          <h2 className="app-section-title flex items-center gap-2">
+            <ClipboardList size={16} className="text-accent" /> Trainer
+          </h2>
+          <div className="duell-listen mt-3">
+            {[a, b].map((team, i) => {
+              const off = (clubs[i]?.offizielle ?? []).filter((o) => /trainer|coach/i.test(o.rolle));
+              return (
+                <div key={team.name} className="duell-spalte">
+                  <p className="duell-spalte__kopf">{team.kurz || team.name}</p>
+                  {off.length ? (
+                    off.map((o) => (
+                      <Link
+                        key={`${o.name}-${o.rolle}`}
+                        to={`/trainer/${encodeURIComponent(o.name)}?rolle=${encodeURIComponent(o.rolle)}&verein=${encodeURIComponent(team.name)}&bild=${encodeURIComponent(o.bild ?? '')}&nation=${encodeURIComponent(o.nation ?? '')}`}
+                        className="duell-spalte__zeile hover:bg-surface-2"
+                      >
+                        <span className="duell-spalte__gegner">{o.name}</span>
+                        <span className="text-[9.5px] uppercase tracking-[0.06em] text-muted">
+                          {o.rolle.replace(/trainer/i, '').trim() || 'Trainer'}
+                        </span>
+                      </Link>
+                    ))
+                  ) : (
+                    <p className="px-2 py-2 text-[11px] text-muted">Keine Angaben</p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

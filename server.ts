@@ -36,6 +36,7 @@ import { ladeSpielDetail, spielSlug } from './server/spieldetail';
 import { wappenUrl } from './server/wappen';
 import { pushRouter, sendePushAnNutzer, sendeEreignis } from './server/push-route';
 import { requireKonto, pool } from './server/konten.js';
+import { ladeTrainer } from './server/trainer.js';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -494,7 +495,25 @@ app.get('/api/:liga/artikel', async (req, res) => {
   res.json(artikel);
 });
 
-/** Club-Daten: Kader, Arena, Gründung (nur DEL2 liefert das). */
+/**
+ * Trainer-Werdegang aus Wikipedia (de).
+ *
+ * del-2.org führt zu Trainern nur Name, Rolle und Foto — keinen Lebenslauf.
+ * Deshalb dieser eigene Endpunkt: er liest die Zusammenfassung des
+ * Wikipedia-Artikels und cached sie einen Tag. Ohne Artikel kommt `null`
+ * zurück, die App sagt das dann offen.
+ */
+app.get('/api/trainer', async (req, res) => {
+  const name = String(req.query.name ?? '').trim();
+  if (name.length < 3) return res.status(400).json({ fehler: 'Name fehlt.' });
+  try {
+    res.json(await ladeTrainer(name));
+  } catch {
+    res.json(null);
+  }
+});
+
+/** Club-Daten: Kader, Offizielle, Arena, Gründung (nur DEL2 liefert das). */
 app.get('/api/:liga/club/:id', async (req, res) => {
   const liga = ligaAus(req.params.liga);
   if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
