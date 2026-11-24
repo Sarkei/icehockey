@@ -283,9 +283,9 @@ export default function StartPage({ konto }: { konto: Konto }) {
             <Users size={18} className="text-accent" /> Kader
           </h2>
           <div className="mt-4 grid gap-3 lg:grid-cols-3">
-            <KaderBlock titel="Torhüter" spieler={kader.torhueter} />
-            <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} />
-            <KaderBlock titel="Stürmer" spieler={kader.stuermer} />
+            <KaderBlock titel="Torhüter" spieler={kader.torhueter} von="/" />
+            <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} von="/" />
+            <KaderBlock titel="Stürmer" spieler={kader.stuermer} von="/" />
           </div>
         </section>
       )}
@@ -303,7 +303,12 @@ export default function StartPage({ konto }: { konto: Konto }) {
                   className="flex items-start gap-3 rounded-xl p-2 transition hover:bg-surface-2"
                 >
                   {n.bild && <img src={n.bild} alt="" className="h-16 w-24 shrink-0 rounded-lg object-cover" loading="lazy" />}
-                  <span className="text-[12px] leading-snug">{n.titel}</span>
+                  <span className="min-w-0">
+                    <span className="block text-[12px] leading-snug">{n.titel}</span>
+                    {n.anreisser && (
+                      <span className="mt-1 block text-[11px] leading-snug text-muted">{n.anreisser}</span>
+                    )}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -324,7 +329,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
 }
 
 /** Eine Kadergruppe als Karte. */
-function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[] }) {
+function KaderBlock({ titel, spieler, von }: { titel: string; spieler: KaderSpieler[]; von: string }) {
   if (!spieler.length) return null;
   return (
     <div className="app-card">
@@ -339,6 +344,7 @@ function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[]
             {s.slug ? (
               <Link
                 to={`/spieler/${s.slug}`}
+                state={{ von }}
                 className="flex items-center gap-2 py-1.5 text-[11.5px] transition hover:text-accent"
               >
                 {s.bild ? (

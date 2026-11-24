@@ -223,9 +223,9 @@ export default function VereinPage({ konto }: { konto: Konto }) {
           </h2>
           {/* Auf dem Desktop drei Spalten über die volle Breite, mobil untereinander. */}
           <div className="mt-4 grid gap-4 lg:grid-cols-3">
-            <KaderBlock titel="Torhüter" spieler={kader.torhueter} />
-            <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} />
-            <KaderBlock titel="Stürmer" spieler={kader.stuermer} />
+            <KaderBlock titel="Torhüter" spieler={kader.torhueter} von={`/verein/${encodeURIComponent(anzeigeName)}`} />
+            <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} von={`/verein/${encodeURIComponent(anzeigeName)}`} />
+            <KaderBlock titel="Stürmer" spieler={kader.stuermer} von={`/verein/${encodeURIComponent(anzeigeName)}`} />
           </div>
         </section>
       )}
@@ -275,7 +275,12 @@ export default function VereinPage({ konto }: { konto: Konto }) {
                   className="flex items-start gap-3 rounded-xl p-2 transition hover:bg-surface-2"
                 >
                   {n.bild && <img src={n.bild} alt="" className="h-14 w-20 shrink-0 rounded-lg object-cover" loading="lazy" />}
-                  <span className="text-[12px] leading-snug">{n.titel}</span>
+                  <span className="min-w-0">
+                    <span className="block text-[12px] leading-snug">{n.titel}</span>
+                    {n.anreisser && (
+                      <span className="mt-1 block text-[11px] leading-snug text-muted">{n.anreisser}</span>
+                    )}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -289,7 +294,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
 }
 
 /** Eine Kadergruppe, nach Nummer sortiert. */
-function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[] }) {
+function KaderBlock({ titel, spieler, von }: { titel: string; spieler: KaderSpieler[]; von: string }) {
   if (!spieler.length) return null;
   return (
     <div className="app-card">
@@ -335,7 +340,7 @@ function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[]
           return (
             <li key={`${s.nummer}-${s.name}`}>
               {s.slug ? (
-                <Link to={`/spieler/${s.slug}`} className="flex items-center gap-3 py-2.5 transition hover:text-accent">
+                <Link to={`/spieler/${s.slug}`} state={{ von }} className="flex items-center gap-3 py-2.5 transition hover:text-accent">
                   {inhalt}
                 </Link>
               ) : (

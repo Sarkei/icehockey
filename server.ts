@@ -83,11 +83,14 @@ async function aktualisiere(liga: Liga, was: 'tabelle' | 'spiele' | 'news') {
         await pruefeSpielRahmen(liga, s);
       }
     } else {
-      const n = await newsFuer(liga);
+      /*
+       * 30 Meldungen statt der Standard-12: Tim wollte mehr Auswahl in der
+       * Liga-Übersicht. Angereichert (Titel/Bild aus dem Artikel) werden die
+       * ersten 12 — das reicht, der Rest steht schon vollständig in der Liste.
+       */
+      const n = await newsFuer(liga, undefined, 30);
       if (n.length) {
-        // Titel und Bilder aus den Artikeln nachziehen — die Liste allein
-        // liefert nur Slug-Reste.
-        CACHE[liga].news = await reicheNewsAn(liga, n, 6);
+        CACHE[liga].news = await reicheNewsAn(liga, n, 12);
         CACHE[liga].newsStand = Date.now();
         // Zusammenfassungen im Hintergrund nachziehen (nicht blockierend).
         void reicheZusammenfassungenAn(liga).catch(() => {});

@@ -15,7 +15,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, ExternalLink, Newspaper, User, X } from 'lucide-react';
 import { api, type Konto, type SpielerInfo } from '../lib/api';
 
@@ -26,6 +26,7 @@ function datumKurz(iso: string | null): string {
 
 export default function SpielerPage({ konto }: { konto: Konto }) {
   const { slug } = useParams<{ slug: string }>();
+  const ort = useLocation();
   const [p, setP] = useState<SpielerInfo | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [bildGross, setBildGross] = useState(false);
@@ -52,23 +53,60 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
   if (!p) return <p className="app-container py-10 text-sm text-muted">Spieler wird geladen …</p>;
 
   const verein = p.club || konto.verein_name;
-  const fakten = [
-    p.alter ? { label: 'Alter', wert: `${p.alter}`, zusatz: p.geburtstag ? `(${datumKurz(p.geburtstag)})` : '' } : null,
-    p.geburtsort ? { label: 'Geburtsort', wert: p.geburtsort, zusatz: '' } : null,
-    p.groesse ? { label: 'Größe', wert: `${p.groesse} cm`, zusatz: '' } : null,
-    p.gewicht ? { label: 'Gewicht', wert: `${p.gewicht} kg`, zusatz: '' } : null,
-    p.fanghand ? { label: 'Fanghand', wert: p.fanghand, zusatz: '' } : null,
-    p.vertrag ? { label: 'Vertrag bis', wert: p.vertrag, zusatz: '' } : null,
-  ].filter(Boolean) as Array<{ label: string; wert: string; zusatz: string }>;
+
+  /*
+   * Zurück dorthin, wo der Spieler angeklickt wurde: von der Startseite zurück
+   * zur Startseite, von der Vereinsseite zurück zum Verein. Die Herkunft reist
+   * als `state.von` mit dem Link; fehlt sie (z. B. geteilter Link), landet man
+   * auf der Vereinsseite.
+   */
+  const von = (ort.state as { von?: string } | null)?.von;
+  const zurueckZiel = von ?? `/verein/${encodeURIComponent(verein)}`;
+  const zurueckText = von === '/' ? 'Zurück zur Startseite' : `Zurück zu ${verein}`;
+
+  /**
+   * Persönliche Angaben — nur was wirklich gefüllt ist und zur Position passt.
+   *
+   * Früher standen hier sechs feste Kacheln; fehlte ein Wert, blieb eine graue
+   * Fläche stehen. Die Fanghand ist bei Feldspielern ohne Aussage, ein
+   * „0 kg" oder „—" ist kein Füllwert. Solche Felder fallen jetzt weg.
+   */
+  const sinnvoll = (wert: string | null | undefined): boolean => {
+    if (!wert) return false;
+    const sauber = wert.trim();
+    return sauber !== '' && sauber !== '—' && sauber !== '-' && sauber !== '0' && sauber !== 'k. A.';
+  };
+  const istTorwart = /torh|goalie|^g$/i.test((p.position ?? '').trim());
+  const fakten: Array<{ label: string; wert: string; zusatz: string }> = [];
+
+  if (p.alter) {
+    fakten.push({ label: 'Alter', wert: `${p.alter}`, zusatz: p.geburtstag ? `(${datumKurz(p.geburtstag)})` : '' });
+  }
+  if (sinnvoll(p.geburtsort)) {
+    fakten.push({ label: 'Geburtsort', wert: p.geburtsort as string, zusatz: '' });
+  }
+  if (p.groesse) {
+    fakten.push({ label: 'Größe', wert: `${p.groesse} cm`, zusatz: '' });
+  }
+  if (p.gewicht) {
+    fakten.push({ label: 'Gewicht', wert: `${p.gewicht} kg`, zusatz: '' });
+  }
+  /* Fanghand gibt es nur bei Torhütern — bei Feldspielern wäre die Kachel leer. */
+  if (istTorwart && sinnvoll(p.fanghand)) {
+    fakten.push({ label: 'Fanghand', wert: p.fanghand as string, zusatz: '' });
+  }
+  if (sinnvoll(p.vertrag)) {
+    fakten.push({ label: 'Vertrag bis', wert: p.vertrag as string, zusatz: '' });
+  }
 
   return (
     <>
       <section className="app-container pt-6 pb-4">
         <Link
-          to={`/verein/${encodeURIComponent(verein)}`}
+          to={zurueckZiel}
           className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent"
         >
-          <ArrowLeft size={14} /> Zurück zu {verein}
+          <ArrowLeft size={14} /> {zurueckText}
         </Link>
       </section>
 
