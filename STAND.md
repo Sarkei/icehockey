@@ -17,6 +17,12 @@
 
 - **User-Agent ist Pflicht.** Ohne ihn antwortet del-2.org mit HTTP 403.
 - **Spiele am zuverlässigsten über `aria-label`:** `"Team A 2 zu 4 Team B, Beendet"`.
+- **Spielplan kommt aufsteigend** (Spieltag 1 zuerst). „Letzte Spiele“ muss
+  deshalb nach Datum absteigend sortieren — `slice(0,5)` direkt auf die
+  beendeten Spiele zeigt sonst die fünf ältesten Partien der Saison
+  (Helfer: `src/lib/spiele.ts`).
+- **Form-Zellen (`S/N`) liefert die Quelle bereits neuestes zuerst.** Nicht
+  umdrehen, sonst stehen die letzten fünf Spiele spiegelverkehrt.
 - **Drittel über `<small>1.</small>2:0`** — das einzige belastbare Ergebnismuster.
 - **Es gibt KEINEN Tor-für-Tor-Verlauf mit Minute** im kostenlosen HTML.
   Die Seite zeigt nur „Top 3 Spieler" mit Toren/Assists. Für echte Ticker-Daten
