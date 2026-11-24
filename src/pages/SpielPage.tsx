@@ -25,6 +25,12 @@ function situationLabel(s: string | null): string | null {
   return s;
 }
 
+/** Erste Zahl eines Statistikwerts — „56 %" → 56, „12:30" → 12. */
+function wertZahl(text: string): number | null {
+  const treffer = text.replace(',', '.').match(/-?\d+(\.\d+)?/);
+  return treffer ? Number(treffer[0]) : null;
+}
+
 export default function SpielPage({ konto }: { konto?: Konto }) {
   const { id } = useParams<{ id: string }>();
   const [params] = useSearchParams();
@@ -279,19 +285,60 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
 
             {/* Mannschaftsvergleich */}
             {d.teamStats.length > 0 && (
-              <section className="app-card">
-                <h2 className="app-section-title">Mannschaften</h2>
-                <ul className="mt-3 space-y-2.5">
-                  {d.teamStats.map((s) => (
-                    <li key={s.label}>
-                      <div className="flex items-baseline justify-between text-[12px]">
-                        <span className="font-semibold tabular-nums">{s.heim}</span>
-                        <span className="text-[10.5px] uppercase tracking-wide text-muted">{s.label}</span>
-                        <span className="font-semibold tabular-nums">{s.gast}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+              <section className="app-card p-0">
+                {/*
+                 * Statt der Mannschaftsnamen stehen über den zwei Spalten die
+                 * Wappen — Tim wollte die Zuordnung auf einen Blick.
+                 */}
+                <div className="spiel-stat-kopf">
+                  {heimLogo ? (
+                    <img src={heimLogo} alt={d.heim} className="spiel-stat-kopf__logo spiel-stat-kopf__logo--links" />
+                  ) : (
+                    <span className="spiel-stat-zeile__wert spiel-stat-zeile__wert--links text-muted">
+                      {d.heimKurz ?? ''}
+                    </span>
+                  )}
+                  <span className="spiel-stat-kopf__titel">Mannschaften</span>
+                  {gastLogo ? (
+                    <img src={gastLogo} alt={d.gast} className="spiel-stat-kopf__logo spiel-stat-kopf__logo--rechts" />
+                  ) : (
+                    <span className="spiel-stat-zeile__wert spiel-stat-zeile__wert--rechts text-muted">
+                      {d.gastKurz ?? ''}
+                    </span>
+                  )}
+                </div>
+                {d.teamStats.map((s) => {
+                  const a = wertZahl(s.heim);
+                  const b = wertZahl(s.gast);
+                  const max = Math.max(a ?? 0, b ?? 0, 1);
+                  /* Bei Strafen ist weniger besser — dort keine Hervorhebung. */
+                  const strafen = /straf/i.test(s.label);
+                  const besserA = a != null && b != null && !strafen && a > b;
+                  const besserB = a != null && b != null && !strafen && b > a;
+                  return (
+                    <div key={s.label} className="spiel-stat-zeile">
+                      <span className="spiel-stat-zeile__wert spiel-stat-zeile__wert--links">{s.heim}</span>
+                      <span className="spiel-stat-zeile__label">{s.label}</span>
+                      <span className="spiel-stat-zeile__wert spiel-stat-zeile__wert--rechts">{s.gast}</span>
+                      {a != null && b != null && (
+                        <div className="spiel-stat-balken" aria-hidden="true">
+                          <div className="spiel-stat-balken__spur spiel-stat-balken__spur--links">
+                            <span
+                              className={`spiel-stat-balken__fuellung ${besserA ? '' : 'spiel-stat-balken__fuellung--schwach'}`}
+                              style={{ width: `${Math.round((a / max) * 100)}%` }}
+                            />
+                          </div>
+                          <div className="spiel-stat-balken__spur">
+                            <span
+                              className={`spiel-stat-balken__fuellung ${besserB ? '' : 'spiel-stat-balken__fuellung--schwach'}`}
+                              style={{ width: `${Math.round((b / max) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </section>
             )}
 

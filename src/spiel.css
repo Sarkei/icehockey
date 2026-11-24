@@ -1,0 +1,106 @@
+/* ============================================================
+   Spiel-Detail: Mannschaftsvergleich mit Wappen statt Namen.
+   Nur Tokens aus theme.css.
+   ============================================================ */
+
+.spiel-stat-kopf {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.spiel-stat-kopf__logo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.spiel-stat-kopf__logo--links {
+  justify-self: end;
+}
+
+.spiel-stat-kopf__logo--rechts {
+  justify-self: start;
+}
+
+.spiel-stat-kopf__titel {
+  text-align: center;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.spiel-stat-zeile {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.76rem;
+}
+
+.spiel-stat-zeile:first-child {
+  border-top: 0;
+}
+
+.spiel-stat-zeile__wert {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.spiel-stat-zeile__wert--links {
+  text-align: right;
+}
+
+.spiel-stat-zeile__wert--rechts {
+  text-align: left;
+}
+
+.spiel-stat-zeile__label {
+  min-width: 96px;
+  text-align: center;
+  font-size: 0.56rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Balken unter dem Wert: zeigt das Verhältnis, ohne die Zahlen zu verdrängen */
+.spiel-stat-balken {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+}
+
+.spiel-stat-balken__spur {
+  display: flex;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.spiel-stat-balken__spur--links {
+  justify-content: flex-end;
+}
+
+.spiel-stat-balken__fuellung {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.spiel-stat-balken__fuellung--schwach {
+  background: var(--line-strong);
+}

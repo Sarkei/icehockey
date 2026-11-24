@@ -273,7 +273,7 @@ export default function SpielePage({ konto }: { konto: Konto }) {
                           </span>
                         </div>
                         <ul className="divide-y divide-line">
-                          {g.spiele.map((s) => <Zeile key={s.id} s={s} />)}
+                          {g.spiele.map((s) => <Zeile key={s.id} s={s} naechsterSpieltag={istNaechster} />)}
                         </ul>
                       </div>
                     </div>
@@ -283,7 +283,7 @@ export default function SpielePage({ konto }: { konto: Konto }) {
                 <div className="app-card overflow-hidden p-0">
                   {/* Immer offen: kein Klick nötig, um Ergebnisse zu sehen. */}
                   <ul className="divide-y divide-line">
-                    {liste.map((s) => <Zeile key={s.id} s={s} />)}
+                    {liste.map((s) => <Zeile key={s.id} s={s} naechsterSpieltag={istNaechster} />)}
                   </ul>
                 </div>
               )}
@@ -313,21 +313,29 @@ function SpieleKopf({ konto }: { konto: Konto }) {
 }
 
 /**
- * Eine Spielzeile — die ganze Zeile ist ein Link auf die Spielseite.
+ * Eine Spielzeile.
  *
- * Zwei Zeilen statt einer: oben Datum und Uhrzeit, darunter die Begegnung mit
- * Logos. Auf dem Handy wäre eine Zeile mit zwei vollen Vereinsnamen, Logos und
- * Ergebnis hoffnungslos gequetscht.
+ * Wohin der Klick führt, hängt am Status:
+ *   - beendet oder live → Spielbericht
+ *   - nächstes Spiel (kommender Spieltag) → Duell-Vergleich wie auf der Startseite
+ *   - alles Weitere in der Zukunft → gar kein Link, nur Vorschau
+ *
+ * Tim wollte nicht, dass sich Spiele weiter hinten öffnen lassen — der nächste
+ * Spieltag ist der einzige, für den ein Vergleich gerade Sinn ergibt.
  */
-function Zeile({ s }: { s: Spiel }) {
+function Zeile({ s, naechsterSpieltag }: { s: Spiel; naechsterSpieltag: boolean }) {
   const hatErgebnis = s.heimTore != null && s.gastTore != null;
   const datum = s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—';
-  return (
-    <li>
-      <Link
-        to={`/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`}
-        className="block px-3 py-2.5 transition hover:bg-surface-2"
-      >
+  const offen = !s.beendet && !s.live;
+
+  const ziel = offen
+    ? naechsterSpieltag
+      ? `/duell/${encodeURIComponent(s.heim.name)}/${encodeURIComponent(s.gast.name)}`
+      : null
+    : `/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`;
+
+  const inhalt = (
+    <>
         <div className="mb-1 flex items-center justify-between text-[10px] text-muted">
           <span className="tabular-nums">{datum}{s.zeit ? ` · ${s.zeit}` : ''}</span>
           {s.live ? (
@@ -369,7 +377,18 @@ function Zeile({ s }: { s: Spiel }) {
             <span className="text-[12px] leading-tight">{s.gast.name}</span>
           </span>
         </div>
-      </Link>
+    </>
+  );
+
+  return (
+    <li>
+      {ziel ? (
+        <Link to={ziel} className="block px-3 py-2.5 transition hover:bg-surface-2">
+          {inhalt}
+        </Link>
+      ) : (
+        <div className="block px-3 py-2.5 opacity-60">{inhalt}</div>
+      )}
     </li>
   );
 }

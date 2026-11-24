@@ -8,6 +8,7 @@ import './index.css';
 import './duell.css';
 import './trainer.css';
 import './spieler.css';
+import './spiel.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
