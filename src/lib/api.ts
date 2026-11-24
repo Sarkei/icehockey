@@ -100,6 +100,8 @@ export type KaderSpieler = {
   gewicht: number | null;
   marker?: string;
   slug?: string;
+  /** Porträtfoto, absolute URL. */
+  bild?: string;
 };
 
 export type SpielerInfo = {
@@ -229,7 +231,14 @@ export const api = {
     if (live) p.set('live', '1');
     return anfrage<SpielDetail>(`/api/del2/spiel/${encodeURIComponent(id)}?${p.toString()}`);
   },
-  news: (liga: Liga) => anfrage<{ news: News[]; stand: number }>(`/api/${liga}/news`),
+  /**
+   * Meldungen. Mit `clubId` nur Nachrichten des Vereins (nur DEL2 — die anderen
+   * Quellen liefern keine Vereinsfilterung), sonst der Liga-Mix.
+   */
+  news: (liga: Liga, clubId?: number) =>
+    anfrage<{ news: News[]; stand: number; gefiltert?: boolean }>(
+      `/api/${liga}/news${clubId ? `?club=${clubId}` : ''}`,
+    ),
   artikel: (liga: Liga, url: string) =>
     anfrage<Artikel>(`/api/${liga}/artikel?url=${encodeURIComponent(url)}`),
   health: () => anfrage<{ ok: boolean }>('/api/health'),
@@ -320,3 +329,18 @@ export const VEREINE: Record<Liga, Array<{ name: string; id?: number }>> = {
     { name: 'Washington Capitals' },
   ],
 };
+
+/**
+ * Club-ID zu einem Vereinsnamen.
+ *
+ * Die News-Abfrage filtert auf del-2.org über die Club-ID. Konten speichern den
+ * Namen (und nicht immer eine ID), deshalb dieser Abgleich über den Namen.
+ */
+export function clubIdFuer(liga: Liga, verein: string): number | undefined {
+  const gesucht = verein.toLowerCase().replace(/\s+[a-z]{2,4}$/i, '').trim();
+  if (!gesucht) return undefined;
+  return (VEREINE[liga] ?? []).find((v) => {
+    const n = v.name.toLowerCase();
+    return n.includes(gesucht) || gesucht.includes(n);
+  })?.id;
+}

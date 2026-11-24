@@ -11,6 +11,7 @@ import { Activity, ArrowLeft, CalendarDays, ChevronRight, ClipboardList, Users }
 import {
   api, VEREINE, type ClubInfo, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile,
 } from '../lib/api';
+import { clubIdFuer } from '../lib/api';
 import { letzteSpiele } from '../lib/spiele';
 
 export default function VereinPage({ konto }: { konto: Konto }) {
@@ -26,11 +27,12 @@ export default function VereinPage({ konto }: { konto: Konto }) {
 
   useEffect(() => {
     let ab = false;
+    const clubId = clubIdFuer(konto.liga, verein);
     const laufen = async () => {
       const [t, s, n] = await Promise.all([
         api.tabelle(konto.liga).catch(() => ({ zeilen: [], stand: 0, liveBerechnet: false })),
         api.spiele(konto.liga, false, verein).catch(() => ({ spiele: [], stand: 0 })),
-        api.news(konto.liga).catch(() => ({ news: [], stand: 0 })),
+        api.news(konto.liga, clubId).catch(() => ({ news: [], stand: 0 })),
       ]);
       if (ab) return;
       const eigener = (t.zeilen ?? []).find((z) => {
@@ -219,12 +221,11 @@ export default function VereinPage({ konto }: { konto: Konto }) {
           <h2 className="app-section-title flex items-center gap-2">
             <Users size={18} className="text-accent" /> Kader
           </h2>
-          <div className="mt-4 grid gap-3 lg:grid-cols-3">
-            <div className="mt-4 grid gap-4">
-              <KaderBlock titel="Torhüter" spieler={kader.torhueter} />
-              <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} />
-              <KaderBlock titel="Stürmer" spieler={kader.stuermer} />
-            </div>
+          {/* Auf dem Desktop drei Spalten über die volle Breite, mobil untereinander. */}
+          <div className="mt-4 grid gap-4 lg:grid-cols-3">
+            <KaderBlock titel="Torhüter" spieler={kader.torhueter} />
+            <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} />
+            <KaderBlock titel="Stürmer" spieler={kader.stuermer} />
           </div>
         </section>
       )}
@@ -307,7 +308,19 @@ function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[]
           ].filter(Boolean).join(' · ');
           const inhalt = (
             <>
-              <span className="w-7 shrink-0 text-right text-[12px] font-semibold tabular-nums text-muted">{s.nummer}</span>
+              {s.bild ? (
+                <img
+                  src={s.bild}
+                  alt=""
+                  className="h-8 w-8 shrink-0 rounded-full border border-line bg-surface-2 object-cover object-top"
+                  loading="lazy"
+                />
+              ) : (
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-[9.5px] font-semibold text-muted">
+                  {s.name.split(/\s+/).slice(0, 2).map((t) => t[0]).join('')}
+                </span>
+              )}
+              <span className="w-6 shrink-0 text-right text-[11.5px] font-semibold tabular-nums text-muted">{s.nummer}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12px] leading-tight">{s.name}</span>
                 {werte && <span className="mt-0.5 block text-[10.5px] tabular-nums text-muted">{werte}</span>}

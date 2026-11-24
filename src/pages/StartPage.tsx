@@ -15,6 +15,7 @@ import {
 import {
   api, LIGA_LABEL, type ClubInfo, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile,
 } from '../lib/api';
+import { clubIdFuer } from '../lib/api';
 import { letzteSpiele } from '../lib/spiele';
 
 export default function StartPage({ konto }: { konto: Konto }) {
@@ -28,14 +29,15 @@ export default function StartPage({ konto }: { konto: Konto }) {
   useEffect(() => {
     let ab = false;
     const verein = konto.verein_name.toLowerCase();
+    const clubId = konto.verein_id ?? clubIdFuer(konto.liga, konto.verein_name);
 
     const laden = async () => {
       const [s, l, n, t, c] = await Promise.all([
         api.spiele(konto.liga, false, verein).catch(() => ({ spiele: [], stand: 0 })),
         api.spiele(konto.liga, true).catch(() => ({ spiele: [], stand: 0 })),
-        api.news(konto.liga).catch(() => ({ news: [], stand: 0 })),
+        api.news(konto.liga, clubId).catch(() => ({ news: [], stand: 0 })),
         api.tabelle(konto.liga).catch(() => ({ zeilen: [], stand: 0, liveBerechnet: false })),
-        api.club(konto.liga, konto.verein_id ?? 16).catch(() => null),
+        api.club(konto.liga, clubId ?? 16).catch(() => null),
       ]);
       if (ab) return;
       setSpiele(s.spiele ?? []);
@@ -288,10 +290,11 @@ export default function StartPage({ konto }: { konto: Konto }) {
         </section>
       )}
 
-      {/* News */}
-      {news.length > 0 && (
-        <section className="app-container py-9">
-          <h2 className="app-section-title">Zuletzt gemeldet</h2>
+      {/* News — nur Meldungen des eigenen Vereins */}
+      <section className="app-container py-9">
+        <h2 className="app-section-title">Zuletzt gemeldet</h2>
+        <p className="mt-1 text-[10.5px] text-muted">Nur Meldungen zu {konto.verein_name}</p>
+        {news.length > 0 ? (
           <ul className="mt-4 space-y-3">
             {news.map((n) => (
               <li key={n.url}>
@@ -305,8 +308,15 @@ export default function StartPage({ konto }: { konto: Konto }) {
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        ) : (
+          <p className="mt-3 text-[12px] text-muted">
+            Derzeit keine eigenen Meldungen.{' '}
+            <Link to="/news" className="font-semibold text-accent">
+              Liga-News ansehen
+            </Link>
+          </p>
+        )}
+      </section>
 
       {laedt && <p className="app-container pb-9 text-sm text-muted">Daten werden geladen …</p>}
     </>
@@ -329,9 +339,21 @@ function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[]
             {s.slug ? (
               <Link
                 to={`/spieler/${s.slug}`}
-                className="flex items-baseline gap-2 py-1.5 text-[11.5px] transition hover:text-accent"
+                className="flex items-center gap-2 py-1.5 text-[11.5px] transition hover:text-accent"
               >
-                <span className="w-6 shrink-0 tabular-nums text-muted">{s.nummer}</span>
+                {s.bild ? (
+                  <img
+                    src={s.bild}
+                    alt=""
+                    className="h-6 w-6 shrink-0 rounded-full border border-line bg-surface-2 object-cover object-top"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-2 text-[8px] font-semibold text-muted">
+                    {s.name.split(/\s+/).slice(0, 2).map((t) => t[0]).join('')}
+                  </span>
+                )}
+                <span className="w-5 shrink-0 tabular-nums text-muted">{s.nummer}</span>
                 <span className="min-w-0 flex-1 truncate">{s.name}</span>
                 <span className="shrink-0 text-[10.5px] tabular-nums text-muted">
                   {s.alter ? `${s.alter} J.` : ''}
@@ -339,8 +361,20 @@ function KaderBlock({ titel, spieler }: { titel: string; spieler: KaderSpieler[]
                 </span>
               </Link>
             ) : (
-              <span className="flex items-baseline gap-2 py-1.5 text-[11.5px]">
-                <span className="w-6 shrink-0 tabular-nums text-muted">{s.nummer}</span>
+              <span className="flex items-center gap-2 py-1.5 text-[11.5px]">
+                {s.bild ? (
+                  <img
+                    src={s.bild}
+                    alt=""
+                    className="h-6 w-6 shrink-0 rounded-full border border-line bg-surface-2 object-cover object-top"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-2 text-[8px] font-semibold text-muted">
+                    {s.name.split(/\s+/).slice(0, 2).map((t) => t[0]).join('')}
+                  </span>
+                )}
+                <span className="w-5 shrink-0 tabular-nums text-muted">{s.nummer}</span>
                 <span className="min-w-0 flex-1 truncate">{s.name}</span>
               </span>
             )}

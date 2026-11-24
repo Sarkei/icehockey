@@ -476,10 +476,35 @@ app.get('/api/:liga/spiele', (req, res) => {
   res.json({ spiele: mitLogo, stand: CACHE[liga].spieleStand });
 });
 
-app.get('/api/:liga/news', (req, res) => {
+/**
+ * Meldungen — optional auf einen Verein gefiltert (`?club=44`).
+ *
+ * Ohne `club` kommt der Liga-Mix aus dem Cache. Mit `club` wird die
+ * Vereinsseite von del-2.org gelesen; das Ergebnis liegt 10 Minuten im Cache,
+ * damit nicht jede Ansicht neu scrape-t.
+ */
+const newsCache = new Map<string, { zeit: number; wert: News[] }>();
+
+app.get('/api/:liga/news', async (req, res) => {
   const liga = ligaAus(req.params.liga);
   if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
-  res.json({ news: CACHE[liga].news, stand: CACHE[liga].newsStand });
+  const club = Number(req.query.club ?? 0);
+  if (!club || !Number.isFinite(club) || liga !== 'del2') {
+    return res.json({ news: CACHE[liga].news, stand: CACHE[liga].newsStand, gefiltert: false });
+  }
+  const schluessel = `${liga}:${club}`;
+  const treffer = newsCache.get(schluessel);
+  if (treffer && Date.now() - treffer.zeit < 10 * MINUTE) {
+    return res.json({ news: treffer.wert, stand: treffer.zeit, gefiltert: true });
+  }
+  try {
+    const news = await newsFuer(liga, club, 12);
+    newsCache.set(schluessel, { zeit: Date.now(), wert: news });
+    res.json({ news, stand: Date.now(), gefiltert: true });
+  } catch {
+    // Quelle nicht erreichbar: lieber Liga-News als gar nichts.
+    res.json({ news: CACHE[liga].news, stand: CACHE[liga].newsStand, gefiltert: false });
+  }
 });
 
 /** Artikel im Volltext — damit die News in der App gelesen werden können. */

@@ -340,18 +340,8 @@ export async function del2Spiele(): Promise<Spiel[]> {
   return spiele;
 }
 
-export async function del2News(club?: number, limit = 12): Promise<News[]> {
-  const html = await holeHtml(club ? `${DEL2}/news/?club=${club}` : `${DEL2}/news`);
-
-  // Vereine ohne eigene Meldungen: auf Liga-News zurückfallen.
-  if (club && /Keine News gefunden/i.test(html)) {
-    const alle = await del2News(undefined, 40);
-    const vereinName = Object.entries(DEL2_CLUBS).find(([, id]) => id === club)?.[0] ?? '';
-    const wort = vereinName.split(' ')[0].toLowerCase();
-    const passend = wort ? alle.filter((n) => n.titel.toLowerCase().includes(wort)) : [];
-    return (passend.length ? passend : alle.slice(0, limit)).slice(0, limit);
-  }
-
+/** Marker, Bild und Spielerlink aus einem Clubseiten-Ausschnitt lesen. */
+function parseNewsAus(html: string, limit: number): News[] {
   const eintraege = new Map<string, News>();
   for (const m of html.matchAll(/href="(\/news\/[a-z0-9-]+_\d+)"/gi)) {
     const url = m[1];
@@ -368,18 +358,56 @@ export async function del2News(club?: number, limit = 12): Promise<News[]> {
     if (!titel) continue;
 
     const bild = umgebung.match(/src="(\/media\/news\/\d{3,4}\/[^"]+\.(?:jpg|jpeg|png|webp))"/i)?.[1]
-      ?? umgebung.match(/src="(https:\/\/www\.del-2\.org\/media\/news\/[^"]+)"/i)?.[1];
+      ?? umgebung.match(/src="(https:\/\/www\.del-2\.org\/media\/news\/[^"]+)"[^>]*>/i)?.[1];
+    /* Datum steht entweder als ISO im datetime-Attribut oder als 22.11.2026 im Text. */
+    const isoDatum = umgebung.match(/<time[^>]*datetime="(\d{4}-\d{2}-\d{2})"/i)?.[1] ?? null;
     const datum = umgebung.match(/(\d{2})\.(\d{2})\.(\d{4})/);
 
     eintraege.set(url, {
       titel,
       url: `${DEL2}${url}`,
-      datum: datum ? `${datum[3]}-${datum[2]}-${datum[1]}` : null,
+      datum: isoDatum ?? (datum ? `${datum[3]}-${datum[2]}-${datum[1]}` : null),
       bild: bild ? (bild.startsWith('http') ? bild : `${DEL2}${bild}`) : undefined,
     });
     if (eintraege.size >= limit) break;
   }
   return [...eintraege.values()];
+}
+
+export async function del2News(club?: number, limit = 12): Promise<News[]> {
+  /*
+   * Vereinsnews stehen auf der Clubseite im Abschnitt „News" — und zwar unter
+   * einer eigenen Club-News-ID. Beispiel Starbulls: Club-ID 16, Club-News-ID
+   * 188. Ein Aufruf von /news/?club=16 liefert deshalb fremde Meldungen.
+   * Deshalb wird hier die Clubseite gelesen, die nur eigene News zeigt.
+   */
+  if (club) {
+    const slug = DEL2_CLUB_SLUG[club];
+    if (slug) {
+      try {
+        const seite = await holeHtml(`${DEL2}/clubs/${slug}_${club}`);
+        const start = seite.indexOf('id="club-news"');
+        if (start >= 0) {
+          const ende = seite.indexOf('id="club-videos"', start);
+          const block = seite.slice(start, ende > start ? ende : start + 60_000);
+          const eigene = parseNewsAus(block, limit);
+          if (eigene.length) return eigene;
+        }
+      } catch {
+        // Clubseite nicht erreichbar: unten auf Liga-News zurückfallen.
+      }
+    }
+
+    // Fallback: Liga-News, aber ausschließlich solche mit dem Vereinsnamen.
+    const alle = await del2News(undefined, 40);
+    const vereinName = Object.entries(DEL2_CLUBS).find(([, id]) => id === club)?.[0] ?? '';
+    const wort = vereinName.split(' ')[0].toLowerCase();
+    const passend = wort ? alle.filter((n) => n.titel.toLowerCase().includes(wort)) : [];
+    return passend.slice(0, limit);
+  }
+
+  const html = await holeHtml(`${DEL2}/news`);
+  return parseNewsAus(html, limit);
 }
 
 /* ------------------------------------------------------------- DEL (HTML) */
@@ -912,6 +940,8 @@ export type KaderSpieler = {
   marker?: string;
   /** Pfad zur Spielerseite, z. B. daniel-fiessinger_3092. */
   slug?: string;
+  /** Porträtfoto, absolute URL. */
+  bild?: string;
 };
 
 export type Offizieller = {
@@ -960,6 +990,24 @@ export async function ladeClubInfo(clubId: number): Promise<ClubInfo | null> {
 
     const tabellen = [...html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)].map((m) => m[1]);
 
+    /*
+     * Spielerbilder: In der Kartenansicht steht das Porträt in
+     * `<div class="player-card-avatar"><img …></div>`, der Spielerlink folgt im
+     * selben Block. Wichtig: nur diesen Block lesen — das nächste <img> ist
+     * sonst das Nationalitäten-Fähnchen, und auf dem Handy sähe man statt
+     * Gesichtern lauter Flaggen.
+     */
+    const spielerBilder = new Map<string, string>();
+    for (const karte of html.split('<div class="player-card">').slice(1)) {
+      /* Karte für Karte lesen: sonst greift der Ausdruck über Kartengrenzen und
+         ein Spieler bekommt das Porträt des nächsten. */
+      const bild = karte.match(/class="player-card-avatar">\s*<img src="([^"]+)"/)?.[1];
+      const slug = karte.match(/href="\/spieler\/([a-z0-9-]+_\d+)"/)?.[1];
+      if (!bild || !slug) continue;
+      const quelle = bild.startsWith('http') ? bild : `${DEL2}${bild}`;
+      if (!quelle.includes('dummy_person') && !quelle.includes('/nations/')) spielerBilder.set(slug, quelle);
+    }
+
     const parseKader = (roh: string): KaderSpieler[] => {
       const liste: KaderSpieler[] = [];
       for (const tr of roh.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) ?? []) {
@@ -991,6 +1039,7 @@ export async function ladeClubInfo(clubId: number): Promise<ClubInfo | null> {
           groesse: Number(z[5]) || null,
           gewicht: Number(z[6]) || null,
           marker: z[7]?.trim() || undefined,
+          bild: slugMatch ? spielerBilder.get(slugMatch[1]) : undefined,
         });
       }
       return liste;
