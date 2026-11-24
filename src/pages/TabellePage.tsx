@@ -224,10 +224,11 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                                 <span className="form-reihe">
                                   {z.form ? (
                                     /*
-                                     * Neuestes links: die Quelle liefert das
-                                     * älteste zuerst, deshalb umdrehen.
+                                     * Neuestes links: die Quelle liefert die
+                                     * Zellen schon in dieser Reihenfolge,
+                                     * deshalb nicht umdrehen.
                                      */
-                                    [...z.form].reverse().map((b, i) => (
+                                    [...z.form].slice(0, 5).map((b, i) => (
                                       <span key={i} className={b === 'S' ? 'badge-w' : 'badge-l'}>
                                         {b}
                                       </span>

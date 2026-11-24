@@ -67,8 +67,8 @@ export default function StartPage({ konto }: { konto: Konto }) {
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)))[0];
   // Neuestes Spiel oben, fünftletztes unten (Quelle liefert aufsteigend).
   const letzte = letzteSpiele(spiele, 5);
-  // Neuestes Spiel links: Quelle liefert ältestes zuerst, deshalb umdrehen.
-  const form = zeile?.form ? zeile.form.split('').slice(-5).reverse() : [];
+  // Quelle liefert die Form-Zellen bereits neuestes zuerst — nicht umdrehen.
+  const form = zeile?.form ? zeile.form.split('').slice(0, 5) : [];
 
   // Heim- und Auswärtsbilanz aus den bekannten Spielen
   const fertig = spiele.filter((s) => s.beendet && s.heimTore != null);
