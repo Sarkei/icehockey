@@ -179,29 +179,38 @@ export default function StartPage({ konto }: { konto: Konto }) {
         </dl>
       </section>
 
-      {/* Nächstes Spiel */}
+      {/* Nächstes Spiel: beide Teams nebeneinander, Klick öffnet den Vergleich */}
       <section className="app-container pb-9">
-        <div className="app-card">
-          <p className="app-label"><CalendarDays size={12} /> Nächstes Spiel</p>
-          {naechstes ? (
-            <>
-              <div className="mt-3 flex items-center gap-3">
-                {naechstes.heim.logo && <img src={naechstes.heim.logo} alt="" className="h-10 w-10 object-contain" />}
-                <span className="text-[15px] font-semibold leading-tight">{naechstes.heim.name}</span>
-              </div>
-              <p className="my-1.5 text-[11px] uppercase tracking-[0.14em] text-muted">gegen</p>
-              <div className="flex items-center gap-3">
-                {naechstes.gast.logo && <img src={naechstes.gast.logo} alt="" className="h-10 w-10 object-contain" />}
-                <span className="text-[15px] font-semibold leading-tight">{naechstes.gast.name}</span>
-              </div>
-              <p className="mt-3 text-[12px] text-muted">
-                {naechstes.datum ? formatDatum(naechstes.datum) : 'Termin offen'}
-                {naechstes.zeit ? ` · ${naechstes.zeit} Uhr` : ''}
-                {naechstes.spieltag ? ` · ${naechstes.spieltag}. Spieltag` : ''}
-              </p>
-            </>
-          ) : <p className="mt-2 text-[12px] text-muted">Kein Spiel angesetzt.</p>}
-        </div>
+        {naechstes ? (
+          <Link
+            to={`/duell/${encodeURIComponent(naechstes.heim.name)}/${encodeURIComponent(naechstes.gast.name)}`}
+            className="app-card app-card--link"
+          >
+            <p className="app-label"><CalendarDays size={12} /> Nächstes Spiel</p>
+            <div className="duell-mini">
+              <span className="duell-team">
+                {naechstes.heim.logo && <img src={naechstes.heim.logo} alt="" className="duell-team__logo" />}
+                <span className="duell-team__name">{naechstes.heim.name}</span>
+              </span>
+              <span className="duell-mini__vs">VS</span>
+              <span className="duell-team">
+                {naechstes.gast.logo && <img src={naechstes.gast.logo} alt="" className="duell-team__logo" />}
+                <span className="duell-team__name">{naechstes.gast.name}</span>
+              </span>
+            </div>
+            <p className="mt-3 text-center text-[12px] text-muted">
+              {naechstes.datum ? formatDatum(naechstes.datum) : 'Termin offen'}
+              {naechstes.zeit ? ` · ${naechstes.zeit} Uhr` : ''}
+              {naechstes.spieltag ? ` · ${naechstes.spieltag}. Spieltag` : ''}
+            </p>
+            <p className="duell-kopf__hinweis">Tippen für den Teamvergleich →</p>
+          </Link>
+        ) : (
+          <div className="app-card">
+            <p className="app-label"><CalendarDays size={12} /> Nächstes Spiel</p>
+            <p className="mt-2 text-[12px] text-muted">Kein Spiel angesetzt.</p>
+          </div>
+        )}
       </section>
 
       {/* Letzte 5 Spiele als Tabelle */}

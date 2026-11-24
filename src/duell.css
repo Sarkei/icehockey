@@ -1,0 +1,407 @@
+/* ============================================================
+   Duell-Ansicht: zwei Teams gegenüber, Vergleich auf einen Blick.
+   Ausschließlich Tokens aus theme.css — keine eigenen Farben.
+   ============================================================ */
+
+/* Kopfkarte: Wappen, Namen, VS */
+.duell-kopf {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 0.95rem 0.9rem 0.85rem;
+  background:
+    radial-gradient(120% 90% at 50% -20%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.duell-kopf__label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.duell-teams {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+
+.duell-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  text-align: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.duell-team__logo {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.14));
+}
+
+.duell-team__logo--leer {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.duell-team__name {
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.duell-team__rang {
+  font-size: 0.62rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.duell-team__ich {
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.duell-vs {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.duell-kopf__meta {
+  margin-top: 0.85rem;
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.duell-kopf__hinweis {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: 0.62rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Vergleichszeilen: Wert links, Bezeichnung mittig, Wert rechts */
+.duell-vergleich {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.duell-zeile {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border-top: 1px solid var(--line);
+}
+
+.duell-zeile:first-child {
+  border-top: 0;
+}
+
+.duell-zeile__wert {
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.duell-zeile__wert--links {
+  text-align: right;
+}
+
+.duell-zeile__wert--rechts {
+  text-align: left;
+}
+
+.duell-zeile__wert--besser {
+  color: var(--accent);
+  font-weight: 750;
+}
+
+.duell-zeile__label {
+  min-width: 78px;
+  text-align: center;
+  font-size: 0.57rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Balken: gleiche Skala für beide Seiten, Mitte als Nullpunkt */
+.duell-balken {
+  padding: 0.55rem 0.7rem 0.6rem;
+  border-top: 1px solid var(--line);
+}
+
+.duell-balken__titel {
+  margin-bottom: 0.3rem;
+  text-align: center;
+  font-size: 0.57rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.duell-balken__paar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.duell-balken__spur {
+  display: flex;
+  height: 7px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.duell-balken__spur--links {
+  justify-content: flex-end;
+}
+
+.duell-balken__fuellung {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+
+.duell-balken__fuellung--besser {
+  background: var(--accent);
+}
+
+/* Formkurve */
+.duell-form {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.duell-form .fk {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.duell-serie {
+  margin-top: 0.3rem;
+  text-align: center;
+  font-size: 0.6rem;
+  color: var(--muted);
+}
+
+/* Letzte Spiele: zwei Spalten */
+.duell-listen {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.duell-spalte {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.duell-spalte__kopf {
+  padding: 0.4rem 0.45rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  text-align: center;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.duell-spalte__zeile {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.45rem;
+  border-top: 1px dashed var(--line);
+  font-size: 0.63rem;
+  line-height: 1.15;
+}
+
+.duell-spalte__zeile:first-of-type {
+  border-top: 0;
+}
+
+.duell-spalte__datum {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.duell-spalte__gegner {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* Zwei Zeilen statt abgeschnittener Namen — die Quelle liefert keine Kürzel
+     für Spiele, und „Eisbären Rege…" hilft niemandem. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+  font-size: 0.6rem;
+}
+
+.duell-spalte__ergebnis {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.duell-spalte__art {
+  flex: 0 0 auto;
+  width: 14px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.6rem;
+}
+
+.duell-spalte__art--s {
+  color: var(--accent);
+}
+
+.duell-spalte__art--n {
+  color: var(--danger);
+}
+
+.duell-spalte__art--u {
+  color: var(--muted);
+}
+
+/* Direktduelle */
+.duell-duell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.7rem;
+}
+
+.duell-duell:first-child {
+  border-top: 0;
+}
+
+.duell-duell__datum {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.duell-duell__paarung {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duell-duell__ergebnis {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.duell-bilanz {
+  display: flex;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 0.55rem 0.7rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 0.63rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.duell-bilanz strong {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+/* Kleine Variante für den „Nächstes Spiel“-Block auf Start- und Vereinsseite */
+.duell-mini {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+.duell-mini .duell-team__logo,
+.duell-mini .duell-team__logo--leer {
+  width: 40px;
+  height: 40px;
+}
+
+.duell-mini .duell-team__name {
+  font-size: 0.72rem;
+}
+
+.duell-mini__vs {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+@media (max-width: 360px) {
+  .duell-team__name,
+  .duell-mini .duell-team__name {
+    font-size: 0.66rem;
+  }
+  .duell-zeile__label {
+    min-width: 62px;
+    font-size: 0.53rem;
+  }
+  .duell-spalte__zeile {
+    font-size: 0.58rem;
+  }
+}

@@ -5,6 +5,7 @@ import App from './App';
 import './theme.css';
 import './shell.css';
 import './index.css';
+import './duell.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

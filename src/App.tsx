@@ -15,6 +15,7 @@ import ArtikelPage from './pages/ArtikelPage';
 import EinstellungenPage from './pages/EinstellungenPage';
 import SpielerPage from './pages/SpielerPage';
 import VereinPage from './pages/VereinPage';
+import DuellPage from './pages/DuellPage';
 import { api, holeToken, setzeToken, LIGA_LABEL, type Konto } from './lib/api';
 
 const NAV = [
@@ -108,6 +109,7 @@ export default function App() {
         <Route path="/spiel/:id" element={<SpielPage konto={konto} />} />
         <Route path="/spieler/:slug" element={<SpielerPage konto={konto} />} />
         <Route path="/verein/:name" element={<VereinPage konto={konto} />} />
+        <Route path="/duell/:heim/:gast" element={<DuellPage konto={konto} />} />
       </Routes>
     </AppShell>
   );

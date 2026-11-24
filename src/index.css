@@ -243,3 +243,21 @@ body {
     padding-block: 6px;
   }
 }
+
+/*
+ * Kennzahlen auf der Startseite: bei vier Spalten und „62:47(+15)" lief der
+ * Wert auf schmalen Handys aus der Kachel. Etwas kleiner und die Tordifferenz
+ * in eine eigene Zeile — dann bleibt alles lesbar.
+ */
+@media (max-width: 430px) {
+  .stat-row .stat__value {
+    font-size: 25px;
+  }
+
+  .stat-row .tordiff {
+    display: block;
+    margin-left: 0;
+    font-size: 0.52em;
+    line-height: 1.3;
+  }
+}
