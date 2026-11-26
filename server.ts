@@ -35,6 +35,13 @@ import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './serv
 import { ladeSpielDetail, spielSlug } from './server/spieldetail';
 import { wappenUrl } from './server/wappen';
 import { pushRouter, sendePushAnNutzer, sendeEreignis } from './server/push-route';
+import { benachrichtige, benachrichtigungsRouter } from './server/benachrichtigungen';
+
+/** Versand an ein Konto in der Form, die `benachrichtige` erwartet. */
+const sendeAn =
+  (kontoId: number | string) =>
+  (n: { titel: string; text: string; url?: string; tag?: string; dringend?: boolean }) =>
+    sendePushAnNutzer(pool, kontoId, n);
 import { requireKonto, pool } from './server/konten.js';
 import { ladeTrainer } from './server/trainer.js';
 
@@ -182,7 +189,10 @@ async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
 
       // 1. Vorabend
       if (spiel.datum === morgen && !spiel.beendet) {
-        void sendeEreignis(pool, k.id, 'spiel-morgen', spiel.id, {
+        void benachrichtige(pool, sendeAn(k.id), k.id, {
+          kategorie: 'wettkampf',
+          ereignis: 'spiel-morgen',
+          schluessel: String(spiel.id),
           titel: `Morgen: ${spiel.heim.kurz} – ${spiel.gast.kurz}`,
           text: `${paarung}${spiel.zeit ? ` um ${spiel.zeit}` : ''}.`,
           url,
@@ -192,7 +202,10 @@ async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
 
       // 2. Anpfiff
       if (spiel.live) {
-        void sendeEreignis(pool, k.id, 'spiel-anpfiff', spiel.id, {
+        void benachrichtige(pool, sendeAn(k.id), k.id, {
+          kategorie: 'wettkampf',
+          ereignis: 'spiel-anpfiff',
+          schluessel: String(spiel.id),
           titel: `Anpfiff: ${spiel.heim.kurz} – ${spiel.gast.kurz}`,
           text: `${paarung} läuft jetzt.`,
           url,
@@ -208,7 +221,10 @@ async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
             const detail = await ladeSpielDetail(spiel.id, spielSlug(spiel.heim.name, spiel.gast.name));
             const hatAufstellung = Boolean(detail && Array.isArray((detail as { lineup?: unknown[] }).lineup) && (detail as { lineup?: unknown[] }).lineup!.length);
             if (!hatAufstellung) return;
-            await sendeEreignis(pool, k.id, 'spiel-aufstellung', spiel.id, {
+            await benachrichtige(pool, sendeAn(k.id), k.id, {
+              kategorie: 'wettkampf',
+              ereignis: 'spiel-aufstellung',
+              schluessel: String(spiel.id),
               titel: 'Startaufstellung ist da',
               text: `${paarung} — die Reihen stehen.`,
               url,
@@ -269,7 +285,16 @@ async function pruefePush(liga: Liga, spiele: Spiel[]) {
       const url = `https://icehockey.nas-timgreen.com/#/spiel/${spiel.id}?heim=${encodeURIComponent(spiel.heim.name)}&gast=${encodeURIComponent(spiel.gast.name)}`;
 
       // Web Push (Gerät angemeldet) — unabhängig von Pushover
-      await sendePushAnNutzer(pool, k.id, { titel, text, url, tag: `spiel-${spiel.id}` }).catch(() => undefined);
+      await benachrichtige(pool, sendeAn(k.id), k.id, {
+        kategorie: 'wettkampf',
+        ereignis: 'spiel-ende',
+        schluessel: String(spiel.id),
+        titel,
+        text,
+        url,
+        tag: `spiel-${spiel.id}`,
+        dringend: true,
+      }).catch(() => undefined);
 
       // Pushover nur, wenn hinterlegt
       if (k.pushover_user && k.pushover_token && k.push_aktiv) {
@@ -368,7 +393,15 @@ async function pruefeTore(liga: Liga, spiele: Spiel[]) {
       ].join('\n');
 
       // Spielereignis: geht auch in der Ruhezeit durch.
-      await sendePushAnNutzer(pool, k.id, {
+      /*
+       * Spielereignis: geht auch in der Ruhezeit durch. Der Schlüssel enthält
+       * den Spielstand — so wird jedes Tor einzeln gemeldet, aber dasselbe Tor
+       * nicht doppelt.
+       */
+      await benachrichtige(pool, sendeAn(k.id), k.id, {
+        kategorie: 'wettkampf',
+        ereignis: 'tor',
+        schluessel: `${spiel.id}-${spiel.heimTore}-${spiel.gastTore}`,
         titel,
         text,
         url,
@@ -660,6 +693,13 @@ app.use(
   '/api/push',
   requireKonto,
   pushRouter(pool as never, (req) => (req as { kontoId?: number }).kontoId ?? null, 'Icehockey'),
+);
+
+/* Kategorien, Ruhezeit und Verlauf der Benachrichtigungen. */
+app.use(
+  '/api/benachrichtigungen',
+  requireKonto,
+  benachrichtigungsRouter(pool as never, (req) => (req as { kontoId?: number }).kontoId ?? null),
 );
 
 app.use('/api/konto', kontoRouter);
