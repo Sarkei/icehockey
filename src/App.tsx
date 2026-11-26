@@ -19,6 +19,7 @@ import VereinPage from './pages/VereinPage';
 import DuellPage from './pages/DuellPage';
 import TrainerPage from './pages/TrainerPage';
 import { api, holeToken, setzeToken, LIGA_LABEL, type Konto } from './lib/api';
+import { setzeVereinsfarben } from './lib/vereinsfarben';
 
 const NAV = [
   { id: 'start', label: 'Start' },
@@ -74,6 +75,18 @@ export default function App() {
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [ort.pathname]);
+
+  /**
+   * Vereinsfarben setzen, sobald das Konto da ist.
+   *
+   * Die Farben hängen am Verein, nicht an der App — deshalb hier und nicht in einer
+   * CSS-Datei. Ohne Verein bleibt der Kit-Rückfall (Starbulls-Grün) stehen.
+   * Bei Gelb (Dresden, Lausitz) wird die Schrift automatisch dunkel; das rechnet
+   * `textAuf()` aus, damit sie lesbar bleibt.
+   */
+  useEffect(() => {
+    setzeVereinsfarben(konto?.verein_id ?? null);
+  }, [konto?.verein_id]);
 
   if (pruefeKonto) {
     return <p className="p-10 text-center text-sm text-muted">Einen Moment …</p>;
