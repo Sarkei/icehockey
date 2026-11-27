@@ -282,8 +282,37 @@ export async function del2Spiele(): Promise<Spiel[]> {
       const gastTore = gTor != null ? Number(gTor) : null;
       const drittel = [...titel.matchAll(/(\d+):(\d+)/g)].map((d) => ({ heim: Number(d[1]), gast: Number(d[2]) }));
 
-      const kuerzel = [...m[0].matchAll(/<span class="fw-bold">([A-ZÄÖÜ]{2,4})<\/span>/g)].map((x) => x[1]);
-      const logos = [...m[0].matchAll(/src="(https:\/\/assets\.holema\.de\/core\/image\/[A-Z0-9]+)"/g)].map((x) => x[1]);
+      /*
+       * Teamkürzel stehen NICHT in `fw-bold`-Spans (das gilt nur für den
+       * Kopf-Slider oben), sondern im Spielblock als Kurzform neben dem
+       * ausgeschriebenen Namen:
+       *   <span class="games-team-name">
+       *     <span class="d-none d-md-inline">Starbulls Rosenheim</span>
+       *     <span class="d-md-none">SBR</span></span>
+       * Die frühere Fassung suchte `fw-bold` und fand nichts — dadurch blieb
+       * `kurz` leer und Benachrichtigungen zeigten „Anpfiff: – –".
+       */
+      /*
+       * Kürzel und Wappen stehen im Spielblock VOR dem Link, nicht im Link
+       * selbst. `m[0]` ist nur das <a>-Tag — deshalb wird ein Fenster davor
+       * gelesen. Ein pauschales „alles im m[0]" fand nichts, wodurch `kurz`
+       * leer blieb (Benachrichtigung „Anpfiff: – –").
+       */
+      /*
+       * Der Heimblock steht VOR dem Link, der Gastblock DAHINTER — ein
+       * einseitiges Fenster lieferte nur ein Kürzel. Deshalb wird der ganze
+       * `games-row`-Block gelesen: er beginnt mit `<div class="games-row` und
+       * enthält beide Mannschaften samt Wappen.
+       */
+      const posLink = m.index ?? 0;
+      const posStart = block.lastIndexOf('<div class="games-row', posLink);
+      const posEnde = block.indexOf('</div>', block.indexOf('games-info', posLink));
+      const umfeld = block.slice(
+        posStart >= 0 ? posStart : Math.max(0, posLink - 1200),
+        posEnde > posLink ? posEnde + 600 : posLink + 1500,
+      );
+      const kuerzel = [...umfeld.matchAll(/<span class="d-md-none">([A-ZÄÖÜ0-9]{2,4})<\/span>/g)].map((x) => x[1]);
+      const logos = [...umfeld.matchAll(/src="(https:\/\/assets\.holema\.de\/core\/image\/[A-Z0-9]+)"/g)].map((x) => x[1]);
       const dm = datumRoh.match(/(\d{2})\.(\d{2})\.(\d{4})/);
 
       /*
