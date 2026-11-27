@@ -218,7 +218,7 @@ async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
       if (spiel.live) {
         void (async () => {
           try {
-            const detail = await ladeSpielDetail(spiel.id, spielSlug(spiel.heim.name, spiel.gast.name));
+            const detail = await ladeSpielDetail(spiel.id, spielSlug(spiel.heim.name, spiel.gast.name), spiel.live);
             const hatAufstellung = Boolean(detail && Array.isArray((detail as { lineup?: unknown[] }).lineup) && (detail as { lineup?: unknown[] }).lineup!.length);
             if (!hatAufstellung) return;
             await benachrichtige(pool, sendeAn(k.id), k.id, {
@@ -376,7 +376,7 @@ async function pruefeTore(liga: Liga, spiele: Spiel[]) {
        */
       let schuetzeText = '';
       try {
-        const detail = await ladeSpielDetail(spiel.id, spielSlug(spiel.heim.name, spiel.gast.name));
+        const detail = await ladeSpielDetail(spiel.id, spielSlug(spiel.heim.name, spiel.gast.name), spiel.live);
         const tore = (detail as { tore?: Array<{ heim: number; gast: number; schuetze?: string | null; zeit?: string }> })?.tore ?? [];
         const letztes = [...tore].reverse().find((t) => t.heim === nh && t.gast === ng);
         if (letztes?.schuetze) {
@@ -760,7 +760,13 @@ app.get('/api/del2/spiel/:id', async (req, res) => {
   const maxAlter = req.query.live === '1' ? 30_000 : 600_000;
   if (alt && jetzt - alt.zeit < maxAlter) return res.json(alt.wert);
 
-  const detail = await ladeSpielDetail(id, slug);
+  /*
+   * Live-Status aus dem Spielplan mitgeben. Das Detail selbst kennt keinen
+   * Status — ohne diese Übergabe blieb ein laufendes Spiel auf „Anstehend",
+   * solange kein Tor gefallen war.
+   */
+  const imPlan = CACHE.del2?.spiele.find((s) => String(s.id) === id);
+  const detail = await ladeSpielDetail(id, slug, imPlan?.live ?? false);
   if (!detail) return res.status(404).json({ fehler: 'Spiel nicht gefunden.' });
 
   /*

@@ -245,10 +245,19 @@ export async function del2Spiele(): Promise<Spiel[]> {
      * Im aria-label des Links steht nur das Datum, deshalb dieser Umweg.
      */
     const zeiten = new Map<string, string>();
+    /*
+     * Auch den Spielstatus (`data-status`) einsammeln — er steht am selben
+     * `games-row`-Block wie die Uhrzeit und ist die einzige verlässliche
+     * Quelle dafür, ob ein Spiel läuft. Ohne ihn hing „live" an vorhandenen
+     * Toren und ein 0:0 wurde nie als laufend erkannt.
+     */
+    const status = new Map<string, string>();
     for (const zeile of block.split('<div class="games-row')) {
       const zeitText = zeile.match(/games-meta-time[^>]*>\s*(\d{1,2}:\d{2})/)?.[1];
       const idText = zeile.match(/\/spiel\/[a-z0-9-]+_(\d+)/)?.[1];
       if (zeitText && idText && !zeiten.has(idText)) zeiten.set(idText, zeitText);
+      const statusText = zeile.match(/data-status="([a-z]+)"/i)?.[1];
+      if (statusText && idText && !status.has(idText)) status.set(idText, statusText);
     }
 
     /*
@@ -286,6 +295,18 @@ export async function del2Spiele(): Promise<Spiel[]> {
       const zeitAusLabel = label.match(/(\d{2}):(\d{2})/);
       const zeitWert = zeitAusKarte ?? (zeitAusLabel ? `${zeitAusLabel[1]}:${zeitAusLabel[2]}` : null);
 
+      /*
+       * Status auswerten. Reihenfolge:
+       *   1. `data-status="live"` → das Spiel läuft (auch bei 0:0)
+       *   2. `data-status="played"` → beendet
+       *   3. ohne Statusangabe: Tore vorhanden = beendet (altes Verhalten)
+       */
+      const statusRoh = status.get(id) ?? '';
+      const beendet = /played|beendet|finished/i.test(statusRoh)
+        ? true
+        : !/live|running/i.test(statusRoh) && heimTore != null && gastTore != null;
+      const live = !beendet && (/live|running/i.test(statusRoh) || (heimTore != null && gastTore != null));
+
       spiele.push({
         id,
         datum: dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : datum,
@@ -294,8 +315,8 @@ export async function del2Spiele(): Promise<Spiel[]> {
         gast: { name: text(gastName), kurz: kuerzel[1] ?? '', logo: logos[1] },
         heimTore,
         gastTore,
-        live: false,
-        beendet: heimTore != null && gastTore != null,
+        live,
+        beendet,
         spieltag,
         drittel: drittel.length === 3 ? drittel : undefined,
       });

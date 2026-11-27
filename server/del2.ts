@@ -264,17 +264,19 @@ function parseSpiele(html: string): Spiel[] {
     /*
      * Live erkennen.
      *
-     * del-2.org führt im Spielplan KEINEN `data-status="live"` — es gibt nur
-     * `played` und `upcoming`. Ein laufendes Spiel steht dort also als
-     * `upcoming`, sobald aber Tore eingetragen sind, ist es am Laufen.
-     * Deshalb: Tore vorhanden + nicht beendet = live. Der Status-Text wird
-     * zusätzlich geprüft, falls die Quelle ihn später doch liefert.
+     * Die Quelle setzt `data-status="live"`, sobald das Spiel läuft — auch
+     * beim Stand von 0:0. Diese Angabe wurde bisher ignoriert, weil ein
+     * Kommentar hier behauptete, den Status gäbe es nicht; `live` hing
+     * stattdessen an vorhandenen Toren. Folge: In den ersten Minuten und bei
+     * jedem 0:0 blieb die App auf „anstehend", obwohl gespielt wurde.
+     *
+     * Reihenfolge:
+     *   1. `data-status="live"` → live
+     *   2. nicht beendet, aber Tore eingetragen → live (ältere Spielpläne ohne
+     *      Statusangabe)
      */
     const statusLive = /live|running|1st|2nd|3rd|period|drittel/i.test(statusRoh);
-    const live =
-      !beendet && heimTore != null && gastTore != null
-        ? true
-        : statusLive && heimTore != null && gastTore != null;
+    const live = statusLive || (!beendet && heimTore != null && gastTore != null);
 
     // Datum steht im Label („am 18.09.2026"), die Uhrzeit in der Meta-Zeile.
     const datumLabel = datumRoh.match(/^(\d{2})\.(\d{2})\.(\d{2,4})$/);

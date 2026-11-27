@@ -341,7 +341,7 @@ function teamStatsAus(text_: string): TeamStat[] {
  * `slug` wird aus Heim- und Gastname gebaut, wie del-2.org es macht:
  * „dresdner-eislwoewen_eckassel-huskies_8462".
  */
-export async function ladeSpielDetail(spielId: string, slug: string): Promise<SpielDetail | null> {
+export async function ladeSpielDetail(spielId: string, slug: string, laeuft = false): Promise<SpielDetail | null> {
   try {
     /*
      * Aufstellung und Spielerstats stehen auf eigenen Unterseiten. Sie müssen
@@ -588,7 +588,13 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
       heimTore,
       gastTore,
       beendet,
-      live: !beendet && heimTore != null,
+      /*
+       * `live` NICHT aus den Toren ableiten: beim Stand von 0:0 oder in den
+       * ersten Minuten steht dort nichts, das Spiel läuft aber. Der Status aus
+       * dem Spielplan (`data-status`) ist die verlässliche Quelle — er wird
+       * hier übergeben, weil das Detail selbst keinen Status kennt.
+       */
+      live: laeuft,
       spieltag,
       arena,
       zuschauer,
