@@ -154,6 +154,13 @@ export function pushRouter(
            SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, geraet = EXCLUDED.geraet, letzter_fehler = NULL`,
         [String(id), endpunkt, p256dh, auth, String(req.body?.geraet ?? '').slice(0, 80) || null],
       );
+      /*
+       * `push_aktiv` am Konto setzen. Die Ereignis-Prüfung in server.ts holt nur
+       * Konten mit `push_aktiv = true` — ohne diese Zeile blieb ein frisch
+       * angemeldetes Gerät stumm, obwohl das Abo in der Datenbank stand.
+       * Genau daran lag es, dass trotz „1 Gerät angemeldet" keine Meldung kam.
+       */
+      await pool.query('UPDATE konten SET push_aktiv = true WHERE id = $1', [Number(id)]).catch(() => undefined);
       res.json({ ok: true });
     } catch (e) {
       res.status(500).json({ fehler: e instanceof Error ? e.message : 'Anmelden fehlgeschlagen.' });
@@ -172,6 +179,16 @@ export function pushRouter(
       } else {
         await pool.query('DELETE FROM push_abos WHERE nutzer_id = $1', [String(id)]);
       }
+      /*
+       * Kein Gerät mehr übrig? Dann `push_aktiv` zurücksetzen, sonst führt das
+       * Konto weiter „aktiv" und die Ereignis-Prüfung läuft ins Leere.
+       */
+      await pool
+        .query(
+          'UPDATE konten SET push_aktiv = EXISTS (SELECT 1 FROM push_abos WHERE nutzer_id = $1) WHERE id = $1',
+          [String(id)],
+        )
+        .catch(() => undefined);
       res.json({ ok: true });
     } catch {
       res.status(500).json({ fehler: 'Abmelden fehlgeschlagen.' });

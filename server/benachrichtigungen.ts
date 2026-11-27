@@ -49,45 +49,40 @@ export type Pool = {
  * heisst: neu angemeldet, noch nie bewusst eingeschaltet — bleibt aus.
  */
 export const KATEGORIEN = {
-  tagesstart: {
-    titel: 'Tagesstart',
-    beschreibung: 'Morgens ein Bericht: Nacht, Tagesform und was ansteht.',
+  /*
+   * Zuschnitt für die Eishockey-App. Die Liste war aus dem Fitness-Tracker
+   * übernommen (Fastenfenster, Schlaf, Wochenplan) — für Eishockey sinnlos und
+   * in der Einstellungsseite verwirrend.
+   */
+  spieltag: {
+    titel: 'Spieltag',
+    beschreibung: 'Am Spieltag morgens: Gegner, Anpfiff, wo es läuft.',
     standard: true,
   },
-  training: {
-    titel: 'Training',
-    beschreibung: 'Was heute ansteht, wenn eine Einheit offen bleibt.',
+  anpfiff: {
+    titel: 'Vor dem Anpfiff',
+    beschreibung: 'Kurz vor dem Spiel und sobald es losgeht.',
     standard: true,
   },
-  ernaehrung: {
-    titel: 'Ernährung & Fasten',
-    beschreibung: 'Fastenfenster, Mahlzeiten, Kalorien- und Eiweißstand.',
+  tore: {
+    titel: 'Tore & Zwischenstand',
+    beschreibung: 'Jedes Tor deines Vereins und der Stand nach jedem Drittel.',
     standard: true,
   },
-  gesundheit: {
-    titel: 'Gesundheit',
-    beschreibung: 'Schlaf, HRV, Ruhepuls — nur wenn es auffällig ist.',
+  aufstellung: {
+    titel: 'Aufstellung',
+    beschreibung: 'Sobald die Reihen veröffentlicht sind.',
     standard: true,
   },
-  plan: {
-    titel: 'Plan & Haushalt',
-    beschreibung: 'Wochenplan, Einkaufsliste, Änderungen anderer.',
+  ergebnis: {
+    titel: 'Ergebnis',
+    beschreibung: 'Nach Abpfiff der Endstand und die neue Tabellenlage.',
     standard: true,
   },
-  wettkampf: {
-    titel: 'Wettkampf & live',
-    beschreibung: 'Spiele, Anpfiff, Tore, Ergebnisse, Turniere.',
-    standard: true,
-  },
-  erinnerung: {
-    titel: 'Erinnerungen',
-    beschreibung: 'Fahrten, Termine, Fristen, offene Beträge.',
-    standard: true,
-  },
-  rueckblick: {
-    titel: 'Rückblick',
-    beschreibung: 'Abends die Zusammenfassung des Tages, sonntags die Woche.',
-    standard: true,
+  news: {
+    titel: 'Meldungen',
+    beschreibung: 'Neue Nachrichten zu deinem Verein.',
+    standard: false,
   },
   system: {
     titel: 'System',

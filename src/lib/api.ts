@@ -339,7 +339,8 @@ export const api = {
       body: JSON.stringify(teil),
     }),
   pushTest: (userKey: string, appToken: string) =>
-    anfrage<{ ok: boolean }>('/api/push/test', {
+    // Eigener Pfad: /api/push/test gehört dem Web-Push-Router (Gerät anmelden)
+    anfrage<{ ok: boolean }>('/api/pushover/test', {
       method: 'POST',
       body: JSON.stringify({ userKey, appToken }),
     }),

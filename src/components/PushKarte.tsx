@@ -52,7 +52,13 @@ const ueberschrift: React.CSSProperties = {
 
 /** Holt den Auth-Header der jeweiligen App (Token liegt in unterschiedlichen Schlüsseln). */
 function authHeader(): Record<string, string> {
-  const kandidaten = ['vrtx_jwt', 'token', 'mealplanner.token', 'darts-token', 'auth_token'];
+  /*
+   * `icehockey.token` steht vorn: genau unter diesem Namen legt die App ihren
+   * JWT ab. Die Liste kam aus einer anderen App (vrtx_jwt, mealplanner …) —
+   * ohne den eigenen Schlüssel blieb der Authorization-Header leer, der Server
+   * antwortete 401 und die Karte meldete „Kein Schlüssel vom Server".
+   */
+  const kandidaten = ['icehockey.token', 'token', 'auth_token'];
   try {
     for (const k of kandidaten) {
       const v = localStorage.getItem(k);

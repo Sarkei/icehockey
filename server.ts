@@ -190,7 +190,7 @@ async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
       // 1. Vorabend
       if (spiel.datum === morgen && !spiel.beendet) {
         void benachrichtige(pool, sendeAn(k.id), k.id, {
-          kategorie: 'wettkampf',
+          kategorie: 'spieltag',
           ereignis: 'spiel-morgen',
           schluessel: String(spiel.id),
           titel: `Morgen: ${spiel.heim.kurz} – ${spiel.gast.kurz}`,
@@ -200,10 +200,55 @@ async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
         }).catch(() => undefined);
       }
 
+      /*
+       * 1b. Kurz vor dem Anpfiff — 60 Minuten vorher, wenn Tim die App noch
+       *     nicht offen hat. Genau diese Erinnerung fehlte: „ich habe keine
+       *     bekommen, dass es gleich los geht".
+       */
+      if (spiel.datum && spiel.zeit && !spiel.beendet) {
+        const beginn = new Date(`${spiel.datum}T${spiel.zeit}:00+01:00`).getTime();
+        const minuten = (beginn - Date.now()) / 60_000;
+        // Fenster 55–65 Minuten: der 5-Minuten-Takt trifft es zuverlässig
+        if (!Number.isNaN(beginn) && minuten > 55 && minuten <= 65) {
+          void benachrichtige(pool, sendeAn(k.id), k.id, {
+            kategorie: 'anpfiff',
+            ereignis: 'spiel-gleich',
+            schluessel: String(spiel.id),
+            titel: `Gleich geht's los: ${spiel.heim.kurz} – ${spiel.gast.kurz}`,
+            text: `${paarung} — Anpfiff um ${spiel.zeit}.`,
+            url,
+            tag: `spiel-${spiel.id}`,
+            dringend: true,
+          }).catch(() => undefined);
+        }
+      }
+
+      /*
+       * 1a. Am Spieltag selbst — morgens zwischen 8 und 11 Uhr, damit man
+       *     weiß, dass heute gespielt wird. Die Vorabend-Meldung allein reicht
+       *     nicht, sie geht am Tag davor raus und ist bis zum Spiel wieder weg.
+       */
+      if (spiel.datum === heute && !spiel.beendet) {
+        const stunde = Number(
+          new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Berlin', hour: '2-digit', hour12: false }).slice(11, 13),
+        );
+        if (stunde >= 8 && stunde <= 11) {
+          void benachrichtige(pool, sendeAn(k.id), k.id, {
+            kategorie: 'spieltag',
+            ereignis: 'spiel-heute',
+            schluessel: String(spiel.id),
+            titel: `Heute: ${spiel.heim.kurz} – ${spiel.gast.kurz}`,
+            text: `${paarung}${spiel.zeit ? ` um ${spiel.zeit}` : ''}.`,
+            url,
+            tag: `spiel-${spiel.id}`,
+          }).catch(() => undefined);
+        }
+      }
+
       // 2. Anpfiff
       if (spiel.live) {
         void benachrichtige(pool, sendeAn(k.id), k.id, {
-          kategorie: 'wettkampf',
+          kategorie: 'anpfiff',
           ereignis: 'spiel-anpfiff',
           schluessel: String(spiel.id),
           titel: `Anpfiff: ${spiel.heim.kurz} – ${spiel.gast.kurz}`,
@@ -222,7 +267,7 @@ async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
             const hatAufstellung = Boolean(detail && Array.isArray((detail as { lineup?: unknown[] }).lineup) && (detail as { lineup?: unknown[] }).lineup!.length);
             if (!hatAufstellung) return;
             await benachrichtige(pool, sendeAn(k.id), k.id, {
-              kategorie: 'wettkampf',
+              kategorie: 'aufstellung',
               ereignis: 'spiel-aufstellung',
               schluessel: String(spiel.id),
               titel: 'Startaufstellung ist da',
@@ -286,7 +331,7 @@ async function pruefePush(liga: Liga, spiele: Spiel[]) {
 
       // Web Push (Gerät angemeldet) — unabhängig von Pushover
       await benachrichtige(pool, sendeAn(k.id), k.id, {
-        kategorie: 'wettkampf',
+        kategorie: 'ergebnis',
         ereignis: 'spiel-ende',
         schluessel: String(spiel.id),
         titel,
@@ -820,8 +865,15 @@ app.get('/api/del2/spieler/:slug', async (req, res) => {
   res.json(await ladeSpielerInfo(slug));
 });
 
-/** Push-Test mit den Keys des angemeldeten Kontos. */
-app.post('/api/push/test', async (req, res) => {
+/**
+ * Pushover-Test mit den Keys des angemeldeten Kontos.
+ *
+ * Lag früher auf `/api/push/test` — derselbe Pfad wie der Web-Push-Test im
+ * pushRouter. Express nimmt den zuerst registrierten Handler, deshalb landete
+ * der Web-Push-Test (Gerät anmelden, Testnachricht) immer hier und antwortete
+ * „userKey und appToken angeben". Jetzt eigener Pfad.
+ */
+app.post('/api/pushover/test', async (req, res) => {
   const zugang = req.body as PushoverZugang;
   if (!zugang?.userKey || !zugang?.appToken) {
     return res.status(400).json({ fehler: 'userKey und appToken angeben.' });
