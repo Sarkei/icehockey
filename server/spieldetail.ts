@@ -101,6 +101,13 @@ export type SpielDetail = {
   bilder: string[];
   /** Videos zum Spiel (DEL-2.TV auf YouTube). */
   videos: Array<{ id: string; titel: string; bild: string }>;
+  /** Aufstellung: Reihen mit Spielern (kommt von `/spiel/<slug>/lineup`). */
+  lineup: Array<{
+    team: string;
+    reihen: Array<{ label: string; spieler: Array<{ nummer: string; name: string; position: string }> }>;
+  }>;
+  /** Spielerstatistiken aus dem Boxscore (`/spiel/<slug>/boxscore`). */
+  stats: Array<Record<string, unknown>>;
 };
 
 /* --------------------------------------------------------------- Parsing */
@@ -336,7 +343,17 @@ function teamStatsAus(text_: string): TeamStat[] {
  */
 export async function ladeSpielDetail(spielId: string, slug: string): Promise<SpielDetail | null> {
   try {
-    const html = await hole(`/spiel/${slug}_${spielId}`);
+    /*
+     * Aufstellung und Spielerstats stehen auf eigenen Unterseiten. Sie müssen
+     * hier mitgeladen werden — die frühere Fassung holte nur das Hauptdokument
+     * und gab `lineup: []` zurück, weshalb die Aufstellung in der App nie
+     * erschien, obwohl der Scraper sie lesen konnte.
+     */
+    const [html, lineupHtml, boxHtml] = await Promise.all([
+      hole(`/spiel/${slug}_${spielId}`),
+      hole(`/spiel/${slug}_${spielId}/lineup`).catch(() => ''),
+      hole(`/spiel/${slug}_${spielId}/boxscore`).catch(() => ''),
+    ]);
 
     /*
      * Erst Skripte und Styles entfernen. `text()` lässt sie stehen, und die
@@ -348,7 +365,12 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
       .replace(/<style[\s\S]*?<\/style>/gi, ' ');
     const ganz = text(ohneSkript);
     const kopfStart = Math.max(0, ganz.search(/Home\s+(?:Spiele|Live|Tabelle)/));
-    const kopf = ganz.slice(kopfStart, kopfStart + 2500);
+    /*
+     * 2500 Zeichen reichten nicht bei jedem Spiel: Bei langen Vereinsnamen und
+     * ausführlichen Logos rutschten die Drittel-Ergebnisse aus dem Ausschnitt,
+     * sodass die Anzeige leer blieb. 5000 deckt alle geprüften Spiele ab.
+     */
+    const kopf = ganz.slice(kopfStart, kopfStart + 5000);
 
     // „Dresdner Eislöwen DRE 3 : 7 Spiel beendet 1. 0:2 2. 2:2 3. 1:3 EC Kassel Huskies ECK"
     /*
@@ -377,10 +399,104 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
     const gast = gastMatch?.[1]?.trim() ?? '';
     const gastKurz = gastMatch?.[2] ?? null;
 
-    // Drittel: „1. 0:2 2. 2:2 3. 1:3"
+    /*
+     * Drittel-Ergebnisse aus dem Spielverlauf ableiten.
+     *
+     * Aufbau auf del-2.org:
+     *   <div class="... fw-bold">1. Drittel</div>   ← Überschrift
+     *   … je Tor ein Block mit dem ZWISCHENSTAND („0:1") und der Spielminute
+     *
+     * Der Kopf enthält also keine Drittelergebnisse. Das letzte Tor eines
+     * Drittels trägt den Stand am Ende dieses Drittels — daraus wird das
+     * Ergebnis gebildet. Die frühere Fassung suchte „1. 15:00" im Kopf und
+     * erwischte damit Strafzeiten; deshalb stand dort ein falsches 2:5.
+     */
+    /*
+     * Drittel-Ergebnisse: Der Spielkopf nennt sie direkt und verlässlich.
+     *
+     *   „EHC Freiburg FRB 4 : 3 Spiel beendet 1. 2:1 2. 2:2 3. 0:0"
+     *
+     * Das ist die beste Quelle — kein Ableiten nötig. Der frühere Fehler war,
+     * dass über den ganzen Kopf nach „1. 15:00" gesucht wurde und dabei die
+     * STRAFZEITEN (Drittel + Spielminute) als Ergebnis gelesen wurden. Deshalb
+     * wird jetzt genau auf die Form „<Ziffer>. <Zahl>:<Zahl>" geachtet, und
+     * Spielminuten (zweiter Wert ≥ 30 oder zweistellig-ab-Schlusspunkt) sind
+     * ausgeschlossen.
+     */
     const drittel: Array<{ heim: number | null; gast: number | null }> = [];
-    for (const m of kopf.matchAll(/([123])\.\s+(\d+):(\d+)/g)) {
-      drittel[Number(m[1]) - 1] = { heim: Number(m[2]), gast: Number(m[3]) };
+    const kopfDrittel = [...kopf.matchAll(/([123])\.\s+(\d{1,2}):(\d{1,2})(?:\s|$)/g)];
+    /*
+     * Nur echte Drittel-Ergebnisse übernehmen.
+     *
+     * Strafzeiten stehen im HTML als „1. 15:00" (Drittel + Spielminute) und
+     * sehen wie „1. 15:0" aus. Ein Eishockey-Drittel endet praktisch nie
+     * zweistellig, und der zweite Wert ist bei einer Uhrzeit immer „00".
+     * Beides wird ausgeschlossen.
+     */
+    for (const m of kopfDrittel) {
+      const heimTore = Number(m[2]);
+      const gastTore = Number(m[3]);
+      if (heimTore > 19 || gastTore > 19) continue;
+      if (/^00$/.test(m[3]) && heimTore > 0) continue; // „15:00" = Uhrzeit
+      drittel[Number(m[1]) - 1] = { heim: heimTore, gast: gastTore };
+    }
+
+    /*
+     * Verlängerung und Penalty gehören dazu: „… 3. 0:2 OT 0:1" — sonst fehlt
+     * ein Tor und die Summe passt nicht zum Endstand.
+     */
+    const ot = kopf.match(/\bOT\s+(\d{1,2}):(\d{1,2})\b/i);
+    if (ot) {
+      drittel.push({ heim: Number(ot[1]), gast: Number(ot[2]) });
+    }
+    const penalty = kopf.match(/\b(?:PEN|PS|Penalty|SO)\s+(\d{1,2}):(\d{1,2})\b/i);
+    if (penalty) {
+      drittel.push({ heim: Number(penalty[1]), gast: Number(penalty[2]) });
+    }
+
+    /*
+     * Rückfallebene, falls der Kopf keine Drittel nennt (ältere Spiele): aus
+     * den kumulierten Zwischenständen im TORE-Block ableiten — nicht aus den
+     * Strafen, die auf derselben Seite einen zweiten Drittel-Block bilden.
+     */
+    if (!drittel.filter(Boolean).length) {
+      const toreStart = ohneSkript.search(/section-header-title">\s*Tore\s*</i);
+      const strafenStart = ohneSkript.search(/section-header-title">\s*Strafen\s*</i);
+      const toreBereich =
+        toreStart >= 0
+          ? ohneSkript.slice(toreStart, strafenStart > toreStart ? strafenStart : toreStart + 60_000)
+          : ohneSkript;
+
+      const abschnittMuster = /([123])\.\s*Drittel<\/div>([\s\S]{0,20000}?)(?=[123]\.\s*Drittel<\/div>|Verlängerung|Penalty|$)/g;
+      const staendeNachDrittel = new Map<number, { heim: number; gast: number }>();
+      for (const abschnitt of toreBereich.matchAll(abschnittMuster)) {
+        const nummer = Number(abschnitt[1]);
+        const staende = [...abschnitt[2].matchAll(/(\d{1,2}):<span[^>]*>\s*(\d{1,2})\s*<\/span>/g)];
+        const letzter = staende[staende.length - 1];
+        if (letzter) staendeNachDrittel.set(nummer, { heim: Number(letzter[1]), gast: Number(letzter[2]) });
+      }
+
+      let vorher = { heim: 0, gast: 0 };
+      for (let i = 1; i <= 3; i++) {
+        const stand = staendeNachDrittel.get(i);
+        if (stand) {
+          drittel[i - 1] = { heim: stand.heim - vorher.heim, gast: stand.gast - vorher.gast };
+          vorher = stand;
+        }
+      }
+    }
+
+    /*
+     * Gegenprobe: Die Summe der Drittel muss den Endstand ergeben. Stimmt sie
+     * nicht (Verlängerung, unvollständige Quelle), bleibt die Anzeige leer —
+     * falsche Zahlen wären schlimmer als keine.
+     */
+    const summeHeim = drittel.reduce((s, x) => s + (x?.heim ?? 0), 0);
+    const summeGast = drittel.reduce((s, x) => s + (x?.gast ?? 0), 0);
+    if (heimTore != null && gastTore != null && drittel.length > 0) {
+      if (summeHeim !== heimTore || summeGast !== gastTore) {
+        drittel.length = 0;
+      }
     }
 
     // Spieltag, Datum, Uhrzeit, Arena, Zuschauer
@@ -478,6 +594,14 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
       berichtText,
       bilder,
       videos,
+      /*
+       * Aufstellung und Boxscore stehen auf eigenen Unterseiten und werden in
+       * `ladeSpielDetail` nachgetragen. Hier leer starten, damit die Felder
+       * überhaupt im Ergebnis auftauchen — vorher fehlten sie in der API-Antwort
+       * komplett, obwohl der Scraper sie geladen hatte.
+       */
+      lineup: parseLineup(lineupHtml),
+      stats: parseBoxscore(boxHtml),
     };
   } catch {
     return null;
@@ -491,6 +615,140 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
  * Sonderzeichen ersetzt werden: „Dresdner Eislöwen" → „dresdner-eislwoewen"
  * (ö → oe, dann alles Nicht-Alphanumerische zu „-").
  */
+type AufstellungsSpieler = { nummer: string; name: string; position: string };
+/** Eine Reihe (Starting Six, 1.–4. Reihe, Torhüter). */
+type AufstellungsReihe = { label: string; spieler: AufstellungsSpieler[] };
+
+/** Nur die drei Anzeigefelder übernehmen. */
+const schlank = (x: { nummer: string; name: string; position: string }): AufstellungsSpieler => ({
+  nummer: x.nummer,
+  name: x.name,
+  position: x.position,
+});
+
+/** Aufstellung: Reihen mit Nummer, Name und Position. */
+function parseLineup(html: string): SpielDetail['lineup'] {
+  if (!html) return [];
+
+  /*
+   * Aufbau der Lineup-Seite (geprüft 27.11.2026):
+   *
+   *   <div id="pills-0">  … Starting Six …
+   *     <div class="lineup-team-label lineup-team-home"><span>Heim</span>
+   *          <strong>Dresdner Eislöwen</strong></div>
+   *     <a class="lineup-player lineup-player-goalie-home" href="…">
+   *        <span class="player-card-jersey">#40</span>
+   *        <span class="lineup-player-name d-md-block d-none">Fabian <b>Hegmann</b></span>
+   *        <span class="lineup-player-position">G</span>
+   *
+   * Die Reihen sind Bootstrap-Tabs (pills-0 … pills-4). Jeder Container enthält
+   * BEIDE Teams, getrennt über `lineup-team-home` / `lineup-team-away`.
+   *
+   * Frühere Fassung suchte „Starting Six" im Fließtext und fand dort nur die
+   * Tab-Beschriftungen — die Aufstellung blieb deshalb immer leer.
+   */
+  const reihenLabels: Record<string, string> = {
+    'pills-0': 'Starting Six',
+    'pills-1': '1. Reihe',
+    'pills-2': '2. Reihe',
+    'pills-3': '3. Reihe',
+    'pills-4': '4. Reihe',
+  };
+
+  const jeTeam = new Map<string, AufstellungsReihe[]>();
+
+  for (const [id, label] of Object.entries(reihenLabels)) {
+    const start = html.indexOf(`id="${id}"`);
+    if (start < 0) continue;
+    const naechster = html.slice(start + 10).search(/id="pills-\d"/);
+    const block = html.slice(start, naechster > 0 ? start + 10 + naechster : start + 60_000);
+
+    const heimName = block.match(/lineup-team-home"><span>[^<]*<\/span><strong>([^<]+)<\/strong>/)?.[1];
+    const gastName = block.match(/lineup-team-away"><span>[^<]*<\/span><strong>([^<]+)<\/strong>/)?.[1];
+    if (!heimName || !gastName) continue;
+
+    /*
+     * Die Rink-Darstellung listet BEIDE Teams hintereinander im selben Block:
+     *   Spieler 0            = Torwart Heim  (Klasse `lineup-player-goalie-home`)
+     *   Spieler 1 … n/2-1    = Feldspieler Heim
+     *   Spieler n-1          = Torwart Gast  (Klasse `lineup-player-goalie-away`)
+     *
+     * Bei 12 Einträgen also 0 = Heim-Torwart, 1–10 = Feldspieler (5 Heim,
+     * 5 Gast), 11 = Gast-Torwart. Die Team-Marke „away" steht im HTML erst
+     * NACH allen Spielern — eine Zuordnung über die Markerposition ordnete
+     * deshalb alles dem Heimteam zu.
+     */
+    const alle = [...block.matchAll(/<a class="lineup-player([^"]*)"[^>]*>([\s\S]{0,900}?)<\/a>/g)];
+    if (!alle.length) continue;
+
+    const eintraege = alle.map((m, index) => {
+      const inhalt = m[2];
+      const nummer = inhalt.match(/player-card-jersey">#(\d{1,2})</)?.[1] ?? '';
+      const namen = [...inhalt.matchAll(/lineup-player-name[^"]*">\s*([^<]*<b>[^<]*<\/b>[^<]*)/g)];
+      const name = text((namen[0]?.[1] ?? '').replace(/<[^>]+>/g, ''));
+      const position = inhalt.match(/lineup-player-position">([^<]{1,4})</)?.[1] ?? '';
+      const klasse = m[1];
+      // Torwart-Klassen nennen das Team direkt
+      const team: 'heim' | 'gast' = /goalie-away/.test(klasse)
+        ? 'gast'
+        : /goalie-home/.test(klasse)
+          ? 'heim'
+          : index < alle.length / 2
+            ? 'heim'
+            : 'gast';
+      return { index, team, nummer, name, position };
+    });
+
+    for (const teamKey of ['heim', 'gast'] as const) {
+      const eigene = eintraege.filter((x) => x.team === teamKey && x.nummer && x.name);
+      if (!eigene.length) continue;
+      const teamName = teamKey === 'heim' ? heimName : gastName;
+      const torhueter = eigene.filter((x) => /^G$/i.test(x.position));
+      const feld = eigene.filter((x) => !/^G$/i.test(x.position));
+      const liste = jeTeam.get(teamName) ?? [];
+      /*
+       * pills-0 zeigt „Starting Six" (Torwart + 5 Feldspieler), pills-1 nennt
+       * dieselbe Besetzung noch einmal als „1. Reihe". Beides würde doppelt in
+       * der Anzeige landen — deshalb wird über die Nummern entdoppelt: eine
+       * Reihe kommt nur dazu, wenn sie neue Spieler bringt.
+       */
+      const bekannt = new Set(liste.flatMap((r) => r.spieler.map((x) => x.nummer)));
+      const nurNeue = (arr: typeof eigene) => arr.filter((x) => !bekannt.has(x.nummer));
+      const feldNeu = nurNeue(feld);
+      const torNeu = nurNeue(torhueter);
+      if (torNeu.length) liste.push({ label: 'Torhüter', spieler: torNeu.map((x) => schlank(x)) });
+      if (feldNeu.length) liste.push({ label, spieler: feldNeu.map((x) => schlank(x)) });
+      jeTeam.set(teamName, liste);
+    }
+  }
+
+  return [...jeTeam.entries()].map(([team, reihen]) => ({ team, reihen }));
+}
+
+/** Spielerstatistiken aus der Boxscore-Tabelle. */
+function parseBoxscore(html: string): SpielDetail['stats'] {
+  if (!html) return [];
+  const ergebnis: SpielDetail['stats'] = [];
+
+  for (const tabelle of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)) {
+    for (const tr of tabelle[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
+      const zellen = [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => text(c[1]));
+      if (zellen.length < 6) continue;
+      // Zeilen mit Nummer, Name, Position und Punkten
+      const nummer = zellen[0];
+      if (!/^\d{1,2}$/.test(nummer)) continue;
+      const name = zellen[1] ?? '';
+      if (!name) continue;
+      ergebnis.push({
+        label: `#${nummer} ${name}`,
+        heim: `T ${zellen[4] ?? 0} · A ${zellen[5] ?? 0} · P ${zellen[6] ?? 0}`,
+        gast: zellen[3] ?? '',
+      });
+    }
+  }
+  return ergebnis.slice(0, 40);
+}
+
 export function spielSlug(heim: string, gast: string): string {
   const norm = (s: string) =>
     s

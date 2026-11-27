@@ -699,3 +699,56 @@
 
 .tordiff--plus { color: var(--accent); }
 .tordiff--minus { color: var(--danger); }
+
+/* ---------------------------------------------------------------- Countdown */
+
+/*
+ * Läuft nur in den letzten 24 Stunden vor dem Anpfiff (siehe Countdown.tsx).
+ * Bewusst unaufdringlich: eine Zeile, tabellarische Ziffern, damit die Zahlen
+ * beim Sekundentakt nicht springen.
+ */
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.countdown__label {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.countdown__zeit {
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+}
+
+.countdown__trenner {
+  opacity: 0.55;
+  margin: 0 1px;
+}
+
+/* Letzte Stunde: deutlicher, damit man den Anpfiff nicht verpasst */
+.countdown--knapp {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  animation: countdown-puls 2s ease-in-out infinite;
+}
+
+@keyframes countdown-puls {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown--knapp { animation: none; }
+}

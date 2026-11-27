@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Countdown } from '../components/Countdown';
 import {
   Activity, ArrowRight, CalendarDays, ListOrdered, MapPin, Newspaper, Radio,
   Shield, Users, Trophy,
@@ -189,6 +190,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
             className="app-card app-card--link"
           >
             <p className="app-label"><CalendarDays size={12} /> Nächstes Spiel</p>
+            <Countdown datum={naechstes.datum} zeit={naechstes.zeit} />
             <div className="duell-mini">
               <span className="duell-team">
                 {naechstes.heim.logo && <img src={naechstes.heim.logo} alt="" className="duell-team__logo" />}

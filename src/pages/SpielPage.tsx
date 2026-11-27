@@ -13,6 +13,9 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Timer, TrendingUp, Users, X } from 'lucide-react';
 import { api, type Konto, type SpielDetail } from '../lib/api';
+import { UebertragungTabelle } from '../components/UebertragungTabelle';
+import { Aufstellung } from '../components/Aufstellung';
+import type { Liga } from '../lib/uebertragung';
 
 /** Situation eines Tors in Klartext. */
 function situationLabel(s: string | null): string | null {
@@ -38,6 +41,8 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   const gast = params.get('gast') ?? '';
 
   const [d, setD] = useState<SpielDetail | null>(null);
+  /** Liga des Kontos — bestimmt, welche Übertragungs-Anbieter gelten. */
+  const liga: Liga = (konto?.liga as Liga) ?? 'del2';
   const [fehler, setFehler] = useState<string | null>(null);
   /** Gerade abgespieltes Video (YouTube-ID) — erst auf Klick wird geladen. */
   const [videoAktiv, setVideoAktiv] = useState<string | null>(null);
@@ -45,7 +50,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   const [bildAktiv, setBildAktiv] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!id || !heim || !gast) {
+    if (!id) {
       setFehler('Spiel konnte nicht geladen werden.');
       return;
     }
@@ -53,7 +58,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
 
     const laden = () => {
       api
-        .spielDetail(id, heim, gast, true)
+        .spielDetail(id, heim, gast, true, liga)
         .then((x) => {
           if (!abbruch) setD(x);
         })
@@ -214,6 +219,9 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
       </header>
 
       <div className="app-container py-5">
+        {/* Wo läuft das Spiel, was kostet es */}
+        <UebertragungTabelle liga={liga} datum={d.datum} zustand={d.beendet ? 'beendet' : d.live ? 'live' : 'geplant'} />
+
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Spielverlauf */}
           {tore.length > 0 && (
@@ -364,6 +372,11 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
               </section>
             )}
           </div>
+        </div>
+
+        {/* Aufstellung: erscheint, sobald der Verein sie bekannt gibt */}
+        <div className="mb-4">
+          <Aufstellung lineup={d.lineup} heim={d.heim} gast={d.gast} />
         </div>
 
         {/* Drittelstatistik */}

@@ -88,6 +88,13 @@ export type SpielDetail = {
   bilder: string[];
   /** Videos zum Spiel (DEL-2.TV: Highlights und Pressekonferenz). */
   videos: Array<{ id: string; titel: string; bild: string }>;
+  /** Aufstellung (leer, solange der Verein sie nicht veröffentlicht hat). */
+  lineup?: Array<{
+    team: string;
+    reihen: Array<{ label: string; spieler: Array<{ nummer: string; name: string; position: string }> }>;
+  }>;
+  /** Spielerstatistiken aus dem Boxscore. */
+  stats?: Array<Record<string, unknown>>;
 };
 
 export type News = { titel: string; url: string; datum: string | null; bild?: string; anreisser?: string };
@@ -250,10 +257,14 @@ export const api = {
     const qs = p.toString();
     return anfrage<{ spiele: Spiel[]; stand: number }>(`/api/${liga}/spiele${qs ? `?${qs}` : ''}`);
   },
-  spielDetail: (id: string, heim: string, gast: string, live = false) => {
+  /**
+   * Spiel-Detail. `liga` bestimmt die Route: DEL2 hat eine eigene Unterseite mit
+   * Aufstellung und Toren, DEL und NHL werden aus dem Spielplan bedient.
+   */
+  spielDetail: (id: string, heim: string, gast: string, live = false, liga: Liga = 'del2') => {
     const p = new URLSearchParams({ heim, gast });
     if (live) p.set('live', '1');
-    return anfrage<SpielDetail>(`/api/del2/spiel/${encodeURIComponent(id)}?${p.toString()}`);
+    return anfrage<SpielDetail>(`/api/${liga}/spiel/${encodeURIComponent(id)}?${p.toString()}`);
   },
   /**
    * Meldungen. Mit `clubId` nur Nachrichten des Vereins (nur DEL2 — die anderen

@@ -253,8 +253,21 @@ function parseSpiele(html: string): Spiel[] {
      */
     const statusRoh = m[0].match(/data-status="([a-z]+)"/i)?.[1] ?? '';
     const beendet = /played|beendet|finished/i.test(statusRoh);
-    // Läuft, wenn der Block als live markiert ist und ein Ergebnis vorliegt.
-    const live = /live|running/i.test(statusRoh) && heimTore != null && gastTore != null;
+
+    /*
+     * Live erkennen.
+     *
+     * del-2.org führt im Spielplan KEINEN `data-status="live"` — es gibt nur
+     * `played` und `upcoming`. Ein laufendes Spiel steht dort also als
+     * `upcoming`, sobald aber Tore eingetragen sind, ist es am Laufen.
+     * Deshalb: Tore vorhanden + nicht beendet = live. Der Status-Text wird
+     * zusätzlich geprüft, falls die Quelle ihn später doch liefert.
+     */
+    const statusLive = /live|running|1st|2nd|3rd|period|drittel/i.test(statusRoh);
+    const live =
+      !beendet && heimTore != null && gastTore != null
+        ? true
+        : statusLive && heimTore != null && gastTore != null;
 
     // Datum steht im Label („am 18.09.2026"), die Uhrzeit in der Meta-Zeile.
     const datumLabel = datumRoh.match(/^(\d{2})\.(\d{2})\.(\d{2,4})$/);
@@ -485,31 +498,100 @@ function parseSpielDetail(html: string, slug: string): SpielDetail | null {
   };
 }
 
+/** Ein Spieler in der Aufstellung. */
+type AufstellungsSpieler = { nummer: string; name: string; position: string };
+/** Eine Reihe (Starting Six, 1.–4. Reihe, Torhüter). */
+type AufstellungsReihe = { label: string; spieler: AufstellungsSpieler[] };
+
 /** Aufstellung: Reihen mit Nummer, Name und Position. */
 function parseLineup(html: string): SpielDetail['lineup'] {
   if (!html) return [];
-  const ergebnis: SpielDetail['lineup'] = [];
 
-  // Abschnitte sind durch „HEIM"/„GAST" oder Teamnamen getrennt.
-  const reihenMuster = /(Starting Six|\d\.Reihe|Torh(?:ü|ue)ter)([\s\S]{0,3000}?)(?=Starting Six|\d\.Reihe|Torh(?:ü|ue)ter|$)/gi;
-  const reihen: Array<{ label: string; spieler: Array<{ nummer: string; name: string; position: string }> }> = [];
+  /*
+   * Aufbau der Lineup-Seite (geprüft 27.11.2026):
+   *
+   *   <div id="pills-0">  … Starting Six …
+   *     <div class="lineup-team-label lineup-team-home"><span>Heim</span>
+   *          <strong>Dresdner Eislöwen</strong></div>
+   *     <a class="lineup-player lineup-player-goalie-home" href="…">
+   *        <span class="player-card-jersey">#40</span>
+   *        <span class="lineup-player-name d-md-block d-none">Fabian <b>Hegmann</b></span>
+   *        <span class="lineup-player-position">G</span>
+   *
+   * Die Reihen sind Bootstrap-Tabs (pills-0 … pills-4). Jeder Container enthält
+   * BEIDE Teams, getrennt über `lineup-team-home` / `lineup-team-away`.
+   *
+   * Frühere Fassung suchte „Starting Six" im Fließtext und fand dort nur die
+   * Tab-Beschriftungen — die Aufstellung blieb deshalb immer leer.
+   */
+  const reihenLabels: Record<string, string> = {
+    'pills-0': 'Starting Six',
+    'pills-1': '1. Reihe',
+    'pills-2': '2. Reihe',
+    'pills-3': '3. Reihe',
+    'pills-4': '4. Reihe',
+  };
 
-  for (const m of html.matchAll(reihenMuster)) {
-    const label = m[1].replace(/\s+/g, ' ');
-    const block = m[2];
-    const spieler: Array<{ nummer: string; name: string; position: string }> = [];
-    for (const p of block.matchAll(/#(\d{1,2})[\s\S]{0,40}?>([A-ZÄÖÜ][\wäöüß.\-' ]{2,30})</g)) {
-      spieler.push({
-        nummer: p[1],
-        name: text(p[2]),
-        position: '',
-      });
+  const jeTeam = new Map<string, AufstellungsReihe[]>();
+
+  for (const [id, label] of Object.entries(reihenLabels)) {
+    const start = html.indexOf(`id="${id}"`);
+    if (start < 0) continue;
+    // Block bis zum nächsten pill-Container
+    const naechster = html.slice(start + 10).search(/id="pills-\d"/);
+    const block = html.slice(start, naechster > 0 ? start + 10 + naechster : start + 60_000);
+
+    // Teamnamen aus den Labels
+    const heimName = block.match(/lineup-team-home"><span>[^<]*<\/span><strong>([^<]+)<\/strong>/)?.[1];
+    const gastName = block.match(/lineup-team-away"><span>[^<]*<\/span><strong>([^<]+)<\/strong>/)?.[1];
+
+    // Position jedes Team-Labels im Block, um Spieler zuzuordnen
+    const marken: Array<{ pos: number; team: 'heim' | 'gast' }> = [];
+    for (const mm of block.matchAll(/lineup-team-label lineup-team-(home|away)/g)) {
+      marken.push({ pos: mm.index ?? 0, team: mm[1] === 'home' ? 'heim' : 'gast' });
     }
-    if (spieler.length) reihen.push({ label, spieler: spieler.slice(0, 6) });
+    marken.sort((a, b) => a.pos - b.pos);
+
+    const spieler: Array<{ pos: number; team: 'heim' | 'gast'; s: AufstellungsSpieler }> = [];
+    for (const pm of block.matchAll(/<a class="lineup-player[^"]*"[^>]*>([\s\S]{0,900}?)<\/a>/g)) {
+      const inhalt = pm[1];
+      const nummer = inhalt.match(/player-card-jersey">#(\d{1,2})</)?.[1];
+      // Der lange Name (ab md) steht zuerst, danach die Kurzform — den ersten nehmen
+      const namen = [...inhalt.matchAll(/lineup-player-name[^"]*">\s*([^<]*<b>[^<]*<\/b>[^<]*)/g)];
+      const nameRoh = namen[0]?.[1] ?? '';
+      const name = text(nameRoh.replace(/<[^>]+>/g, ''));
+      const position = inhalt.match(/lineup-player-position">([^<]{1,4})</)?.[1] ?? '';
+
+      // Zugehörigkeit: letzte Marke vor diesem Spieler
+      let team: 'heim' | 'gast' = 'heim';
+      for (const mk of marken) if (mk.pos <= (pm.index ?? 0)) team = mk.team;
+
+      if (nummer && name) spieler.push({ pos: pm.index ?? 0, team, s: { nummer, name, position } });
+    }
+
+    if (!spieler.length) continue;
+
+    // Heim und Gast sammeln; Spieler nach ihrer Position im Block sortieren
+    for (const teamKey of ['heim', 'gast'] as const) {
+      const eigene = spieler.filter((x) => x.team === teamKey).sort((a, b) => a.pos - b.pos);
+      if (!eigene.length) continue;
+      const teamName = teamKey === 'heim' ? heimName : gastName;
+      if (!teamName) continue;
+      // Torhüter stehen in pills-0 vor den Feldspielern — als eigene Reihe führen
+      const torhueter = eigene.filter((x) => /^G$/i.test(x.s.position));
+      const feld = eigene.filter((x) => !/^G$/i.test(x.s.position));
+      const liste = jeTeam.get(teamName) ?? [];
+      if (/pills-0/.test(id)) {
+        if (torhueter.length) liste.push({ label: 'Torhüter', spieler: torhueter.map((x) => x.s) });
+        if (feld.length) liste.push({ label, spieler: feld.map((x) => x.s) });
+      } else {
+        liste.push({ label, spieler: eigene.map((x) => x.s) });
+      }
+      jeTeam.set(teamName, liste);
+    }
   }
 
-  if (reihen.length) ergebnis.push({ team: 'Heim', reihen });
-  return ergebnis;
+  return [...jeTeam.entries()].map(([team, reihen]) => ({ team, reihen }));
 }
 
 /** Spielerstatistiken aus der Boxscore-Tabelle. */

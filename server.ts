@@ -612,6 +612,54 @@ app.get('/api/:liga/club/:id', async (req, res) => {
  */
 const spielDetailCache = new Map<string, { zeit: number; wert: unknown }>();
 
+/**
+ * Spiel-Detail für DEL und NHL.
+ *
+ * Beide Quellen liefern keine Unterseite mit Aufstellung, Toren und Dritteln —
+ * dort gibt es nur die Spielliste. Damit die Spielseite trotzdem funktioniert,
+ * wird das Detail aus dem bereits geladenen Spielplan gebaut. Fehlende Teile
+ * (Tore, Aufstellung) bleiben leer; die Oberfläche zeigt dann ihren Hinweis.
+ *
+ * Vorher gab es nur `/api/del2/spiel/:id` — Tippen auf ein DEL- oder NHL-Spiel
+ * endete mit „Spiel konnte nicht geladen werden."
+ */
+app.get('/api/:liga(del|nhl)/spiel/:id', (req, res) => {
+  const liga = req.params.liga as Liga;
+  const id = String(req.params.id);
+  const spiel = CACHE[liga]?.spiele.find((s) => String(s.id) === id);
+  if (!spiel) return res.status(404).json({ fehler: 'Spiel nicht gefunden.' });
+
+  res.json({
+    id: spiel.id,
+    datum: spiel.datum,
+    zeit: spiel.zeit,
+    heim: spiel.heim?.name ?? '',
+    gast: spiel.gast?.name ?? '',
+    heimKurz: spiel.heim?.kurz ?? null,
+    gastKurz: spiel.gast?.kurz ?? null,
+    heimTore: spiel.heimTore,
+    gastTore: spiel.gastTore,
+    beendet: spiel.beendet,
+    live: spiel.live,
+    spieltag: spiel.spieltag,
+    arena: null,
+    zuschauer: null,
+    drittel: spiel.drittel ?? [],
+    tore: [],
+    strafen: [],
+    topSpieler: [],
+    drittelWerte: [],
+    teamStats: [],
+    berichtTitel: null,
+    berichtText: null,
+    bilder: [],
+    videos: [],
+    lineup: [],
+    stats: [],
+    hinweis: 'Für diese Liga liefert die Quelle keine Einzelheiten zu Aufstellung und Toren.',
+  });
+});
+
 app.get('/api/del2/spiel/:id', async (req, res) => {
   const id = String(req.params.id);
   if (!/^\d{1,8}$/.test(id)) return res.status(400).json({ fehler: 'Ungültige Spiel-ID.' });
@@ -638,6 +686,21 @@ app.get('/api/del2/spiel/:id', async (req, res) => {
    */
   if (!detail.heim && heim) detail.heim = heim;
   if (!detail.gast && gast) detail.gast = gast;
+
+  /*
+   * Letzte Rettung: Namen aus dem bereits geladenen Spielplan ziehen.
+   *
+   * Aufrufe ohne Query-Parameter (Direktlink, Lesezeichen, geteilter Link)
+   * hatten sonst leere Namen und die Seite brach ab. Der Spielplan liegt
+   * ohnehin im Cache, also kostet das keinen zusätzlichen Abruf.
+   */
+  if (!detail.heim || !detail.gast) {
+    const geplant = CACHE.del2.spiele.find((s) => String(s.id) === id);
+    if (geplant) {
+      if (!detail.heim) detail.heim = geplant.heim?.name ?? '';
+      if (!detail.gast) detail.gast = geplant.gast?.name ?? '';
+    }
+  }
   const zeile = CACHE.del2.tabelle;
   const kurzFuer = (name: string): string | null => {
     const n = name.toLowerCase();
@@ -724,9 +787,33 @@ setInterval(() => {
   for (const l of ['del2', 'del', 'nhl'] as Liga[]) void aktualisiere(l, 'spiele');
 }, 5 * MINUTE);
 
+/**
+ * Läuft gerade ein Spiel — oder steht eines unmittelbar bevor?
+ *
+ * **Warum das nicht `s.live` allein sein darf:** del-2.org setzt im Spielplan
+ * nur `data-status="played"` und `data-status="upcoming"`; einen `live`-Wert
+ * gibt es dort nicht. Damit wurde `s.live` nie wahr und der 15-Sekunden-Takt
+ * lief nie an — die App blieb während des ganzen Spiels auf dem Stand davor.
+ *
+ * Jetzt wird zusätzlich über die Uhrzeit entschieden: ein Spiel, das vor
+ * höchstens 4 Stunden begonnen hat und noch nicht beendet ist, gilt als
+ * laufend. So springt das Polling rechtzeitig an, auch wenn die Quelle den
+ * Status erst spät nachzieht.
+ */
+function spielLaeuftVielleicht(s: Spiel): boolean {
+  if (s.live) return true;
+  if (s.beendet) return false;
+  if (!s.datum) return false;
+  const beginn = new Date(`${s.datum}T${s.zeit ?? '19:30'}:00+01:00`).getTime();
+  if (Number.isNaN(beginn)) return false;
+  const jetzt = Date.now();
+  // 10 Minuten vor Anpfiff anfangen, 4 Stunden danach aufhören
+  return jetzt >= beginn - 10 * MINUTE && jetzt <= beginn + 4 * 60 * MINUTE;
+}
+
 setInterval(() => {
   for (const l of ['del2', 'del', 'nhl'] as Liga[]) {
-    if (CACHE[l].spiele.some((s) => s.live)) void aktualisiere(l, 'spiele');
+    if (CACHE[l].spiele.some(spielLaeuftVielleicht)) void aktualisiere(l, 'spiele');
   }
 }, 15_000);
 
