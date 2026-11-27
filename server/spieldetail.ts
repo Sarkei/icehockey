@@ -623,50 +623,89 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
  * Sonderzeichen ersetzt werden: „Dresdner Eislöwen" → „dresdner-eislwoewen"
  * (ö → oe, dann alles Nicht-Alphanumerische zu „-").
  */
-type AufstellungsSpieler = { nummer: string; name: string; position: string };
-/** Eine Reihe (Starting Six, 1.–4. Reihe, Torhüter). */
-type AufstellungsReihe = { label: string; spieler: AufstellungsSpieler[] };
+type AufstellungsSpieler = { nummer: string; name: string; position: string; bild?: string };
+/**
+ * Eine Reihe. `art` sagt, wie sie dargestellt wird:
+ *  - `start`  = Starting Six, steht auf dem Eis
+ *  - `reihe`  = weitere Sturmreihe
+ *  - `torhueter` = Ersatztorhüter
+ */
+type AufstellungsReihe = {
+  label: string;
+  art: 'start' | 'reihe' | 'torhueter';
+  spieler: AufstellungsSpieler[];
+};
 
-/** Nur die drei Anzeigefelder übernehmen. */
-const schlank = (x: { nummer: string; name: string; position: string }): AufstellungsSpieler => ({
+/** Nur die Anzeigefelder übernehmen. */
+const schlank = (x: AufstellungsSpieler): AufstellungsSpieler => ({
   nummer: x.nummer,
   name: x.name,
   position: x.position,
+  ...(x.bild ? { bild: x.bild } : {}),
 });
 
-/** Aufstellung: Reihen mit Nummer, Name und Position. */
+/**
+ * Aufstellung aus der Lineup-Unterseite.
+ *
+ * Aufbau der Seite (geprüft 27.11.2026):
+ *
+ *   <div id="pills-0">                        ← eine Reihe je Tab
+ *     <div class="lineup-rink">               ← Eisfläche
+ *       <div class="lineup-team-label lineup-team-home">…Heim…</div>
+ *       <div class="row justify-content-center">      ← Torwart (1 Spieler)
+ *         <div class="col-4 col-md-3 text-center">
+ *           <a class="lineup-player lineup-player-goalie-home">
+ *             <img src="…"> <span class="player-card-jersey">#40</span>
+ *             <span class="lineup-player-name …">Fabian <b>Hegmann</b></span>
+ *             <span class="lineup-player-position">G</span>
+ *
+ * Die Reihen sind Bootstrap-Tabs (`pills-0` … `pills-4`). Jeder Tab enthält
+ * BEIDE Teams: erst das Heimteam (Torwart, Verteidigung, Sturm, Sturm,
+ * Verteidigung), dann das Gastteam in derselben Anordnung — der Torwart des
+ * Gasts trägt die Klasse `lineup-player-goalie-away`.
+ *
+ * Die Zuordnung geschieht über die Reihenfolge der `<div class="row">`-Blöcke,
+ * nicht über die Team-Marke: die Marke „away" steht im HTML erst NACH allen
+ * Spielern, eine Zuordnung über ihre Position ordnete deshalb alles dem
+ * Heimteam zu — der Gast fehlte komplett.
+ *
+ * `pills-1` wiederholt `pills-0` als „1. Reihe" (Starting Six = 1. Reihe).
+ * Doppelte Reihen werden über die Trikotnummern verworfen.
+ */
 function parseLineup(html: string): SpielDetail['lineup'] {
   if (!html) return [];
 
   /*
-   * Aufbau der Lineup-Seite (geprüft 27.11.2026):
+   * Aufbau der Lineup-Seite (am echten HTML geprüft, Spiel 8462):
    *
-   *   <div id="pills-0">  … Starting Six …
-   *     <div class="lineup-team-label lineup-team-home"><span>Heim</span>
-   *          <strong>Dresdner Eislöwen</strong></div>
-   *     <a class="lineup-player lineup-player-goalie-home" href="…">
-   *        <span class="player-card-jersey">#40</span>
-   *        <span class="lineup-player-name d-md-block d-none">Fabian <b>Hegmann</b></span>
-   *        <span class="lineup-player-position">G</span>
+   * Jeder Tab (pills-0 … pills-4) ist EINE Reihe mit vollständiger
+   * Eisaufstellung. Darin stehen die Zeilen (Bootstrap-rows) gespiegelt:
+   * das Heimteam oben, das Gastteam unten, dazwischen die Mittellinie.
    *
-   * Die Reihen sind Bootstrap-Tabs (pills-0 … pills-4). Jeder Container enthält
-   * BEIDE Teams, getrennt über `lineup-team-home` / `lineup-team-away`.
+   *   pills-0  6 Zeilen  1 Heim-TW · 2 Heim-D · 3 Heim-F · 3 Gast-F · 2 Gast-D · 1 Gast-TW
+   *   pills-1  6 Zeilen  identisch mit pills-0 („1. Reihe" = Starting Six)
+   *   pills-2  6 Zeilen  wie pills-0, andere Besetzung
+   *   pills-3  4 Zeilen  2 Heim-D · 3 Heim-F · 3 Gast-F · 2 Gast-D  (ohne Torwart)
+   *   pills-4  4 Zeilen  1 Heim-D · 3 Heim-F · 3 Gast-F · 1 Gast-D  (ohne Torwart)
    *
-   * Frühere Fassung suchte „Starting Six" im Fließtext und fand dort nur die
-   * Tab-Beschriftungen — die Aufstellung blieb deshalb immer leer.
+   * Die Zuordnung läuft deshalb über die ZEILENHÄLFTE: die erste Hälfte
+   * gehört dem Heimteam, die zweite dem Gast — bei 6 Zeilen also 3/3, bei 4
+   * Zeilen 2/2. Eine Zuordnung über die Team-Marke im HTML scheiterte, weil
+   * „away" erst nach allen Spielern steht; eine über den Gast-Torwart, weil
+   * die Reihen ohne Torwart gar keinen haben.
    */
-  const reihenLabels: Record<string, string> = {
-    'pills-0': 'Starting Six',
-    'pills-1': '1. Reihe',
-    'pills-2': '2. Reihe',
-    'pills-3': '3. Reihe',
-    'pills-4': '4. Reihe',
-  };
+  const tabs: Array<{ id: string; label: string; art: 'start' | 'reihe' }> = [
+    { id: 'pills-0', label: 'Starting Six', art: 'start' },
+    // pills-1 wiederholt pills-0 unter dem Namen „1. Reihe" — wird verworfen
+    { id: 'pills-2', label: '2. Reihe', art: 'reihe' },
+    { id: 'pills-3', label: '3. Reihe', art: 'reihe' },
+    { id: 'pills-4', label: '4. Reihe', art: 'reihe' },
+  ];
 
   const jeTeam = new Map<string, AufstellungsReihe[]>();
 
-  for (const [id, label] of Object.entries(reihenLabels)) {
-    const start = html.indexOf(`id="${id}"`);
+  for (const tab of tabs) {
+    const start = html.indexOf(`id="${tab.id}"`);
     if (start < 0) continue;
     const naechster = html.slice(start + 10).search(/id="pills-\d"/);
     const block = html.slice(start, naechster > 0 ? start + 10 + naechster : start + 60_000);
@@ -675,57 +714,37 @@ function parseLineup(html: string): SpielDetail['lineup'] {
     const gastName = block.match(/lineup-team-away"><span>[^<]*<\/span><strong>([^<]+)<\/strong>/)?.[1];
     if (!heimName || !gastName) continue;
 
-    /*
-     * Die Rink-Darstellung listet BEIDE Teams hintereinander im selben Block:
-     *   Spieler 0            = Torwart Heim  (Klasse `lineup-player-goalie-home`)
-     *   Spieler 1 … n/2-1    = Feldspieler Heim
-     *   Spieler n-1          = Torwart Gast  (Klasse `lineup-player-goalie-away`)
-     *
-     * Bei 12 Einträgen also 0 = Heim-Torwart, 1–10 = Feldspieler (5 Heim,
-     * 5 Gast), 11 = Gast-Torwart. Die Team-Marke „away" steht im HTML erst
-     * NACH allen Spielern — eine Zuordnung über die Markerposition ordnete
-     * deshalb alles dem Heimteam zu.
-     */
-    const alle = [...block.matchAll(/<a class="lineup-player([^"]*)"[^>]*>([\s\S]{0,900}?)<\/a>/g)];
-    if (!alle.length) continue;
+    // Zeilen mit ihren Spielern einsammeln
+    const zeilen: Array<Array<{ nummer: string; name: string; position: string; bild?: string }>> = [];
+    for (const m of block.matchAll(/<div class="row([^"]*)">([\s\S]*?)(?=<div class="row|$)/g)) {
+      const spieler: Array<{ nummer: string; name: string; position: string; bild?: string }> = [];
+      for (const a of m[2].matchAll(/<a class="lineup-player([^"]*)"[^>]*>([\s\S]{0,1200}?)<\/a>/g)) {
+        const innen = a[2];
+        const nummer = innen.match(/player-card-jersey">#(\d{1,2})</)?.[1] ?? '';
+        const namen = [...innen.matchAll(/lineup-player-name[^"]*">\s*([^<]*<b>[^<]*<\/b>[^<]*)/g)];
+        const name = text((namen[0]?.[1] ?? '').replace(/<[^>]+>/g, '')).trim();
+        const position = innen.match(/lineup-player-position">([^<]{1,4})</)?.[1] ?? '';
+        const bild = innen.match(/lineup-player-avatar">\s*<img[^>]+src="([^"]+)"/)?.[1];
+        if (nummer && name) spieler.push({ nummer, name, position, bild });
+      }
+      if (spieler.length) zeilen.push(spieler);
+    }
 
-    const eintraege = alle.map((m, index) => {
-      const inhalt = m[2];
-      const nummer = inhalt.match(/player-card-jersey">#(\d{1,2})</)?.[1] ?? '';
-      const namen = [...inhalt.matchAll(/lineup-player-name[^"]*">\s*([^<]*<b>[^<]*<\/b>[^<]*)/g)];
-      const name = text((namen[0]?.[1] ?? '').replace(/<[^>]+>/g, ''));
-      const position = inhalt.match(/lineup-player-position">([^<]{1,4})</)?.[1] ?? '';
-      const klasse = m[1];
-      // Torwart-Klassen nennen das Team direkt
-      const team: 'heim' | 'gast' = /goalie-away/.test(klasse)
-        ? 'gast'
-        : /goalie-home/.test(klasse)
-          ? 'heim'
-          : index < alle.length / 2
-            ? 'heim'
-            : 'gast';
-      return { index, team, nummer, name, position };
-    });
+    if (zeilen.length < 2) continue;
+    const haelfte = Math.ceil(zeilen.length / 2);
 
     for (const teamKey of ['heim', 'gast'] as const) {
-      const eigene = eintraege.filter((x) => x.team === teamKey && x.nummer && x.name);
-      if (!eigene.length) continue;
+      const eigeneZeilen = teamKey === 'heim' ? zeilen.slice(0, haelfte) : zeilen.slice(haelfte).reverse();
       const teamName = teamKey === 'heim' ? heimName : gastName;
-      const torhueter = eigene.filter((x) => /^G$/i.test(x.position));
-      const feld = eigene.filter((x) => !/^G$/i.test(x.position));
       const liste = jeTeam.get(teamName) ?? [];
-      /*
-       * pills-0 zeigt „Starting Six" (Torwart + 5 Feldspieler), pills-1 nennt
-       * dieselbe Besetzung noch einmal als „1. Reihe". Beides würde doppelt in
-       * der Anzeige landen — deshalb wird über die Nummern entdoppelt: eine
-       * Reihe kommt nur dazu, wenn sie neue Spieler bringt.
-       */
+
+      // Eine Reihe = alle Spieler dieses Tabs für dieses Team
+      const spieler = eigeneZeilen.flat();
       const bekannt = new Set(liste.flatMap((r) => r.spieler.map((x) => x.nummer)));
-      const nurNeue = (arr: typeof eigene) => arr.filter((x) => !bekannt.has(x.nummer));
-      const feldNeu = nurNeue(feld);
-      const torNeu = nurNeue(torhueter);
-      if (torNeu.length) liste.push({ label: 'Torhüter', spieler: torNeu.map((x) => schlank(x)) });
-      if (feldNeu.length) liste.push({ label, spieler: feldNeu.map((x) => schlank(x)) });
+      const neue = spieler.filter((x) => !bekannt.has(x.nummer) && x.nummer);
+      if (!neue.length) continue;
+
+      liste.push({ label: tab.label, art: tab.art, spieler: neue.map(schlank) });
       jeTeam.set(teamName, liste);
     }
   }

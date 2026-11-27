@@ -14,6 +14,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, ClipboardList, Flame, Share2, Shirt, Swords, Users } from 'lucide-react';
 import { api, VEREINE, type ClubInfo, type Konto, type Spiel, type TabellenZeile, type Tendenz } from '../lib/api';
+import { Countdown } from '../components/Countdown';
+import { UebertragungTabelle } from '../components/UebertragungTabelle';
 import { bilanz, direktduelle, ergebnis, toreAusSicht, type FormZeichen, type TeamBilanz } from '../lib/duell';
 
 function datumKurz(iso: string | null): string {
@@ -454,6 +456,7 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
               'Kein weiteres Duell angesetzt'
             )}
           </p>
+          {anstehend && <Countdown datum={anstehend.datum} zeit={anstehend.zeit} />}
           {favorit && (
             <p className="duell-kopf__hinweis">
               Leicht favorisiert: {favorit.name} ({komma(punkteProSpiel(favorit))} Punkte pro Spiel)
@@ -544,6 +547,13 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
           ))}
         </div>
       </section>
+
+      {/* Wo läuft das Spiel — direkt vor dem Anpfiff die wichtigste Frage */}
+      {anstehend && (
+        <section className="app-container pb-6">
+          <UebertragungTabelle liga={liga} datum={anstehend.datum} zustand="geplant" />
+        </section>
+      )}
 
       {/* Direktduelle */}
       <section className="app-container pb-6">

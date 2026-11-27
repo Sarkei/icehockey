@@ -558,3 +558,183 @@
   font-size: 0.76rem;
   color: var(--muted);
 }
+
+/* ------------------------------------------------------------ Eisaufstellung */
+
+/*
+ * Aufstellung auf der Eisfläche, wie auf del-2.org: das Heimteam in der oberen
+ * Hälfte (Torwart oben, Stürmer zur Mittellinie), das Gastteam gespiegelt in
+ * der unteren Hälfte. Die Positionen sind fest — Torwart im Tor, zwei
+ * Verteidiger davor, drei Stürmer an der Mittellinie.
+ */
+.eis {
+  position: relative;
+  border-radius: 999px / 42px;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgb(255 255 255 / 0.05) 0%, transparent 62%),
+    linear-gradient(180deg, #16333f 0%, #1b4152 50%, #16333f 100%);
+  border: 2px solid rgb(255 255 255 / 0.22);
+  padding: 0.7rem 0.9rem 0.9rem;
+  overflow: hidden;
+  /* Höhe wächst mit dem Inhalt, mindestens Platz für beide Starting Six */
+  min-height: 25rem;
+}
+
+/* Mittellinie */
+.eis::before {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 50%;
+  height: 2px;
+  background: rgb(255 255 255 / 0.28);
+  transform: translateY(-50%);
+}
+
+/* Mittelkreis */
+.eis::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5.5rem;
+  height: 5.5rem;
+  border: 2px solid rgb(255 255 255 / 0.18);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.eis__seite {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.eis__seite--gast {
+  margin-top: 0.55rem;
+}
+
+/* Die Sturmreihe des Gasts gehoert an die Mittellinie, also nach oben. Weil
+   die Reihen gespiegelt sind, ist das die letzte Zeile im Markup. */
+.eis__seite--gast .eis__reihe:last-of-type {
+  padding-inline: 0.6rem;
+}
+
+.eis__reihen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+/* Muss NACH .eis__reihen stehen — gleiche Spezifitaet, sonst gewinnt die
+   Grundregel und der Gasttorwart bliebe an der Mittellinie.
+   Nur die Reihen spiegeln: Torwart ans untere Tor, Stuermer zur Mittellinie. */
+.eis__reihen--gespiegelt {
+  flex-direction: column-reverse;
+}
+
+/*
+ * Teamname als deutlicher Chip: vorher war er nur blasse 10-px-Schrift direkt
+ * auf dem Eis und ging im Hintergrund unter.
+ */
+.eis__teamname {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #eaf4f0;
+  background: rgb(6 20 26 / 0.85);
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  margin-bottom: 0.25rem;
+  white-space: nowrap;
+}
+
+/* Jede Reihe nutzt die volle Eisbreite: Torwart mittig, Verteidiger und
+   Stuermer ueber die Flaeche verteilt — so wie sie tatsaechlich stehen. */
+.eis__reihe {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: flex-start;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.eis__seite--heim .eis__reihe:last-of-type,
+.eis__seite--gast .eis__reihe:first-of-type {
+  padding-inline: 0.6rem;
+}
+
+.eis__spieler {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  flex: 0 1 5.6rem;
+  min-width: 0;
+}
+
+.eis__bild {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgb(255 255 255 / 0.4);
+  background: #0d1f27;
+}
+
+.eis__bild--leer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgb(255 255 255 / 0.85);
+}
+
+.eis__nummer {
+  font-size: 0.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 0.7);
+}
+
+.eis__name {
+  font-size: 0.66rem;
+  line-height: 1.2;
+  color: #fff;
+  text-align: center;
+  /* Lange Namen umbrechen statt abschneiden */
+  overflow-wrap: anywhere;
+}
+
+/* Verteidiger und Torwart leicht anders, damit die Reihe erkennbar ist */
+.eis__spieler--tor .eis__bild {
+  border-color: #ffd166;
+}
+
+/* Auf kleinen Bildschirmen kleinere Kreise */
+@media (max-width: 560px) {
+  .eis__spieler { min-width: 3.2rem; max-width: 3.8rem; }
+  .eis__bild { width: 2rem; height: 2rem; }
+  .eis__name { font-size: 0.58rem; }
+}
+
+.aufstellung-spieler__position {
+  flex: 0 0 auto;
+  font-size: 0.6rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}

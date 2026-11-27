@@ -73,6 +73,13 @@ export function text(roh: string): string {
   return String(roh ?? '')
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
+    /*
+     * Numerische Entities generisch auflösen: `&#39;`, `&#039;`, `&#x27;` —
+     * die feste Liste unten kannte nur `&#39;`, dadurch stand bei Spielern wie
+     * „O'Donnell" ein `O&#039;Donnell` in der Anzeige.
+     */
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')

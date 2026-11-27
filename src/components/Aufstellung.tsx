@@ -1,4 +1,5 @@
 import { Shirt } from 'lucide-react';
+import { AufstellungsKopf, EisAufstellung, LinesListe, type EisTeam } from './EisAufstellung';
 
 type Spieler = { nummer: string; name: string; position: string };
 type Reihe = { label: string; spieler: Spieler[] };
@@ -44,6 +45,25 @@ export function Aufstellung({
 
   const hatDaten = [...nachTeam.values()].some((r) => r.length > 0);
 
+  /*
+   * Echte Aufstellung vorhanden: oben die Eisfläche mit der Starting Six,
+   * darunter alle Reihen. Das entspricht der Darstellung auf del-2.org.
+   */
+  if (hatDaten) {
+    const teamA: EisTeam = { team: heim, reihen: nachTeam.get('heim') ?? [] };
+    const teamB: EisTeam = { team: gast, reihen: nachTeam.get('gast') ?? [] };
+    return (
+      <section className="app-card">
+        <AufstellungsKopf vorlaeufig={false} />
+        <div className="mt-3">
+          <EisAufstellung heim={teamA} gast={teamB} />
+        </div>
+        <p className="aufstellung-gruppe__titel mt-4">Alle Reihen</p>
+        <LinesListe teams={[teamA, teamB]} />
+      </section>
+    );
+  }
+
   if (!hatDaten) {
     /*
      * Die echte Aufstellung fehlt noch — statt eines leeren Platzes wird die
@@ -52,47 +72,23 @@ export function Aufstellung({
      * del-2.org sie veröffentlicht.
      */
     if (tendenz?.heim || tendenz?.gast) {
-      const spalte = (t: typeof tendenz extends null ? never : NonNullable<typeof tendenz>['heim'], name: string) => (
-        <div className="aufstellung-team">
-          <div className="aufstellung-team__kopf">
-            <span className="aufstellung-team__name">{name}</span>
-            {t && <span className="aufstellung-team__basis">aus {t.grundlage} Spielen</span>}
-          </div>
-          {t?.reihen?.length ? (
-            t.reihen.map((r) => (
-              <div key={r.label} className="aufstellung-gruppe">
-                <p className="aufstellung-gruppe__titel">
-                  {r.label} · {r.spieler.length}
-                </p>
-                {r.spieler.map((s) => (
-                  <div key={s.nummer} className="aufstellung-spieler">
-                    <span className="aufstellung-spieler__nummer">{s.nummer}</span>
-                    <span className="aufstellung-spieler__name">{s.name}</span>
-                  </div>
-                ))}
-              </div>
-            ))
-          ) : (
-            <p className="aufstellung-leer">Keine Angaben</p>
-          )}
-        </div>
-      );
+      const tendenzTeam = (t: typeof tendenz extends null ? never : NonNullable<typeof tendenz>['heim'], name: string): EisTeam | null =>
+        t ? { team: name, reihen: (t.reihen ?? []).map((r, i) => ({ ...r, art: i === 0 ? ('start' as const) : ('reihe' as const) })) } : null;
+
+      const tA = tendenzTeam(tendenz.heim, heim);
+      const tB = tendenzTeam(tendenz.gast, gast);
 
       return (
         <section className="app-card">
-          <h2 className="app-section-title flex items-center gap-2">
-            <Shirt size={16} className="text-accent" /> Aufstellung
-            <span className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-accent">
-              voraussichtlich
-            </span>
-          </h2>
-          <div className="aufstellung-tendenz mt-3">
-            {spalte(tendenz.heim, heim)}
-            {spalte(tendenz.gast, gast)}
+          <AufstellungsKopf vorlaeufig />
+          <div className="mt-3">
+            <EisAufstellung heim={tA} gast={tB} />
           </div>
+          <p className="aufstellung-gruppe__titel mt-4">Wer dabei ist</p>
+          <LinesListe teams={[tA, tB]} vorlaeufig />
           <p className="aufstellung-hinweis">
-            Die endgültige Aufstellung gibt del-2.org erst kurz vor dem Anpfiff bekannt. Bis dahin: wer in den letzten
-            Spielen auf dem Bogen stand.
+            Die endgültige Aufstellung gibt del-2.org erst kurz vor dem Anpfiff bekannt. Bis dahin: die
+            wahrscheinlichsten Spieler, gruppiert nach Torhüter, Verteidiger und Stürmer.
           </p>
         </section>
       );
