@@ -386,7 +386,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
 
         {/* Aufstellung: erscheint, sobald der Verein sie bekannt gibt */}
         <div className="mb-4">
-          <Aufstellung lineup={d.lineup} heim={d.heim} gast={d.gast} tendenz={tendenz} />
+          <Aufstellung lineup={d.lineup} heim={d.heim} gast={d.gast} tendenz={tendenz} zeit={d.zeit} datum={d.datum} />
         </div>
 
         {/* Drittelstatistik */}

@@ -562,172 +562,240 @@
 /* ------------------------------------------------------------ Eisaufstellung */
 
 /*
- * Aufstellung auf der Eisfläche, wie auf del-2.org: das Heimteam in der oberen
- * Hälfte (Torwart oben, Stürmer zur Mittellinie), das Gastteam gespiegelt in
- * der unteren Hälfte. Die Positionen sind fest — Torwart im Tor, zwei
- * Verteidiger davor, drei Stürmer an der Mittellinie.
+ * Aufstellung auf dem Eis: ein Oval mit echten Eismarkierungen (Blaue Linien,
+ * Bullykreise, Torräume — gezeichnet als SVG in Eislinien.tsx). Die Spieler
+ * stehen absolut positioniert in Prozent der Fläche, damit sie auf jeder
+ * Bildschirmbreite an derselben Stelle stehen.
  */
 .eis {
+  /* Seitenverhältnis eines Eisfelds (60 × 30 m) plus etwas Rand */
+  aspect-ratio: 60 / 31;
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.eis__flaeche {
   position: relative;
-  border-radius: 999px / 42px;
-  background:
-    radial-gradient(ellipse at 50% 50%, rgb(255 255 255 / 0.05) 0%, transparent 62%),
-    linear-gradient(180deg, #16333f 0%, #1b4152 50%, #16333f 100%);
-  border: 2px solid rgb(255 255 255 / 0.22);
-  padding: 0.7rem 0.9rem 0.9rem;
-  overflow: hidden;
-  /* Höhe wächst mit dem Inhalt, mindestens Platz für beide Starting Six */
-  min-height: 25rem;
+  width: 100%;
+  height: 100%;
 }
 
-/* Mittellinie */
-.eis::before {
-  content: '';
+/* Das SVG spannt die gesamte Fläche auf und zeichnet Eis + Linien */
+.eis__linien {
   position: absolute;
-  left: 4%;
-  right: 4%;
-  top: 50%;
-  height: 2px;
-  background: rgb(255 255 255 / 0.28);
-  transform: translateY(-50%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-/* Mittelkreis */
-.eis::after {
-  content: '';
+/* Teamname als Chip an der Bande der jeweiligen Hälfte */
+.eis__teamschild {
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: 5.5rem;
-  height: 5.5rem;
-  border: 2px solid rgb(255 255 255 / 0.18);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-}
-
-.eis__seite {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.eis__seite--gast {
-  margin-top: 0.55rem;
-}
-
-/* Die Sturmreihe des Gasts gehoert an die Mittellinie, also nach oben. Weil
-   die Reihen gespiegelt sind, ist das die letzte Zeile im Markup. */
-.eis__seite--gast .eis__reihe:last-of-type {
-  padding-inline: 0.6rem;
-}
-
-.eis__reihen {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-/* Muss NACH .eis__reihen stehen — gleiche Spezifitaet, sonst gewinnt die
-   Grundregel und der Gasttorwart bliebe an der Mittellinie.
-   Nur die Reihen spiegeln: Torwart ans untere Tor, Stuermer zur Mittellinie. */
-.eis__reihen--gespiegelt {
-  flex-direction: column-reverse;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #eaf4f0;
+  background: rgb(6 20 26 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  padding: 0.12rem 0.55rem;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /*
- * Teamname als deutlicher Chip: vorher war er nur blasse 10-px-Schrift direkt
- * auf dem Eis und ging im Hintergrund unter.
+ * Teamname an die Bande, aber in der ECKE: mittig saß er genau über dem
+ * Torwart und verdeckte dessen Namen.
  */
-.eis__teamname {
-  position: relative;
-  z-index: 2;
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #eaf4f0;
-  background: rgb(6 20 26 / 0.85);
-  border: 1px solid rgb(255 255 255 / 0.25);
-  border-radius: 999px;
-  padding: 0.15rem 0.6rem;
-  margin-bottom: 0.25rem;
-  white-space: nowrap;
+.eis__teamschild--heim {
+  top: 2%;
+  left: 9%;
+  transform: none;
 }
 
-/* Jede Reihe nutzt die volle Eisbreite: Torwart mittig, Verteidiger und
-   Stuermer ueber die Flaeche verteilt — so wie sie tatsaechlich stehen. */
-.eis__reihe {
-  display: flex;
-  justify-content: space-evenly;
-  align-items: flex-start;
-  gap: 0.35rem;
-  width: 100%;
+.eis__teamschild--gast {
+  bottom: 2%;
+  left: auto;
+  right: 9%;
+  transform: none;
 }
 
-.eis__seite--heim .eis__reihe:last-of-type,
-.eis__seite--gast .eis__reihe:first-of-type {
-  padding-inline: 0.6rem;
-}
-
+/*
+ * Ein Spieler: Kreis mit Foto, Trikotnummer als Wappen am Bildrand, Name
+ * darunter. `left`/`top` kommen aus der Komponente und bezeichnen die Mitte
+ * des Kreises — deshalb der negative Versatz.
+ */
 .eis__spieler {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.15rem;
-  flex: 0 1 5.6rem;
-  min-width: 0;
+  gap: 0.1rem;
+  width: 5.2rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.eis__figur {
+  position: relative;
+  width: 2.55rem;
+  height: 2.55rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #0d1f27;
+  overflow: visible;
+}
+
+/*
+ * Nummernkreis HINTER dem Foto. Manche Spieler haben bei der Quelle nur ein
+ * transparentes Platzhalterbild — dann scheint diese Nummer durch und der
+ * Kreis sieht trotzdem vollständig aus.
+ */
+.eis__figur::before {
+  content: attr(data-nummer);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #9fb6c0;
+  background: #0d1f27;
+  border: 2px solid rgb(255 255 255 / 0.2);
 }
 
 .eis__bild {
-  width: 2.5rem;
-  height: 2.5rem;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid rgb(255 255 255 / 0.4);
-  background: #0d1f27;
+  object-position: center 22%;
+  border: 2px solid rgb(255 255 255 / 0.55);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.45);
 }
 
+/* Ohne Foto: Nummer im Kreis */
 .eis__bild--leer {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.72rem;
+  font-size: 0.85rem;
   font-weight: 700;
-  color: rgb(255 255 255 / 0.85);
+  color: #dbe9ef;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
+/* Torwart: goldener Ring, damit er auffällt */
+.eis__spieler--tor .eis__bild {
+  border-color: #f0c869;
+  box-shadow:
+    0 3px 10px rgb(0 0 0 / 0.45),
+    0 0 0 2px rgb(240 200 105 / 0.22);
+}
+
+/* Trikotnummer als kleines Wappen unten rechts am Kreis */
 .eis__nummer {
-  font-size: 0.6rem;
+  position: absolute;
+  right: -0.28rem;
+  bottom: -0.1rem;
+  min-width: 1.15rem;
+  padding: 0 0.22rem;
+  border-radius: 999px;
+  background: #0d1f27;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  color: #eaf4f0;
+  font-size: 0.56rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: rgb(255 255 255 / 0.7);
+  line-height: 1.35;
+  text-align: center;
+}
+
+.eis__spieler--tor .eis__nummer {
+  border-color: rgb(240 200 105 / 0.75);
 }
 
 .eis__name {
-  font-size: 0.66rem;
+  display: block;
+  max-width: 100%;
+  font-size: 0.63rem;
+  font-weight: 600;
   line-height: 1.2;
-  color: #fff;
-  text-align: center;
-  /* Lange Namen umbrechen statt abschneiden */
+  color: #f2f8fa;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.9);
   overflow-wrap: anywhere;
 }
 
-/* Verteidiger und Torwart leicht anders, damit die Reihe erkennbar ist */
-.eis__spieler--tor .eis__bild {
-  border-color: #ffd166;
+/* Klickbar: Zeiger und leichte Rückmeldung */
+.eis__spieler--link {
+  pointer-events: auto;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.15s ease;
 }
 
-/* Auf kleinen Bildschirmen kleinere Kreise */
-@media (max-width: 560px) {
-  .eis__spieler { min-width: 3.2rem; max-width: 3.8rem; }
-  .eis__bild { width: 2rem; height: 2rem; }
-  .eis__name { font-size: 0.58rem; }
+.eis__spieler--link:hover,
+.eis__spieler--link:focus-visible {
+  transform: translate(-50%, -50%) scale(1.06);
+  outline: none;
+}
+
+.eis__spieler--link:hover .eis__bild,
+.eis__spieler--link:focus-visible .eis__bild {
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eis__spieler--link {
+    transition: none;
+  }
+  .eis__spieler--link:hover,
+  .eis__spieler--link:focus-visible {
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Gast läuft von unten nach oben — Name bleibt trotzdem lesbar */
+.eis__spieler--gast .eis__name {
+  color: #eaf4f0;
+}
+
+/* Auf schmalen Bildschirmen kleinere Kreise, sonst überlappen sie */
+@media (max-width: 620px) {
+  .eis__spieler {
+    width: 3.6rem;
+  }
+  .eis__figur {
+    width: 1.95rem;
+    height: 1.95rem;
+  }
+  .eis__name {
+    font-size: 0.53rem;
+  }
+  .eis__nummer {
+    font-size: 0.5rem;
+    min-width: 1rem;
+  }
+  .eis__teamschild {
+    font-size: 0.52rem;
+    padding: 0.08rem 0.42rem;
+  }
 }
 
 .aufstellung-spieler__position {
@@ -737,4 +805,87 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
+}
+
+/* ------------------------------------------------- Aufstellungs-Kopf über dem Eis */
+
+/*
+ * Kopfzeile über der Eisfläche: Begegnung, Anpfiff und eine kleine Legende.
+ * Das ist der „Liebe"-Teil — die Aufstellung bekommt einen Rahmen, statt
+ * einfach als Grafik dazustehen.
+ */
+.eis-rahmen {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 0.85rem 0.9rem 1rem;
+}
+
+.eis-rahmen__kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.eis-rahmen__paarung {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.eis-rahmen__vs {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding: 0 0.15rem;
+}
+
+.eis-rahmen__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.66rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Legende: welche Farbe welcher Position entspricht */
+.eis-legende {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  margin-top: 0.7rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+  /* 0,62rem war auf dem Handy zu klein */
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.eis-legende__punkt {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  margin-right: 0.28rem;
+  vertical-align: -1px;
+  border: 2px solid rgb(255 255 255 / 0.55);
+}
+
+.eis-legende__punkt--tor {
+  border-color: #f0c869;
+}
+
+.eis-legende span {
+  display: inline-flex;
+  align-items: center;
 }

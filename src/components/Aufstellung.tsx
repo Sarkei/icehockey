@@ -1,5 +1,5 @@
 import { Shirt } from 'lucide-react';
-import { AufstellungsKopf, EisAufstellung, LinesListe, type EisTeam } from './EisAufstellung';
+import { AufstellungsKopf, EisAufstellung, EisRahmen, LinesListe, type EisTeam } from './EisAufstellung';
 
 type Spieler = { nummer: string; name: string; position: string };
 type Reihe = { label: string; spieler: Spieler[] };
@@ -17,10 +17,15 @@ export function Aufstellung({
   heim,
   gast,
   tendenz,
+  zeit,
+  datum,
 }: {
   lineup: LineupTeam[] | undefined;
   heim: string;
   gast: string;
+  /** Anpfiff, für die Kopfzeile über dem Eis. */
+  zeit?: string | null;
+  datum?: string | null;
   /** Voraussichtliche Aufstellung, solange die echte fehlt. */
   tendenz?: {
     heim: { team: string; reihen: Reihe[]; grundlage: number } | null;
@@ -56,7 +61,13 @@ export function Aufstellung({
       <section className="app-card">
         <AufstellungsKopf vorlaeufig={false} />
         <div className="mt-3">
-          <EisAufstellung heim={teamA} gast={teamB} />
+          <EisRahmen
+            heimName={heim}
+            gastName={gast}
+            zeit={zeit}
+            datum={datum}
+            kinder={<EisAufstellung heim={teamA} gast={teamB} />}
+          />
         </div>
         <p className="aufstellung-gruppe__titel mt-4">Alle Reihen</p>
         <LinesListe teams={[teamA, teamB]} />
@@ -82,7 +93,13 @@ export function Aufstellung({
         <section className="app-card">
           <AufstellungsKopf vorlaeufig />
           <div className="mt-3">
-            <EisAufstellung heim={tA} gast={tB} />
+            <EisRahmen
+              heimName={heim}
+              gastName={gast}
+              zeit={zeit}
+              datum={datum}
+              kinder={<EisAufstellung heim={tA} gast={tB} />}
+            />
           </div>
           <p className="aufstellung-gruppe__titel mt-4">Wer dabei ist</p>
           <LinesListe teams={[tA, tB]} vorlaeufig />

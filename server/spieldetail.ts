@@ -623,7 +623,7 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
  * Sonderzeichen ersetzt werden: „Dresdner Eislöwen" → „dresdner-eislwoewen"
  * (ö → oe, dann alles Nicht-Alphanumerische zu „-").
  */
-type AufstellungsSpieler = { nummer: string; name: string; position: string; bild?: string };
+type AufstellungsSpieler = { nummer: string; name: string; position: string; bild?: string; slug?: string };
 /**
  * Eine Reihe. `art` sagt, wie sie dargestellt wird:
  *  - `start`  = Starting Six, steht auf dem Eis
@@ -642,6 +642,8 @@ const schlank = (x: AufstellungsSpieler): AufstellungsSpieler => ({
   name: x.name,
   position: x.position,
   ...(x.bild ? { bild: x.bild } : {}),
+  // Slug für den Link zum Spielerprofil („daniel-fiessinger_3092")
+  ...(x.slug ? { slug: x.slug } : {}),
 });
 
 /**
@@ -717,16 +719,31 @@ function parseLineup(html: string): SpielDetail['lineup'] {
     // Zeilen mit ihren Spielern einsammeln
     const zeilen: Array<Array<{ nummer: string; name: string; position: string; bild?: string }>> = [];
     for (const m of block.matchAll(/<div class="row([^"]*)">([\s\S]*?)(?=<div class="row|$)/g)) {
-      const spieler: Array<{ nummer: string; name: string; position: string; bild?: string }> = [];
+      const spieler: Array<{ nummer: string; name: string; position: string; bild?: string; slug?: string }> = [];
       for (const a of m[2].matchAll(/<a class="lineup-player([^"]*)"[^>]*>([\s\S]{0,1200}?)<\/a>/g)) {
         const innen = a[2];
         const nummer = innen.match(/player-card-jersey">#(\d{1,2})</)?.[1] ?? '';
         const namen = [...innen.matchAll(/lineup-player-name[^"]*">\s*([^<]*<b>[^<]*<\/b>[^<]*)/g)];
         const name = text((namen[0]?.[1] ?? '').replace(/<[^>]+>/g, '')).trim();
         const position = innen.match(/lineup-player-position">([^<]{1,4})</)?.[1] ?? '';
+        /*
+         * Achtung: Manche Spieler haben bei der Quelle nur ein transparentes
+         * 100×100-Platzhalterbild (140 Byte). Ob das Bild taugt, lässt sich hier
+         * nicht erkennen — deshalb liegt in der Anzeige IMMER ein Nummernkreis
+         * hinter dem Foto. Bei einem Platzhalter scheint die Nummer durch.
+         */
         const bild = innen.match(/lineup-player-avatar">\s*<img[^>]+src="([^"]+)"/)?.[1];
-        if (nummer && name) spieler.push({ nummer, name, position, bild });
+        // Der Link zum Spielerprofil steht am <a>-Tag: /spieler/name_nummer
+        const slug = a[0].match(/href="\/spieler\/([^"?#]+)"/)?.[1];
+        if (nummer && name) spieler.push({ nummer, name, position, bild, slug });
       }
+      /*
+       * Fehlt die Positionsangabe beim Torwart (kommt in der 2. und 4. Reihe
+       * vor), steht er als einziger Spieler in seiner Zeile. Ohne diese Regel
+       * landete er in der Anzeige bei den Feldspielern und die Reihe zeigte
+       * eine falsche Aufteilung.
+       */
+      if (spieler.length === 1 && !spieler[0].position) spieler[0].position = 'G';
       if (spieler.length) zeilen.push(spieler);
     }
 
