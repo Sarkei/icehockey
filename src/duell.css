@@ -568,11 +568,22 @@
  * Bildschirmbreite an derselben Stelle stehen.
  */
 .eis {
-  /* Seitenverhältnis eines Eisfelds (60 × 30 m) plus etwas Rand */
-  aspect-ratio: 60 / 31;
+  /*
+   * Hochkant: 30 m breit × 60 m lang, wie das Feld tatsächlich liegt, wenn die
+   * Teams übereinander stehen. Vorher war es quer (60 / 31) — die Spieler
+   * standen dadurch quer zu den Toren.
+   */
+  aspect-ratio: 30 / 62;
+  /* Handy: volle Breite. Desktop: begrenzt, damit das Feld nicht riesig wird. */
   width: 100%;
-  max-width: 720px;
+  max-width: min(100%, 460px);
   margin-inline: auto;
+}
+
+@media (max-width: 520px) {
+  .eis {
+    max-width: 100%;
+  }
 }
 
 .eis__flaeche {
@@ -593,21 +604,21 @@
 /* Teamname als Chip an der Bande der jeweiligen Hälfte */
 .eis__teamschild {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   z-index: 2;
   display: inline-flex;
   align-items: center;
-  font-size: 0.6rem;
+  max-width: 46%;
+  font-size: 0.55rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: #eaf4f0;
-  background: rgb(6 20 26 / 0.72);
-  border: 1px solid rgb(255 255 255 / 0.22);
+  letter-spacing: 0.05em;
+  color: #fff;
+  background: #2f7fb5;
   border-radius: 999px;
-  padding: 0.12rem 0.55rem;
+  padding: 0.1rem 0.5rem;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   pointer-events: none;
 }
 
@@ -616,16 +627,13 @@
  * Torwart und verdeckte dessen Namen.
  */
 .eis__teamschild--heim {
-  top: 2%;
-  left: 9%;
-  transform: none;
+  top: 1.5%;
+  left: 8%;
 }
 
 .eis__teamschild--gast {
-  bottom: 2%;
-  left: auto;
-  right: 9%;
-  transform: none;
+  bottom: 1.5%;
+  right: 8%;
 }
 
 /*
@@ -652,7 +660,7 @@
   height: 2.55rem;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: #0d1f27;
+  background: #eef5f9;
   overflow: visible;
 }
 
@@ -671,9 +679,9 @@
   border-radius: 50%;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #9fb6c0;
-  background: #0d1f27;
-  border: 2px solid rgb(255 255 255 / 0.2);
+  color: #4a6270;
+  background: #eef5f9;
+  border: 2px solid #c3d5de;
 }
 
 .eis__bild {
@@ -734,11 +742,14 @@
 .eis__name {
   display: block;
   max-width: 100%;
-  font-size: 0.63rem;
-  font-weight: 600;
+  /* Auf dem weißen Eis braucht der Name einen hellen Grund und dunkle Schrift */
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.9);
+  font-size: 0.58rem;
+  font-weight: 700;
   line-height: 1.2;
-  color: #f2f8fa;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.9);
+  color: #16242c;
   overflow-wrap: anywhere;
 }
 
@@ -772,21 +783,23 @@
 }
 
 /* Gast läuft von unten nach oben — Name bleibt trotzdem lesbar */
+/* Gast: gleicher heller Grund, nur leicht anderer Ton zur Unterscheidung */
 .eis__spieler--gast .eis__name {
-  color: #eaf4f0;
+  background: rgb(255 255 255 / 0.82);
+  color: #16242c;
 }
 
 /* Auf schmalen Bildschirmen kleinere Kreise, sonst überlappen sie */
 @media (max-width: 620px) {
   .eis__spieler {
-    width: 3.6rem;
+    width: 3.9rem;
   }
   .eis__figur {
-    width: 1.95rem;
-    height: 1.95rem;
+    width: 2.15rem;
+    height: 2.15rem;
   }
   .eis__name {
-    font-size: 0.53rem;
+    font-size: 0.55rem;
   }
   .eis__nummer {
     font-size: 0.5rem;

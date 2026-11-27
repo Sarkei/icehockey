@@ -153,6 +153,23 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   const tore = d.tore;
   const hatDetails = tore.length > 0 || d.strafen.length > 0 || d.teamStats.length > 0;
 
+  /*
+   * Spielverlauf als eine chronologische Liste aus Toren UND Strafen.
+   *
+   * Vorher standen nur Tore im Verlauf, die Strafzeiten hingen als eigener
+   * Block weit unten — beim Lesen fehlte der Zusammenhang („warum fiel das Tor
+   * in Überzahl?"). Timeouts liefert del-2.org nicht: die Timeline-Seite kennt
+   * nur die Ereignis-Typen TOR und STRAFE.
+   */
+  type Verlauf =
+    | { art: 'tor'; zeit: string; t: (typeof tore)[number] }
+    | { art: 'strafe'; zeit: string; s: (typeof d.strafen)[number] };
+
+  const verlauf: Verlauf[] = [
+    ...tore.map((t) => ({ art: 'tor' as const, zeit: t.zeit, t })),
+    ...d.strafen.map((x) => ({ art: 'strafe' as const, zeit: x.zeit, s: x })),
+  ].sort((a, b) => a.zeit.localeCompare(b.zeit));
+
   return (
     <>
       {/* Kopf mit Ergebnis */}
@@ -229,60 +246,84 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
       </header>
 
       <div className="app-container py-5">
-        {/* Wo läuft das Spiel, was kostet es */}
-        <UebertragungTabelle liga={liga} datum={d.datum} zustand={d.beendet ? 'beendet' : d.live ? 'live' : 'geplant'} />
-
         <div className="grid gap-4 lg:grid-cols-2">
-          {/* Spielverlauf */}
-          {tore.length > 0 && (
+          {/* Spielverlauf: Tore und Strafen chronologisch */}
+          {verlauf.length > 0 && (
             <section className="app-card">
               <h2 className="app-section-title flex items-center gap-2">
                 <TrendingUp size={16} className="text-accent" /> Spielverlauf
               </h2>
-              <ul className="mt-3 space-y-2.5">
-                {tore.map((t, i) => {
-                  const vorher = i > 0 ? tore[i - 1] : null;
+              <ul className="mt-3 space-y-1">
+                {verlauf.map((v, i) => {
+                  const vorher = i > 0 ? verlauf[i - 1] : null;
+                  const minute = Number(v.zeit.split(':')[0]);
+                  const davorMinute = vorher ? Number(vorher.zeit.split(':')[0]) : -1;
                   const neuesDrittel =
                     !vorher ||
-                    (Number(t.zeit.split(':')[0]) > 20 && Number(vorher.zeit.split(':')[0]) <= 20) ||
-                    (Number(t.zeit.split(':')[0]) > 40 && Number(vorher.zeit.split(':')[0]) <= 40);
+                    (minute > 20 && davorMinute <= 20) ||
+                    (minute > 40 && davorMinute <= 40);
+
                   return (
-                    <li key={`${t.zeit}-${i}`}>
+                    <li key={`${v.art}-${v.zeit}-${i}`}>
                       {neuesDrittel && (
-                        <p className="mb-2 mt-3 text-[9.5px] uppercase tracking-[0.1em] text-muted first:mt-0">
-                          {Number(t.zeit.split(':')[0]) <= 20 ? '1.' : Number(t.zeit.split(':')[0]) <= 40 ? '2.' : '3.'} Drittel
+                        <p className="mb-1.5 mt-3 text-[9.5px] uppercase tracking-[0.1em] text-muted first:mt-0">
+                          {minute <= 20 ? '1.' : minute <= 40 ? '2.' : '3.'} Drittel
                         </p>
                       )}
-                      <div className="flex items-start gap-2.5">
-                        <span className="w-10 shrink-0 text-[11px] tabular-nums text-muted">{t.zeit}</span>
-                        <span className="shrink-0 text-[12px] font-bold tabular-nums">
-                          {t.heim}:{t.gast}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[11.5px] leading-tight">
-                            {t.schuetzeNr && <span className="text-muted">#{t.schuetzeNr} </span>}
-                            {t.schuetze}
-                          </p>
-                          {t.assists.length > 0 && (
-                            <p className="mt-0.5 text-[10.5px] leading-tight text-muted">
-                              Assists: {t.assists.join(', ')}
+
+                      {v.art === 'tor' ? (
+                        <div className="flex items-start gap-2.5 py-1">
+                          <span className="w-10 shrink-0 text-[11px] tabular-nums text-muted">{v.t.zeit}</span>
+                          <span className="shrink-0 text-[12px] font-bold tabular-nums">
+                            {v.t.heim}:{v.t.gast}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11.5px] leading-tight">
+                              <span className="font-semibold">Tor</span>{' '}
+                              {v.t.schuetzeNr && <span className="text-muted">#{v.t.schuetzeNr} </span>}
+                              {v.t.schuetze}
                             </p>
+                            {v.t.assists.length > 0 && (
+                              <p className="mt-0.5 text-[10.5px] leading-tight text-muted">
+                                Assists: {v.t.assists.join(', ')}
+                              </p>
+                            )}
+                          </div>
+                          {situationLabel(v.t.situation) && (
+                            <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
+                              v.t.situation?.startsWith('PP')
+                                ? 'bg-accent/15 text-accent'
+                                : 'bg-surface-2 text-muted'
+                            }`}>
+                              {situationLabel(v.t.situation)}
+                            </span>
                           )}
                         </div>
-                        {situationLabel(t.situation) && (
-                          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
-                            t.situation?.startsWith('PP')
-                              ? 'bg-accent/15 text-accent'
-                              : 'bg-surface-2 text-muted'
-                          }`}>
-                            {situationLabel(t.situation)}
+                      ) : (
+                        <div className="flex items-start gap-2.5 py-1">
+                          <span className="w-10 shrink-0 text-[11px] tabular-nums text-muted">{v.s.zeit}</span>
+                          <span className="shrink-0 rounded bg-warn/15 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-warn">
+                            {v.s.minuten ? `${v.s.minuten} Min` : 'Strafe'}
                           </span>
-                        )}
-                      </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11.5px] leading-tight">
+                              {v.s.spielerNr && <span className="text-muted">#{v.s.spielerNr} </span>}
+                              {v.s.spieler}
+                              {v.s.grund ? <span className="text-muted"> · {v.s.grund}</span> : null}
+                            </p>
+                            {v.s.art && v.s.art !== 'Kleine Strafe' && (
+                              <p className="mt-0.5 text-[10.5px] leading-tight text-muted">{v.s.art}</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
               </ul>
+              <p className="mt-3 text-[10px] leading-relaxed text-muted">
+                Tore und Strafzeiten. Auszeiten (Timeouts) veröffentlicht del-2.org nicht.
+              </p>
             </section>
           )}
 
@@ -426,25 +467,6 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
           </section>
         )}
 
-        {/* Strafen */}
-        {d.strafen.length > 0 && (
-          <section className="app-card mt-4">
-            <h2 className="app-section-title">Strafzeiten</h2>
-            <ul className="mt-3 divide-y divide-line">
-              {d.strafen.map((x, i) => (
-                <li key={`${x.zeit}-${i}`} className="flex items-baseline gap-2.5 py-1.5 text-[12px]">
-                  <span className="w-10 shrink-0 tabular-nums text-muted">{x.zeit}</span>
-                  <span className="w-6 shrink-0 text-right font-semibold tabular-nums">{x.minuten}'</span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {x.grund}
-                    {x.spieler && <span className="text-muted"> · #{x.spielerNr} {x.spieler}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
         {/* Spielbericht */}
         {(d.berichtTitel || d.berichtText) && (
           <section className="app-card mt-4">
@@ -521,6 +543,19 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
             <p className="mt-2 text-[10px] text-muted">Tippen vergrößert das Foto.</p>
           </section>
         )}
+
+        {/*
+         * Wo läuft das Spiel — bewusst ganz unten. Oben stand sie im Weg: Wer
+         * die Seite öffnete, wollte Aufstellung und Verlauf sehen, nicht
+         * zuerst eine Preistabelle.
+         */}
+        <div className="mt-6">
+          <UebertragungTabelle
+            liga={liga}
+            datum={d.datum}
+            zustand={d.beendet ? 'beendet' : d.live ? 'live' : 'geplant'}
+          />
+        </div>
 
         {/* Großansicht */}
         {bildAktiv != null && d.bilder[bildAktiv] && (

@@ -34,29 +34,34 @@ function kurz(name: string): string {
  * in der unteren Hälfte.
  */
 const HEIM = {
-  tor: [{ x: 50, y: 10 }],
+  /*
+   * Werte in Prozent der Eisfläche. Das Feld ist hochkant (30 × 60 m), die
+   * Torlinie liegt bei ~4 % bzw. ~96 % — der Torwart steht im Torraum davor,
+   * nicht auf der Bande. Vorher saß er bei 10 % direkt an der Bande.
+   */
+  tor: [{ x: 50, y: 12 }],
   abwehr: [
-    { x: 33, y: 25 },
-    { x: 67, y: 25 },
+    { x: 32, y: 27 },
+    { x: 68, y: 27 },
   ],
   sturm: [
-    { x: 22, y: 41 },
-    { x: 50, y: 42 },
-    { x: 78, y: 41 },
+    { x: 22, y: 40 },
+    { x: 50, y: 41 },
+    { x: 78, y: 40 },
   ],
 } as const;
 
 const GAST = {
   sturm: [
-    { x: 22, y: 59 },
-    { x: 50, y: 58 },
-    { x: 78, y: 59 },
+    { x: 22, y: 60 },
+    { x: 50, y: 59 },
+    { x: 78, y: 60 },
   ],
   abwehr: [
-    { x: 33, y: 75 },
-    { x: 67, y: 75 },
+    { x: 32, y: 73 },
+    { x: 68, y: 73 },
   ],
-  tor: [{ x: 50, y: 90 }],
+  tor: [{ x: 50, y: 88 }],
 } as const;
 
 /**
