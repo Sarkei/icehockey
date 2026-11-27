@@ -405,3 +405,156 @@
     font-size: 0.58rem;
   }
 }
+
+/* ------------------------------------------------- Voraussichtliche Aufstellung */
+
+/*
+ * Zwei Spalten (Heim/Gast), je Gruppe (Torhüter, Verteidiger, Stürmer) eine
+ * Liste. Die Prozentzahl zeigt, in wie vielen der geprüften Spiele der Spieler
+ * dabei war — grün hinterlegt ab 7 von 8, damit die Stammspieler auffallen.
+ */
+.aufstellung-tendenz {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  /* Beide Spalten gleich hoch, damit die Optik ruhig bleibt */
+  align-items: start;
+}
+
+@media (min-width: 720px) {
+  .aufstellung-tendenz {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.aufstellung-team {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem 1rem 1.1rem;
+  /* Gleiche Höhe in beiden Spalten erzwingen */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.aufstellung-team__kopf {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.aufstellung-team__name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.aufstellung-team__basis {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.aufstellung-gruppe + .aufstellung-gruppe {
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+
+.aufstellung-gruppe__titel {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+}
+
+.aufstellung-spieler {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* Mehr Luft zwischen den Zeilen — bei 14 Stürmern wurde es sonst eng */
+  padding: 0.28rem 0;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.aufstellung-spieler + .aufstellung-spieler {
+  border-top: 1px solid var(--line);
+}
+
+.aufstellung-spieler__nummer {
+  flex: 0 0 auto;
+  min-width: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: right;
+}
+
+.aufstellung-spieler__name {
+  flex: 1 1 auto;
+  /* Feste Basis, damit die Balken in beiden Spalten auf gleicher Höhe stehen */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * Anteil: Balken statt Zahl, damit man die Stammspieler auf einen Blick sieht.
+ * Die Zahl daneben bleibt für genaue Werte.
+ */
+.aufstellung-spieler__anteil {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.aufstellung-spieler__balken {
+  width: 2.4rem;
+  flex: 0 0 auto;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.aufstellung-spieler__balken > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.aufstellung-spieler--stamm .aufstellung-spieler__balken > span {
+  background: var(--accent);
+}
+
+.aufstellung-spieler__zahl {
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  min-width: 1.6rem;
+  text-align: right;
+}
+
+.aufstellung-hinweis {
+  margin-top: 0.7rem;
+  font-size: 0.68rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.aufstellung-leer {
+  padding: 1rem 0.2rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}

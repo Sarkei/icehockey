@@ -490,11 +490,19 @@ export async function ladeSpielDetail(spielId: string, slug: string): Promise<Sp
      * Gegenprobe: Die Summe der Drittel muss den Endstand ergeben. Stimmt sie
      * nicht (Verlängerung, unvollständige Quelle), bleibt die Anzeige leer —
      * falsche Zahlen wären schlimmer als keine.
+     *
+     * Ohne Endstand (Spiel noch nicht angefangen) gibt es keine Drittel. Diese
+     * Prüfung stand früher nur innerhalb von „beide Tore vorhanden" — dadurch
+     * blieb bei anstehenden Spielen ein Ergebnis stehen, das der Parser aus der
+     * Liste der letzten Spiele am Seitenrand aufgeschnappt hatte
+     * (Spiel 8601 zeigte „1. Drittel 2:5" vor dem Anpfiff).
      */
-    const summeHeim = drittel.reduce((s, x) => s + (x?.heim ?? 0), 0);
-    const summeGast = drittel.reduce((s, x) => s + (x?.gast ?? 0), 0);
-    if (heimTore != null && gastTore != null && drittel.length > 0) {
-      if (summeHeim !== heimTore || summeGast !== gastTore) {
+    if (heimTore == null && gastTore == null) {
+      drittel.length = 0;
+    } else {
+      const summeHeim = drittel.reduce((s, x) => s + (x?.heim ?? 0), 0);
+      const summeGast = drittel.reduce((s, x) => s + (x?.gast ?? 0), 0);
+      if (drittel.length > 0 && (summeHeim !== heimTore || summeGast !== gastTore)) {
         drittel.length = 0;
       }
     }
@@ -761,4 +769,155 @@ export function spielSlug(heim: string, gast: string): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
   return `${norm(heim)}_${norm(gast)}`;
+}
+
+/* ------------------------------------------------------------------ Tendenz */
+
+/**
+ * Voraussichtliche Aufstellung eines Teams.
+ *
+ * del-2.org veröffentlicht die Aufstellung erst kurz vor dem Anpfiff — bis
+ * dahin ist die `/lineup`-Seite ein leeres Gerüst (Tabs ohne Spieler). Damit man
+ * in den Stunden davor trotzdem sieht, wer wahrscheinlich aufläuft, wird hier
+ * aus den letzten Spielen ausgezählt, wer wie oft dabei war.
+ *
+ * Gezählt wird je Trikotnummer, weil Namen unterschiedlich geschrieben werden
+ * („F. Hegmann" / „Fabian Hegmann") und die Nummer eindeutig ist. Torhüter
+ * werden getrennt geführt, damit der Starter vorn steht.
+ */
+export type TendenzSpieler = {
+  nummer: string;
+  name: string;
+  position: string;
+  /** In wie vielen der geprüften Spiele dabei. */
+  dabei: number;
+  /** Wie viele Spiele geprüft wurden. */
+  geprueft: number;
+};
+
+export type TendenzReihe = { label: string; spieler: TendenzSpieler[] };
+
+export type TendenzTeam = {
+  team: string;
+  reihen: TendenzReihe[];
+  /** Spiele, aus denen die Tendenz gebaut wurde. */
+  grundlage: number;
+  /** Zeitpunkt des jüngsten geprüften Spiels (ISO). */
+  juengstes: string | null;
+};
+
+/**
+ * Baut die Tendenz aus mehreren Spiel-Details.
+ *
+ * @param teamName  Verein, für den die Tendenz gilt
+ * @param details   Spiel-Details mit `lineup` (neueste zuerst)
+ */
+export function baueTendenz(
+  teamName: string,
+  details: Array<{ datum?: string | null; lineup?: SpielDetail['lineup'] }>,
+): TendenzTeam | null {
+  const zaehler = new Map<string, { spieler: TendenzSpieler; reihen: Map<string, number> }>();
+  let geprueft = 0;
+  let juengstes: string | null = null;
+
+  for (const d of details) {
+    const block = (d.lineup ?? []).find((t) => t.team && gleich(t.team, teamName));
+    if (!block?.reihen?.length) continue;
+    geprueft += 1;
+    if (d.datum && (!juengstes || d.datum > juengstes)) juengstes = d.datum;
+
+    /*
+     * Derselbe Spieler kann in einem Spiel in zwei Reihen stehen (Starting Six
+     * und 1. Reihe überschneiden sich). Pro Spiel darf er nur einmal zählen,
+     * sonst kommt „9 von 8 Spielen" heraus.
+     */
+    const schonGesehen = new Set<string>();
+
+    for (const reihe of block.reihen) {
+      for (const s of reihe.spieler) {
+        if (!s.nummer || !s.name) continue;
+        if (schonGesehen.has(s.nummer)) continue;
+        schonGesehen.add(s.nummer);
+        const eintrag = zaehler.get(s.nummer) ?? {
+          spieler: { nummer: s.nummer, name: s.name, position: s.position ?? '', dabei: 0, geprueft: 0 },
+          reihen: new Map<string, number>(),
+        };
+        // Den längeren Namen behalten — „Fabian Hegmann" statt „F. Hegmann"
+        if (s.name.length > eintrag.spieler.name.length) eintrag.spieler.name = s.name;
+        eintrag.spieler.dabei += 1;
+        eintrag.reihen.set(reihe.label, (eintrag.reihen.get(reihe.label) ?? 0) + 1);
+        zaehler.set(s.nummer, eintrag);
+      }
+    }
+  }
+
+  if (!geprueft) return null;
+
+  const alle = [...zaehler.values()].map((e) => {
+    // Häufigste Reihe dieses Spielers
+    let besteReihe = '';
+    let besteAnzahl = -1;
+    for (const [label, anzahl] of e.reihen) {
+      if (anzahl > besteAnzahl) {
+        besteAnzahl = anzahl;
+        besteReihe = label;
+      }
+    }
+    e.spieler.geprueft = geprueft;
+    return { spieler: e.spieler, reihe: besteReihe };
+  });
+
+  /*
+   * Nur Spieler, die in mindestens der Hälfte der Spiele dabei waren — sonst
+   * würde ein einzelner Kurzeinsatz die Tendenz verwässern.
+   */
+  const mindestens = Math.max(2, Math.ceil(geprueft * 0.5));
+  const fest = alle.filter((x) => x.spieler.dabei >= mindestens);
+  const verwendbar = fest.length >= 8 ? fest : alle;
+
+  /*
+   * Gruppierung nach Position, nicht nach Reihe.
+   *
+   * Die Reihen aus verschiedenen Spielen lassen sich nicht sinnvoll
+   * zusammenlegen — in einem Spiel steht ein Spieler in der „Starting Six", im
+   * nächsten in der „1. Reihe", und einzelne Reihen bleiben halb leer. Die
+   * Position (Torhüter / Verteidiger / Stürmer) ist dagegen stabil und immer
+   * richtig. Innerhalb der Gruppe steht vorn, wer am häufigsten dabei war.
+   */
+  /*
+   * Position ist nicht immer gepflegt — bei älteren Spielen fehlt sie, dann
+   * landete ein Torwart bei den Stürmern. Rückfallebene ist deshalb die Reihe,
+   * in der der Spieler am häufigsten stand: „Torhüter" ist eindeutig.
+   */
+  const gruppe = (position: string, besteReihe: string): 'Torhüter' | 'Verteidiger' | 'Stürmer' => {
+    const p = position.trim().toUpperCase();
+    if (p === 'G') return 'Torhüter';
+    if (p === 'D') return 'Verteidiger';
+    if (p === 'F' || p === 'C' || p === 'LW' || p === 'RW') return 'Stürmer';
+    if (/torh/i.test(besteReihe)) return 'Torhüter';
+    return 'Stürmer';
+  };
+
+  const nachGruppe = new Map<string, TendenzSpieler[]>();
+  for (const x of verwendbar) {
+    const label = gruppe(x.spieler.position, x.reihe);
+    const liste = nachGruppe.get(label) ?? [];
+    liste.push(x.spieler);
+    nachGruppe.set(label, liste);
+  }
+
+  const ordnung = ['Torhüter', 'Verteidiger', 'Stürmer'];
+  const reihen: TendenzReihe[] = [...nachGruppe.entries()]
+    .sort((a, b) => ordnung.indexOf(a[0]) - ordnung.indexOf(b[0]))
+    .map(([label, spieler]) => ({
+      label,
+      spieler: spieler.sort((a, b) => b.dabei - a.dabei || Number(a.nummer) - Number(b.nummer)),
+    }));
+
+  return { team: teamName, reihen, grundlage: geprueft, juengstes };
+}
+
+/** Teamnamen vergleichen, ohne auf Groß-/Kleinschreibung zu achten. */
+function gleich(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
 }

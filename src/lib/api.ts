@@ -171,6 +171,37 @@ export type TrainerInfo = {
   quelle: string;
 };
 
+/** Ein Spieler in der voraussichtlichen Aufstellung. */
+export type TendenzSpieler = {
+  nummer: string;
+  name: string;
+  position: string;
+  dabei: number;
+  geprueft: number;
+};
+
+/** Voraussichtliche Aufstellung eines Teams, aus den letzten Spielen gebaut. */
+export type TendenzTeam = {
+  team: string;
+  reihen: Array<{ label: string; spieler: TendenzSpieler[] }>;
+  grundlage: number;
+  juengstes: string | null;
+};
+
+export type Tendenz = {
+  heim: TendenzTeam | null;
+  gast: TendenzTeam | null;
+  /**
+   * Echte Aufstellung, sobald der Verein sie veröffentlicht hat. Dann zeigt die
+   * Oberfläche diese statt der Tendenz.
+   */
+  echt?: Array<{
+    team: string;
+    reihen: Array<{ label: string; spieler: Array<{ nummer: string; name: string; position: string }> }>;
+  }> | null;
+  stand: number;
+};
+
 export type ClubInfo = {
   name: string;
   arena: string | null;
@@ -266,6 +297,15 @@ export const api = {
     if (live) p.set('live', '1');
     return anfrage<SpielDetail>(`/api/${liga}/spiel/${encodeURIComponent(id)}?${p.toString()}`);
   },
+  /**
+   * Voraussichtliche Aufstellung beider Teams.
+   *
+   * Die echte Aufstellung steht erst kurz vor dem Anpfiff in der Quelle. Bis
+   * dahin liefert dieser Aufruf, wer in den letzten Spielen regelmäßig dabei
+   * war — als Tendenz, nicht als Zusage.
+   */
+  tendenz: (id: string) =>
+    anfrage<Tendenz | { fehler: string }>(`/api/del2/tendenz/${encodeURIComponent(id)}`),
   /**
    * Meldungen. Mit `clubId` nur Nachrichten des Vereins (nur DEL2 — die anderen
    * Quellen liefern keine Vereinsfilterung), sonst der Liga-Mix.

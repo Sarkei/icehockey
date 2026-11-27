@@ -12,8 +12,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, ClipboardList, Flame, Share2, Swords, Users } from 'lucide-react';
-import { api, VEREINE, type ClubInfo, type Konto, type Spiel, type TabellenZeile } from '../lib/api';
+import { ArrowLeft, CalendarDays, ClipboardList, Flame, Share2, Shirt, Swords, Users } from 'lucide-react';
+import { api, VEREINE, type ClubInfo, type Konto, type Spiel, type TabellenZeile, type Tendenz } from '../lib/api';
 import { bilanz, direktduelle, ergebnis, toreAusSicht, type FormZeichen, type TeamBilanz } from '../lib/duell';
 
 function datumKurz(iso: string | null): string {
@@ -153,6 +153,120 @@ function Balken({
   );
 }
 
+/**
+ * Voraussichtliche Aufstellung.
+ *
+ * Wird nur gezeigt, solange die echte Aufstellung noch nicht veröffentlicht
+ * ist. Grundlage sind die letzten Spiele des jeweiligen Vereins: je Spieler
+ * steht dabei, in wie vielen davon er auf dem Bogen stand.
+ */
+function TendenzAufstellung({ tendenz, heimName, gastName }: { tendenz: Tendenz | null; heimName: string; gastName: string }) {
+  /*
+   * Sobald die echte Aufstellung veröffentlicht ist, wird sie gezeigt — dann
+   * ohne Anteilsbalken, denn sie ist eine Zusage und keine Wahrscheinlichkeit.
+   */
+  const echt = tendenz?.echt ?? null;
+  const echteSpalte = (teamName: string) => {
+    const block = (echt ?? []).find((t) => t.team.trim().toLowerCase() === teamName.trim().toLowerCase());
+    if (!block?.reihen?.length) return null;
+    return (
+      <div className="aufstellung-team">
+        <div className="aufstellung-team__kopf">
+          <span className="aufstellung-team__name">{teamName}</span>
+          <span className="aufstellung-team__basis">feststehend</span>
+        </div>
+        {block.reihen.map((r) => (
+          <div key={r.label} className="aufstellung-gruppe">
+            <p className="aufstellung-gruppe__titel">
+              {r.label} · {r.spieler.length}
+            </p>
+            {r.spieler.map((s) => (
+              <div key={`${r.label}-${s.nummer}`} className="aufstellung-spieler aufstellung-spieler--stamm">
+                <span className="aufstellung-spieler__nummer">{s.nummer}</span>
+                <span className="aufstellung-spieler__name">{s.name}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const hatEcht = (echt ?? []).length > 0;
+  if (hatEcht) {
+    return (
+      <section className="app-container pb-6">
+        <h2 className="app-section-title flex items-center gap-2">
+          <Shirt size={16} className="text-accent" /> Aufstellung
+        </h2>
+        <div className="aufstellung-tendenz mt-3">
+          {echteSpalte(heimName)}
+          {echteSpalte(gastName)}
+        </div>
+        <p className="aufstellung-hinweis">Veröffentlicht von del-2.org. Kurzfristige Änderungen sind bis zum Anpfiff möglich.</p>
+      </section>
+    );
+  }
+
+  if (!tendenz?.heim && !tendenz?.gast) return null;
+
+  const spalte = (team: Tendenz['heim'], name: string) => (
+    <div className="aufstellung-team">
+      <div className="aufstellung-team__kopf">
+        <span className="aufstellung-team__name">{name}</span>
+        {team && <span className="aufstellung-team__basis">aus {team.grundlage} Spielen</span>}
+      </div>
+      {team?.reihen?.length ? (
+        team.reihen.map((r) => (
+          <div key={r.label} className="aufstellung-gruppe">
+            <p className="aufstellung-gruppe__titel">
+              {r.label} · {r.spieler.length}
+            </p>
+            {r.spieler.map((s) => {
+              const anteil = s.geprueft ? s.dabei / s.geprueft : 0;
+              // Ab 7 von 8 als Stammspieler hervorheben
+              const stamm = anteil >= 0.85;
+              return (
+                <div key={s.nummer} className={`aufstellung-spieler ${stamm ? 'aufstellung-spieler--stamm' : ''}`}>
+                  <span className="aufstellung-spieler__nummer">{s.nummer}</span>
+                  <span className="aufstellung-spieler__name">{s.name}</span>
+                  <span className="aufstellung-spieler__anteil">
+                    <span className="aufstellung-spieler__balken">
+                      <span style={{ width: `${Math.round(anteil * 100)}%` }} />
+                    </span>
+                    <span className="aufstellung-spieler__zahl">
+                      {s.dabei}/{s.geprueft}
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ))
+      ) : (
+        <p className="aufstellung-leer">Keine Aufstellungen aus den letzten Spielen gefunden.</p>
+      )}
+    </div>
+  );
+
+  return (
+    <section className="app-container pb-6">
+      <h2 className="app-section-title flex items-center gap-2">
+        <Shirt size={16} className="text-accent" /> Voraussichtliche Aufstellung
+      </h2>
+      <div className="aufstellung-tendenz mt-3">
+        {spalte(tendenz.heim, heimName)}
+        {spalte(tendenz.gast, gastName)}
+      </div>
+      <p className="aufstellung-hinweis">
+        Die endgültige Aufstellung veröffentlicht del-2.org erst kurz vor dem Anpfiff. Bis dahin zeigt diese Liste, wer
+        in den letzten Spielen auf dem Bogen stand — die Zahl nennt, in wie vielen der geprüften Spiele. Ein Wechsel
+        unter den Torhütern ist üblich.
+      </p>
+    </section>
+  );
+}
+
 export default function DuellPage({ konto }: { konto?: Konto }) {
   const { heim, gast } = useParams<{ heim: string; gast: string }>();
   const heimName = decodeURIComponent(heim ?? '');
@@ -164,6 +278,7 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
   const [clubs, setClubs] = useState<Array<ClubInfo | null>>([null, null]);
   const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [tendenz, setTendenz] = useState<Tendenz | null>(null);
 
   useEffect(() => {
     let ab = false;
@@ -217,6 +332,26 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
       )
       .sort((x, y) => String(x.datum ?? '').localeCompare(String(y.datum ?? '')))[0];
   }, [spiele, heimName, gastName]);
+
+  /*
+   * Voraussichtliche Aufstellung laden — nur für das anstehende Spiel und nur
+   * solange die echte Aufstellung fehlt. Der Aufruf kostet auf dem Server
+   * mehrere Seitenabrufe (acht Spiele je Verein), deshalb wird er nicht bei
+   * jedem Neuladen ausgelöst.
+   */
+  const anstehendId = anstehend?.id;
+  useEffect(() => {
+    if (!anstehendId) return;
+    let ab = false;
+    api
+      .tendenz(String(anstehendId))
+      .then((t) => {
+        if (ab) return;
+        setTendenz('heim' in t ? t : null);
+      })
+      .catch(() => { if (!ab) setTendenz(null); });
+    return () => { ab = true; };
+  }, [anstehendId]);
 
   const bilanzDuell = useMemo(() => {
     let siegeA = 0;
@@ -444,6 +579,9 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
           )}
         </div>
       </section>
+
+      {/* Voraussichtliche Aufstellung, solange die echte noch fehlt */}
+      <TendenzAufstellung tendenz={tendenz} heimName={a.name} gastName={b.name} />
 
       {/* Kader, wenn verfügbar */}
       {(kaderA || kaderB) && (

@@ -40,6 +40,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   const heim = params.get('heim') ?? '';
   const gast = params.get('gast') ?? '';
 
+  const [tendenz, setTendenz] = useState<{ heim: any; gast: any } | null>(null);
   const [d, setD] = useState<SpielDetail | null>(null);
   /** Liga des Kontos — bestimmt, welche Übertragungs-Anbieter gelten. */
   const liga: Liga = (konto?.liga as Liga) ?? 'del2';
@@ -61,6 +62,15 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
         .spielDetail(id, heim, gast, true, liga)
         .then((x) => {
           if (!abbruch) setD(x);
+          /*
+           * Solange die echte Aufstellung fehlt, die Tendenz aus den letzten
+           * Spielen holen. Ist die Aufstellung schon da, wird der Aufruf
+           * gespart — er kostet auf dem Server acht Seitenabrufe.
+           */
+          const hatAufstellung = (x.lineup ?? []).some((t) => (t.reihen ?? []).some((r) => (r.spieler ?? []).length > 0));
+          if (!hatAufstellung) {
+            api.tendenz(id).then((t) => { if (!abbruch && 'heim' in t) setTendenz(t); }).catch(() => {});
+          }
         })
         .catch(() => {
           if (!abbruch) setFehler('Spiel konnte nicht geladen werden.');
@@ -376,7 +386,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
 
         {/* Aufstellung: erscheint, sobald der Verein sie bekannt gibt */}
         <div className="mb-4">
-          <Aufstellung lineup={d.lineup} heim={d.heim} gast={d.gast} />
+          <Aufstellung lineup={d.lineup} heim={d.heim} gast={d.gast} tendenz={tendenz} />
         </div>
 
         {/* Drittelstatistik */}
