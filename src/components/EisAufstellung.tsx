@@ -33,33 +33,35 @@ function kurz(name: string): string {
  * Verteidigerpaar, an der Mittellinie die Sturmreihe. Gastteam spiegelverkehrt
  * in der unteren Hälfte.
  */
-const HEIM = {
-  /*
-   * Werte in Prozent der Eisfläche. Das Feld ist hochkant (30 × 60 m), die
-   * Torlinie liegt bei ~4 % bzw. ~96 % — der Torwart steht im Torraum davor,
-   * nicht auf der Bande. Vorher saß er bei 10 % direkt an der Bande.
-   */
+/*
+ * AUSWÄRTS oben, HEIM unten — so wie auf dem Mannschaftsbogen, wo das Heimteam
+ * unten steht. Vorher war es umgekehrt.
+ *
+ * Werte in Prozent der Eisfläche (hochkant). Die Torlinie liegt bei ~6,7 %
+ * bzw. ~93,3 %; der Torwart steht im Torraum davor.
+ */
+const GAST = {
   tor: [{ x: 50, y: 12 }],
   abwehr: [
-    { x: 32, y: 27 },
-    { x: 68, y: 27 },
+    { x: 32, y: 24 },
+    { x: 68, y: 24 },
   ],
   sturm: [
-    { x: 22, y: 40 },
-    { x: 50, y: 41 },
-    { x: 78, y: 40 },
+    { x: 21, y: 35 },
+    { x: 50, y: 36 },
+    { x: 79, y: 35 },
   ],
 } as const;
 
-const GAST = {
+const HEIM = {
   sturm: [
-    { x: 22, y: 60 },
-    { x: 50, y: 59 },
-    { x: 78, y: 60 },
+    { x: 21, y: 65 },
+    { x: 50, y: 64 },
+    { x: 79, y: 65 },
   ],
   abwehr: [
-    { x: 32, y: 73 },
-    { x: 68, y: 73 },
+    { x: 32, y: 76 },
+    { x: 68, y: 76 },
   ],
   tor: [{ x: 50, y: 88 }],
 } as const;
@@ -128,10 +130,12 @@ function Eisspieler({
   s,
   pos,
   seite,
+  herkunft,
 }: {
   s: Spieler;
   pos: { x: number; y: number };
   seite: 'heim' | 'gast';
+  herkunft?: string;
 }) {
   const istTor = /^G$/i.test(s.position);
   const inneres = (
@@ -157,7 +161,13 @@ function Eisspieler({
    */
   if (s.slug) {
     return (
-      <Link to={`/spieler/${encodeURIComponent(s.slug)}`} className={`${klasse} eis__spieler--link`} style={stil} title={s.name}>
+      <Link
+        to={`/spieler/${encodeURIComponent(s.slug)}`}
+        state={herkunft ? { von: herkunft } : undefined}
+        className={`${klasse} eis__spieler--link`}
+        style={stil}
+        title={s.name}
+      >
         {inneres}
       </Link>
     );
@@ -181,7 +191,19 @@ function Eisspieler({
  * voraussichtliche aus den letzten Spielen — dann nach Position gruppiert, weil
  * die Reihen zwischen den Spielen nicht übereinstimmen.
  */
-export function EisAufstellung({ heim, gast }: { heim: EisTeam | null; gast: EisTeam | null }) {
+export function EisAufstellung({
+  heim,
+  gast,
+  herkunft,
+}: {
+  heim: EisTeam | null;
+  gast: EisTeam | null;
+  /**
+   * Wo die Aufstellung steht, damit der Zurück-Pfeil im Spielerprofil hierher
+   * führt und nicht auf die Vereinsseite. Wird als `state.von` mitgegeben.
+   */
+  herkunft?: string;
+}) {
   /**
    * Die Starting Six in Torwart, Verteidiger und Stürmer zerlegen. Die echte
    * Aufstellung liefert die Spieler in dieser Ordnung (TW, 2×D, 3×F).
@@ -209,7 +231,13 @@ export function EisAufstellung({ heim, gast }: { heim: EisTeam | null; gast: Eis
     const pos = seite === 'heim' ? HEIM : GAST;
     const gruppe = (spieler: Spieler[], punkte: ReadonlyArray<{ x: number; y: number }>, praefix: string) =>
       spieler.slice(0, punkte.length).map((s, i) => (
-        <Eisspieler key={`${praefix}-${s.nummer}`} s={s} pos={punkte[i]} seite={seite} />
+        <Eisspieler
+          key={`${praefix}-${s.nummer}`}
+          s={s}
+          pos={punkte[i]}
+          seite={seite}
+          herkunft={herkunft}
+        />
       ));
 
     return (

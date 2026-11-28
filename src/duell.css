@@ -573,10 +573,10 @@
    * Teams übereinander stehen. Vorher war es quer (60 / 31) — die Spieler
    * standen dadurch quer zu den Toren.
    */
-  aspect-ratio: 30 / 62;
-  /* Handy: volle Breite. Desktop: begrenzt, damit das Feld nicht riesig wird. */
+  /* Hochkant: 60 × 120 Einheiten = 1:2 */
+  aspect-ratio: 60 / 120;
   width: 100%;
-  max-width: min(100%, 460px);
+  max-width: min(100%, 420px);
   margin-inline: auto;
 }
 
@@ -626,14 +626,15 @@
  * Teamname an die Bande, aber in der ECKE: mittig saß er genau über dem
  * Torwart und verdeckte dessen Namen.
  */
-.eis__teamschild--heim {
-  top: 1.5%;
-  left: 8%;
+/* Heim steht unten, Gast oben — die Chips sitzen entsprechend */
+.eis__teamschild--gast {
+  top: 1.2%;
+  left: 6%;
 }
 
-.eis__teamschild--gast {
-  bottom: 1.5%;
-  right: 8%;
+.eis__teamschild--heim {
+  bottom: 1.2%;
+  right: 6%;
 }
 
 /*

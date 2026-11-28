@@ -427,7 +427,20 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
 
         {/* Aufstellung: erscheint, sobald der Verein sie bekannt gibt */}
         <div className="mb-4">
-          <Aufstellung lineup={d.lineup} heim={d.heim} gast={d.gast} tendenz={tendenz} zeit={d.zeit} datum={d.datum} />
+          <Aufstellung
+            lineup={d.lineup}
+            heim={d.heim}
+            gast={d.gast}
+            tendenz={tendenz}
+            zeit={d.zeit}
+            datum={d.datum}
+            /*
+             * Herkunft für den Zurück-Pfeil im Spielerprofil: die volle URL
+             * dieser Seite. Ohne sie landet man nach dem Spieler auf der
+             * Vereinsseite statt wieder bei der Aufstellung.
+             */
+            herkunft={`/spiel/${encodeURIComponent(id ?? '')}${heim || gast ? `?heim=${encodeURIComponent(heim)}&gast=${encodeURIComponent(gast)}` : ''}`}
+          />
         </div>
 
         {/* Drittelstatistik */}

@@ -253,6 +253,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
           </h2>
           <div className="mt-3">
             <EisAufstellung
+              herkunft="/"
               heim={
                 aufstellung.echt?.length
                   ? (aufstellung.echt.find((t) => /heim|starbulls|rosenheim/i.test(t.team) && t.team.trim().toLowerCase() === naechstes.heim.name.trim().toLowerCase()) ??

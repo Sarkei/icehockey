@@ -62,7 +62,20 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
    */
   const von = (ort.state as { von?: string } | null)?.von;
   const zurueckZiel = von ?? `/verein/${encodeURIComponent(verein)}`;
-  const zurueckText = von === '/' ? 'Zurück zur Startseite' : `Zurück zu ${verein}`;
+  /*
+   * Beschriftung passend zum Ziel: von der Spielseite kommt man zur
+   * Aufstellung zurück, nicht zum Verein. Vorher stand dort immer „Zurück zu
+   * <Verein>", obwohl der Link auf das Spiel führte.
+   */
+  const zurueckText = !von
+    ? `Zurück zu ${verein}`
+    : von === '/'
+      ? 'Zurück zur Startseite'
+      : von.startsWith('/spiel/')
+        ? 'Zurück zum Spiel'
+        : von.startsWith('/duell/')
+          ? 'Zurück zum Vergleich'
+          : `Zurück zu ${verein}`;
 
   /**
    * Persönliche Angaben — nur was wirklich gefüllt ist und zur Position passt.

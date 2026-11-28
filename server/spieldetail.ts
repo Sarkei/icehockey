@@ -22,6 +22,8 @@ export type Tor = {
   zeit: string;
   heim: number;
   gast: number;
+  /** Welches Team das Tor erzielt hat. */
+  team: 'heim' | 'gast' | null;
   /** Nummer des Torschützen, z. B. „84". */
   schuetzeNr: string | null;
   schuetze: string | null;
@@ -33,6 +35,8 @@ export type Tor = {
 /** Eine Strafzeit. */
 export type Strafe = {
   zeit: string;
+  /** Welches Team die Strafe bekommt. */
+  team: 'heim' | 'gast' | null;
   /** Minuten, z. B. 2. */
   minuten: number | null;
   /** Grund, z. B. „Stockschlag". */
@@ -190,6 +194,7 @@ function toreAus(verlauf: string): Tor[] {
 
     tore.push({
       zeit: m[3],
+      team: null,
       heim: Number(m[1]),
       gast: Number(m[2]),
       schuetzeNr: sm?.[1] ?? null,
@@ -216,6 +221,7 @@ function strafenAus(verlauf: string): Strafe[] {
   )) {
     liste.push({
       zeit: m[1],
+      team: null,
       minuten: zahl(m[2]),
       grund: m[3].trim() || null,
       spielerNr: m[4],
@@ -349,10 +355,16 @@ export async function ladeSpielDetail(spielId: string, slug: string, laeuft = fa
      * und gab `lineup: []` zurück, weshalb die Aufstellung in der App nie
      * erschien, obwohl der Scraper sie lesen konnte.
      */
-    const [html, lineupHtml, boxHtml] = await Promise.all([
+    const [html, lineupHtml, boxHtml, timelineHtml] = await Promise.all([
       hole(`/spiel/${slug}_${spielId}`),
       hole(`/spiel/${slug}_${spielId}/lineup`).catch(() => ''),
       hole(`/spiel/${slug}_${spielId}/boxscore`).catch(() => ''),
+      /*
+       * Die Timeline-Seite ist die einzige Quelle für die TEAMZUORDNUNG: im
+       * Spielbericht-Text steht bei Tor und Strafe nur „#84 C. Wilkie", nicht
+       * welches Team. Auf der Timeline steht `Gast · ECK` bzw. `Heim · DRE`.
+       */
+      hole(`/spiel/${slug}_${spielId}/timeline`).catch(() => ''),
     ]);
 
     /*
@@ -539,6 +551,27 @@ export async function ladeSpielDetail(spielId: string, slug: string, laeuft = fa
 
     const tore = toreAus(verlauf);
     const strafen = strafenAus(verlauf);
+
+    /*
+     * Teamzuordnung aus der Timeline nachziehen — dort steht sie als
+     * `game-timeline-side`: „Heim · DRE" bzw. „Gast · ECK". Ohne sie weiß die
+     * Anzeige nicht, wer das Tor geschossen oder die Strafe bekommen hat.
+     */
+    if (timelineHtml) {
+      const seiten = new Map<string, 'heim' | 'gast'>();
+      for (const m of timelineHtml.matchAll(
+        /game-timeline-event-([a-z]+)[\s\S]{0,900}?game-timeline-clock">(\d{1,3}:\d{2})<[\s\S]{0,600}?game-timeline-side">\s*(Heim|Gast)\b/g,
+      )) {
+        // Schlüssel: Minute + Seite-Zeit; bei Doppelbelegung gewinnt der erste
+        const key = m[2];
+        if (!seiten.has(key)) seiten.set(key, m[3] === 'Heim' ? 'heim' : 'gast');
+      }
+      const setzeTeam = (liste: Array<{ zeit: string; team?: 'heim' | 'gast' | null }>) => {
+        for (const e of liste) e.team = seiten.get(e.zeit) ?? null;
+      };
+      setzeTeam(tore);
+      setzeTeam(strafen);
+    }
 
     const topSpieler = topSpielerAus(ganz);
     const drittelWerte = drittelWerteAus(ganz);

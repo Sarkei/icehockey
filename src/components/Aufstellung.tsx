@@ -19,6 +19,7 @@ export function Aufstellung({
   tendenz,
   zeit,
   datum,
+  herkunft,
 }: {
   lineup: LineupTeam[] | undefined;
   heim: string;
@@ -26,6 +27,8 @@ export function Aufstellung({
   /** Anpfiff, für die Kopfzeile über dem Eis. */
   zeit?: string | null;
   datum?: string | null;
+  /** Wo diese Aufstellung steht — Ziel des Zurück-Pfeils im Spielerprofil. */
+  herkunft?: string;
   /** Voraussichtliche Aufstellung, solange die echte fehlt. */
   tendenz?: {
     heim: { team: string; reihen: Reihe[]; grundlage: number } | null;
@@ -66,7 +69,7 @@ export function Aufstellung({
             gastName={gast}
             zeit={zeit}
             datum={datum}
-            kinder={<EisAufstellung heim={teamA} gast={teamB} />}
+            kinder={<EisAufstellung heim={teamA} gast={teamB} herkunft={herkunft} />}
           />
         </div>
         <p className="aufstellung-gruppe__titel mt-4">Alle Reihen</p>
@@ -98,7 +101,7 @@ export function Aufstellung({
               gastName={gast}
               zeit={zeit}
               datum={datum}
-              kinder={<EisAufstellung heim={tA} gast={tB} />}
+              kinder={<EisAufstellung heim={tA} gast={tB} herkunft={herkunft} />}
             />
           </div>
           <p className="aufstellung-gruppe__titel mt-4">Wer dabei ist</p>
