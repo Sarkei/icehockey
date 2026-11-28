@@ -1,5 +1,6 @@
 import { Shirt } from 'lucide-react';
-import { AufstellungsKopf, EisAufstellung, EisRahmen, LinesListe, type EisTeam } from './EisAufstellung';
+import { AufstellungsKopf, EisAufstellung, EisRahmen, type EisTeam } from './EisAufstellung';
+import { LineupBlatt } from './LineupBlatt';
 
 type Spieler = { nummer: string; name: string; position: string };
 type Reihe = { label: string; spieler: Spieler[] };
@@ -72,8 +73,9 @@ export function Aufstellung({
             kinder={<EisAufstellung heim={teamA} gast={teamB} herkunft={herkunft} />}
           />
         </div>
-        <p className="aufstellung-gruppe__titel mt-4">Alle Reihen</p>
-        <LinesListe teams={[teamA, teamB]} />
+        <div className="mt-4">
+          <LineupBlatt heim={teamA} gast={teamB} herkunft={herkunft} />
+        </div>
       </section>
     );
   }
@@ -104,8 +106,9 @@ export function Aufstellung({
               kinder={<EisAufstellung heim={tA} gast={tB} herkunft={herkunft} />}
             />
           </div>
-          <p className="aufstellung-gruppe__titel mt-4">Wer dabei ist</p>
-          <LinesListe teams={[tA, tB]} vorlaeufig />
+          <div className="mt-4">
+            <LineupBlatt heim={tA} gast={tB} herkunft={herkunft} vorlaeufig />
+          </div>
           <p className="aufstellung-hinweis">
             Die endgültige Aufstellung gibt del-2.org erst kurz vor dem Anpfiff bekannt. Bis dahin: die
             wahrscheinlichsten Spieler, gruppiert nach Torhüter, Verteidiger und Stürmer.

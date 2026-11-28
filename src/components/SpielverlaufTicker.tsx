@@ -15,15 +15,21 @@ type Ereignis = {
   grund: string | null;
 };
 
-/** Situation eines Tors in Klartext. */
+/**
+ * Situation eines Tors in Klartext.
+ *
+ * Nur Überzahl und Unterzahl werden gezeigt — die sind die Information.
+ * „Gleichzahl" ist der Normalfall und stand bei fast jedem Tor als Rauschen
+ * daneben. „Leeres Tor" und „Penalty" bleiben, weil sie echte Ausnahmen sind.
+ */
 function situationLabel(s: string | null): string | null {
   if (!s) return null;
   if (s.startsWith('PP')) return 'Überzahl';
   if (s.startsWith('SH')) return 'Unterzahl';
-  if (s === 'EQ') return 'Gleichzahl';
-  if (s === 'EN') return 'Leeres Tor';
+  if (s === 'EN' || s === 'ENG') return 'Leeres Tor';
   if (s === 'PS') return 'Penalty';
-  return s;
+  // EQ (Gleichzahl) und Unbekanntes: kein Badge
+  return null;
 }
 
 /** Minute eines Zeitstempels — für die Drittel-Grenzen. */

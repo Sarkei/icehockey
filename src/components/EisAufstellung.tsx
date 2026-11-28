@@ -266,18 +266,22 @@ export function EisAufstellung({
     );
   };
 
-  const teamChip = (name: string | undefined, seite: 'heim' | 'gast') =>
-    name ? <span className={`eis__teamschild eis__teamschild--${seite}`}>{name}</span> : null;
-
   return (
-    <div className="eis">
-      <div className="eis__flaeche">
-        <Eislinien />
-        {teamChip(heim?.team, 'heim')}
-        {teamChip(gast?.team, 'gast')}
-        {setze(heimF, 'heim')}
-        {setze(gastF, 'gast')}
+    /*
+     * Teamnamen stehen AUSSERHALB der Eisfläche: Auswärts oben, Heim unten.
+     * Vorher lagen sie als Chip auf dem Eis und überdeckten dort Spieler und
+     * Linien. Die Zuordnung bleibt eindeutig, weil Heim unten steht.
+     */
+    <div className="eis-block">
+      {gast?.team && <p className="eis-block__team eis-block__team--gast">{gast.team}</p>}
+      <div className="eis">
+        <div className="eis__flaeche">
+          <Eislinien />
+          {setze(heimF, 'heim')}
+          {setze(gastF, 'gast')}
+        </div>
       </div>
+      {heim?.team && <p className="eis-block__team eis-block__team--heim">{heim.team}</p>}
     </div>
   );
 }

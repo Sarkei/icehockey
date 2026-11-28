@@ -601,47 +601,33 @@
   display: block;
 }
 
-/* Teamname als Chip an der Bande der jeweiligen Hälfte */
-.eis__teamschild {
-  position: absolute;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  max-width: 46%;
-  font-size: 0.55rem;
+/* Teamnamen stehen ausserhalb der Eisflaeche, nicht darauf */
+.eis-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.eis-block__team {
+  font-size: 0.76rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #fff;
-  background: #2f7fb5;
-  border-radius: 999px;
-  padding: 0.1rem 0.5rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  text-align: center;
+  /* Lange Vereinsnamen duerfen umbrechen statt abgeschnitten zu werden */
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
-/*
- * Teamname an die Bande, aber in der ECKE: mittig saß er genau über dem
- * Torwart und verdeckte dessen Namen.
- */
-/* Heim steht unten, Gast oben — die Chips sitzen entsprechend */
-.eis__teamschild--gast {
-  top: 1.2%;
-  left: 6%;
+/* Auswaerts oben, Heim unten — der Heimname hebt sich leicht ab */
+.eis-block__team--gast {
+  color: var(--muted);
 }
 
-.eis__teamschild--heim {
-  bottom: 1.2%;
-  right: 6%;
+.eis-block__team--heim {
+  color: var(--ink);
 }
 
-/*
- * Ein Spieler: Kreis mit Foto, Trikotnummer als Wappen am Bildrand, Name
- * darunter. `left`/`top` kommen aus der Komponente und bezeichnen die Mitte
- * des Kreises — deshalb der negative Versatz.
- */
 .eis__spieler {
   position: absolute;
   z-index: 3;
@@ -806,9 +792,8 @@
     font-size: 0.5rem;
     min-width: 1rem;
   }
-  .eis__teamschild {
-    font-size: 0.52rem;
-    padding: 0.08rem 0.42rem;
+  .eis-block__team {
+    font-size: 0.68rem;
   }
 }
 
@@ -1053,4 +1038,205 @@
   font-size: 0.62rem;
   line-height: 1.45;
   color: var(--muted);
+}
+
+/* ------------------------------------------------------- Aufstellung als LINE UP */
+
+.lineup-kopf {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+/* Pfeile zum Wechseln des Teams */
+.lineup-schalter {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: 0 0 auto;
+}
+
+.lineup-schalter__pfeil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+/* Der Pfeil zur aktuell gezeigten Seite ist inaktiv */
+.lineup-schalter__pfeil:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.lineup-schalter__pfeil:not(:disabled):hover,
+.lineup-schalter__pfeil:not(:disabled):focus-visible {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lineup-schalter__pfeil {
+    transition: none;
+  }
+}
+
+/* Teamname über dem Blatt */
+.lineup-teamname {
+  margin-top: 0.5rem;
+  margin-bottom: 0.7rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+/* Eine Gruppe = Marke links (S1, V1, T) und die Spielerzeile daneben */
+.lineup-gruppe {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0;
+}
+
+.lineup-gruppe + .lineup-gruppe {
+  border-top: 1px solid var(--line);
+}
+
+.lineup-gruppe__marke {
+  flex: 0 0 auto;
+  width: 1.55rem;
+  font-size: 0.6rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  text-align: left;
+}
+
+.lineup-gruppe__marke--v {
+  color: var(--muted);
+}
+
+.lineup-reihe {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* Spielerkachel: Bild oben, Name darunter in einer Zeile */
+.lineup-kachel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  flex: 1 1 0;
+  min-width: 3.2rem;
+  max-width: 6rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+.lineup-kachel__bild {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.lineup-kachel__bild img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+/* Ohne Foto: Nummer gross in der Flaeche */
+.lineup-kachel__nr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.lineup-kachel__name {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0.05rem 0.2rem;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineup-kachel__nummer {
+  font-size: 0.55rem;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lineup-kachel--link:hover .lineup-kachel__bild,
+.lineup-kachel--link:focus-visible .lineup-kachel__bild {
+  border-color: var(--accent);
+}
+
+.lineup-kachel--link:focus-visible {
+  outline: none;
+}
+
+/* Torhüter etwas schmaler, damit sie nicht das Blatt füllen */
+.lineup-reihe--tor .lineup-kachel {
+  max-width: 4.8rem;
+}
+
+.lineup-fuss {
+  margin-top: 0.7rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.62rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+@media (max-width: 520px) {
+  .lineup-kachel {
+    min-width: 2.8rem;
+  }
+  .lineup-kachel__name {
+    font-size: 0.55rem;
+  }
+  .lineup-gruppe__marke {
+    width: 1.3rem;
+    font-size: 0.55rem;
+  }
 }
