@@ -32,7 +32,7 @@ import {
 import { pushClient, type PushoverZugang } from './server/pushover.js';
 import { zusammenfassen } from './server/zusammenfassung.js';
 import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './server/konten.js';
-import { ladeSpielDetail, spielSlug } from './server/spieldetail';
+import { ladeSpielDetail, spielSlug, holeGrossesFoto } from './server/spieldetail';
 import { wappenUrl } from './server/wappen';
 import { pushRouter, sendePushAnNutzer, sendeEreignis } from './server/push-route';
 import { benachrichtige, benachrichtigungsRouter } from './server/benachrichtigungen';
@@ -705,6 +705,24 @@ app.get('/api/:liga(del|nhl)/spiel/:id', (req, res) => {
   });
 });
 
+/**
+ * Großes Spielerfoto (200 × 266 statt 100 × 133).
+ *
+ * Der Spielerbogen liefert nur die kleine Variante — in der Kaderansicht war
+ * das unscharf. Die Profilseite hat dasselbe Bild größer; hier wird nur die
+ * URL durchgereicht, das Bild lädt der Browser direkt bei der Quelle.
+ */
+app.get('/api/del2/spielerfoto/:slug', async (req, res) => {
+  const slug = String(req.params.slug);
+  /*
+   * Slug-Muster: Namen mit Akzenten sind erlaubt — „kevin-norén_7265" wurde
+   * von der alten Prüfung `[a-z0-9-]` abgelehnt, das Foto fehlte dadurch.
+   */
+  if (!/^[\p{L}\p{N}-]+_\d+$/u.test(slug)) return res.status(400).json({ fehler: 'Ungültiger Spieler.' });
+  const url = await holeGrossesFoto(slug);
+  res.json({ url });
+});
+
 app.get('/api/del2/spiel/:id', async (req, res) => {
   const id = String(req.params.id);
   if (!/^\d{1,8}$/.test(id)) return res.status(400).json({ fehler: 'Ungültige Spiel-ID.' });
@@ -776,7 +794,11 @@ app.get('/api/del2/spiel/:id', async (req, res) => {
 /** Spieler-Details: Werte, Saisonhistorie. */
 app.get('/api/del2/spieler/:slug', async (req, res) => {
   const slug = String(req.params.slug);
-  if (!/^[a-z0-9-]+_\d+$/.test(slug)) return res.status(400).json({ fehler: 'Ungültiger Spieler.' });
+  /*
+   * Slug-Muster: Namen mit Akzenten sind erlaubt — „kevin-norén_7265" wurde
+   * von der alten Prüfung `[a-z0-9-]` abgelehnt, das Foto fehlte dadurch.
+   */
+  if (!/^[\p{L}\p{N}-]+_\d+$/u.test(slug)) return res.status(400).json({ fehler: 'Ungültiger Spieler.' });
   res.json(await ladeSpielerInfo(slug));
 });
 

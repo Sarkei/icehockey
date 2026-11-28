@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Shirt } from 'lucide-react';
+import { api } from '../lib/api';
 
 type Spieler = {
   nummer: string;
@@ -24,13 +25,53 @@ function kurz(name: string): string {
   return teile.length > 1 ? teile[teile.length - 1] : name;
 }
 
-/** Ein Spieler als Kachel: Bild, Nummer, Nachname. */
+/**
+ * Ein Spieler als Kachel: Bild, Nummer, Nachname.
+ *
+ * Das Bild vom Spielerbogen ist nur 100 × 133 px und wirkt dadurch unscharf.
+ * Deshalb wird über `/api/del2/spielerfoto/<slug>` die größere Variante
+ * (200 × 266) nachgeladen; bis die da ist, steht das kleine Bild.
+ */
 function Kachel({ s, herkunft }: { s: Spieler; herkunft?: string }) {
+  /**
+   * `geprueft` unterscheidet „noch nicht geladen" von „kein brauchbares Foto".
+   * Ohne diese Unterscheidung fiel die Anzeige auf das kleine Bogenbild
+   * zurück, das bei manchen Spielern nur ein transparenter Platzhalter ist.
+   */
+  const [foto, setFoto] = useState<string | null>(null);
+  const [geprueft, setGeprueft] = useState(!s.slug);
+
+  useEffect(() => {
+    if (!s.slug) return;
+    let ab = false;
+    api
+      .spielerFoto(s.slug)
+      .then((r) => {
+        if (ab) return;
+        if (r?.url) setFoto(r.url);
+        setGeprueft(true);
+      })
+      .catch(() => {
+        if (!ab) setGeprueft(true);
+      });
+    return () => {
+      ab = true;
+    };
+  }, [s.slug]);
+
+  /* Geprüft und kein Foto: Nummernkreis. Sonst das (große) Bild. */
+  const bild = foto ?? (geprueft ? null : s.bild);
+
   const inhalt = (
     <>
       <span className="lineup-kachel__bild">
-        {s.bild ? (
-          <img src={s.bild} alt={s.name} loading="lazy" />
+        {bild ? (
+          /*
+           * Kein loading="lazy": die Kacheln stehen unterhalb des ersten
+           * Sichtbereichs, dadurch lud der Browser die Bilder nicht und die
+           * Fläche blieb leer. Die Bilder sind klein (20-90 KB).
+           */
+          <img src={bild} alt={s.name} decoding="async" />
         ) : (
           <span className="lineup-kachel__placeholder">{s.nummer}</span>
         )}
@@ -170,34 +211,46 @@ export function LineupBlatt({
         </div>
       )}
 
-      {/* Sturm */}
-      {sturmBloecke.length > 0 && (
-        <div className="lineup-abschnitt">
-          <p className="lineup-abschnitt__titel">Sturm</p>
-          {sturmBloecke.map((spieler, i) => (
-            <div key={`s-${i}`} className="lineup-gruppe">
-              <span className="lineup-gruppe__marke">S{i + 1}</span>
-              <div className="lineup-reihe">
-                {spieler.map((s) => (
-                  <Kachel key={`s${i}-${s.nummer}`} s={s} herkunft={herkunft} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {/*
+       * Sturm und Abwehr NEBENEINANDER, zeilenweise gepaart: links S1, rechts
+       * daneben V1, darunter S2 / V2 und so weiter — wie auf dem LINE UP-Blatt
+       * der Starbulls. Eine gemeinsame Tabelle haelt die Zeilen auf einer Höhe;
+       * zwei getrennte Spalten liefen wegen unterschiedlicher Kachelhoehen
+       * auseinander (Sturm-Kacheln 77 px, Abwehr 50 px).
+       */}
+      {(sturmBloecke.length > 0 || abwehrBloecke.length > 0) && (
+        <div className="lineup-tabelle">
+          <div className="lineup-tabelle__kopf">
+            <span>Sturm</span>
+            <span>Abwehr</span>
+          </div>
 
-      {/* Abwehr — eigener Abschnitt, optisch vom Sturm getrennt */}
-      {abwehrBloecke.length > 0 && (
-        <div className="lineup-abschnitt lineup-abschnitt--abwehr">
-          <p className="lineup-abschnitt__titel">Abwehr</p>
-          {abwehrBloecke.map((spieler, i) => (
-            <div key={`v-${i}`} className="lineup-gruppe">
-              <span className="lineup-gruppe__marke lineup-gruppe__marke--v">V{i + 1}</span>
-              <div className="lineup-reihe">
-                {spieler.map((s) => (
-                  <Kachel key={`v${i}-${s.nummer}`} s={s} herkunft={herkunft} />
-                ))}
+          {Array.from({ length: Math.max(sturmBloecke.length, abwehrBloecke.length) }).map((_, i) => (
+            <div key={`zeile-${i}`} className="lineup-tabelle__zeile">
+              <div className="lineup-tabelle__zelle">
+                {sturmBloecke[i] ? (
+                  <>
+                    <span className="lineup-gruppe__marke">S{i + 1}</span>
+                    <div className="lineup-reihe">
+                      {sturmBloecke[i].map((s) => (
+                        <Kachel key={`s${i}-${s.nummer}`} s={s} herkunft={herkunft} />
+                      ))}
+                    </div>
+                  </>
+                ) : null}
+              </div>
+
+              <div className="lineup-tabelle__zelle lineup-tabelle__zelle--abwehr">
+                {abwehrBloecke[i] ? (
+                  <>
+                    <span className="lineup-gruppe__marke lineup-gruppe__marke--v">V{i + 1}</span>
+                    <div className="lineup-reihe">
+                      {abwehrBloecke[i].map((s) => (
+                        <Kachel key={`v${i}-${s.nummer}`} s={s} herkunft={herkunft} />
+                      ))}
+                    </div>
+                  </>
+                ) : null}
               </div>
             </div>
           ))}

@@ -1108,24 +1108,64 @@
   color: var(--ink);
 }
 
-/* Abschnitt: Torhüter / Sturm / Abwehr — optisch getrennt */
+/* Abschnitt: eigener Block mit Trennlinie darüber */
 .lineup-abschnitt {
-  margin-top: 0.9rem;
-  padding-top: 0.75rem;
+  margin-top: 0.7rem;
+  padding-top: 0.6rem;
   border-top: 1px solid var(--line);
 }
 
 .lineup-abschnitt:first-of-type {
-  margin-top: 0.2rem;
+  margin-top: 0.1rem;
   padding-top: 0;
   border-top: none;
 }
 
-/* Abwehr bekommt links einen farbigen Balken — klar vom Sturm unterscheidbar */
-.lineup-abschnitt--abwehr {
-  margin-top: 1.1rem;
-  padding-left: 0.6rem;
-  border-left: 2px solid var(--muted);
+/*
+ * Sturm und Abwehr in einer gemeinsamen Tabelle — zeilenweise gepaart, damit
+ * S1 neben V1 steht. Zwei getrennte Spalten liefen wegen unterschiedlicher
+ * Kachelhoehen auseinander.
+ */
+.lineup-tabelle {
+  margin-top: 0.3rem;
+  border-top: 1px solid var(--line);
+}
+
+.lineup-tabelle__kopf {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 0.5rem;
+  padding: 0.45rem 0 0.3rem;
+  font-size: 0.58rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.lineup-tabelle__zeile {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.25rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.lineup-tabelle__zeile:first-of-type {
+  border-top: none;
+}
+
+.lineup-tabelle__zelle {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.lineup-tabelle__zelle--abwehr {
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--line);
 }
 
 .lineup-abschnitt__titel {
@@ -1155,14 +1195,15 @@
  * ueber der Reihe, die Spieler darunter — wie auf einem Mannschaftsbogen.
  */
 .lineup-gruppe {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.3rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0;
 }
 
 .lineup-gruppe__marke {
-  flex: 0 0 auto;
-  font-size: 0.6rem;
+  flex: 0 0 1.1rem;
+  font-size: 0.55rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1189,12 +1230,21 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.2rem;
-  flex: 1 1 0;
-  min-width: 3.2rem;
-  max-width: 6rem;
+  gap: 0.15rem;
+  /*
+   * Feste Breite statt flex:1: sonst richtet sich die Kachel nach der Zahl der
+   * Spieler in der Zeile (Sturm 3 -> 51 px, Abwehr 2 -> 94 px) und die
+   * Abwehr-Bilder waren doppelt so gross wie die Sturm-Bilder.
+   */
+  flex: 0 0 auto;
+  width: 3.1rem;
   text-decoration: none;
   color: inherit;
+}
+
+/* Torhueter etwas groesser — sie stehen allein in ihrer Zeile */
+.lineup-reihe--tor .lineup-kachel {
+  width: 3.6rem;
 }
 
 .lineup-kachel__bild {
@@ -1212,7 +1262,13 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 20%;
+  object-position: center 15%;
+  /*
+   * Das Quellebild ist klein (100 × 133, nachgeladen 200 × 266). `image-rendering`
+   * sorgt fuer saubere Kanten statt weichgezeichneter Flächen.
+   */
+  image-rendering: -webkit-optimize-contrast;
+  backface-visibility: hidden;
 }
 
 /* Ohne Foto: Nummer gross in der Flaeche */
@@ -1232,18 +1288,17 @@
   align-items: baseline;
   justify-content: center;
   /*
-   * Kein nowrap/overflow mehr: durch das Abschneiden fiel die Nummer weg
-   * („0 Fießinger" statt „30 Fießinger"). Nummer und Name stehen jetzt
-   * nebeneinander und duerfen umbrechen.
+   * Kein nowrap/overflow: dadurch fiel die Nummer weg („0 Fießinger").
+   * Nummer und Name stehen nebeneinander und duerfen umbrechen.
    */
-  gap: 0.18rem;
+  gap: 0.15rem;
   width: 100%;
-  padding: 0.06rem 0.15rem;
-  border-radius: 4px;
+  padding: 0.04rem 0.1rem;
+  border-radius: 3px;
   background: var(--surface-2);
-  font-size: 0.62rem;
+  font-size: 0.55rem;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.2;
   color: var(--ink);
   text-align: center;
   overflow-wrap: anywhere;

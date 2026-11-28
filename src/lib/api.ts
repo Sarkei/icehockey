@@ -285,6 +285,12 @@ export const api = {
     return anfrage<SpielDetail>(`/api/${liga}/spiel/${encodeURIComponent(id)}?${p.toString()}`);
   },
   /**
+   * Großes Spielerfoto (200 × 266 statt 100 × 133). Das Bild vom Spielerbogen
+   * ist in der Kaderansicht unscharf.
+   */
+  spielerFoto: (slug: string) =>
+    anfrage<{ url: string | null }>(`/api/del2/spielerfoto/${encodeURIComponent(slug)}`),
+  /**
    * Meldungen. Mit `clubId` nur Nachrichten des Vereins (nur DEL2 — die anderen
    * Quellen liefern keine Vereinsfilterung), sonst der Liga-Mix.
    */

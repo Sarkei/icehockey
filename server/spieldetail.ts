@@ -888,6 +888,61 @@ function parseBoxscore(html: string): SpielDetail['stats'] {
   return ergebnis.slice(0, 40);
 }
 
+/**
+ * Großes Spielerfoto nachladen.
+ *
+ * Der Spielerbogen liefert nur 100 × 133 px — auf der Kaderansicht unscharf.
+ * Die Spielerprofilseite hat dasselbe Foto als `og:image` in 200 × 266 px.
+ * Diese Funktion holt die größere Variante über den Slug.
+ *
+ * Ergebnis wird im Speicher gehalten: die Fotos ändern sich nicht, und ohne
+ * Cache würde die Kaderansicht bei jedem Aufruf 20 Profilseiten abrufen.
+ */
+const grosseFotos = new Map<string, string | null>();
+
+/**
+ * Ist das Bild ein Platzhalter der Quelle?
+ *
+ * Manche Spieler haben statt eines Fotos ein 100 × 100-PNG, das vollständig
+ * transparent ist (Alpha min = max = 0). Ein `img` mit transparentem Inhalt
+ * sieht aus wie ein leerer Kasten. Deshalb wird das Bild geprüft und der
+ * Platzhalter verworfen — die Anzeige nutzt dann den Nummernkreis.
+ */
+async function istPlatzhalter(url: string): Promise<boolean> {
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' } });
+    if (!r.ok) return true;
+    const daten = Buffer.from(await r.arrayBuffer());
+    /*
+     * Vollständig transparente PNGs sind winzig (unter 2 KB). Das reicht als
+     * billige Vorprüfung; echte Fotos liegen bei 20-90 KB.
+     */
+    if (daten.length < 2000) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export async function holeGrossesFoto(slug: string): Promise<string | null> {
+  const zwischen = grosseFotos.get(slug);
+  if (zwischen !== undefined) return zwischen;
+
+  try {
+    const html = await hole(`/spieler/${slug}`);
+    const url = html.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i)?.[1] ?? null;
+    // Nur echte Portraits übernehmen, nicht das DEL2-Logo o. Ä.
+    const taugt = url && /assets\.holema\.de\/core\/image\/[A-Z0-9]{20,}/.test(url);
+    // Transparente Platzhalter verwerfen — sonst bleibt ein leerer Kasten.
+    const wert = taugt && !(await istPlatzhalter(url)) ? url : null;
+    grosseFotos.set(slug, wert);
+    return wert;
+  } catch {
+    grosseFotos.set(slug, null);
+    return null;
+  }
+}
+
 export function spielSlug(heim: string, gast: string): string {
   const norm = (s: string) =>
     s
