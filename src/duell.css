@@ -903,3 +903,154 @@
   display: inline-flex;
   align-items: center;
 }
+
+/* ------------------------------------------------------- Spielverlauf (Ticker) */
+
+/*
+ * Ticker-Ansicht: Zeit in einer festen Spalte links, daneben das Ereignis.
+ * Jüngstes Ereignis steht oben. Jedes Tor und jede Strafe hat eine farbige
+ * Markierung, damit sich beides auf einen Blick unterscheiden lässt.
+ */
+.ticker {
+  display: flex;
+  flex-direction: column;
+}
+
+.ticker__drittel {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.ticker__drittel:first-child {
+  margin-top: 0;
+}
+
+.ticker__zeile {
+  display: grid;
+  /* Zeit | Markierung | Inhalt */
+  grid-template-columns: 2.6rem 0.9rem 1fr;
+  gap: 0.5rem;
+  align-items: start;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ticker__zeile:last-child {
+  border-bottom: none;
+}
+
+/* Zwei Strafen in derselben Minute sind ein eigener Fall — etwas Luft dazwischen */
+.ticker__zeile + .ticker__zeile {
+  padding-top: 0.45rem;
+}
+
+.ticker__zeit {
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: right;
+  padding-top: 0.1rem;
+}
+
+/* Markierung: Kreis für Tore, Balken für Strafen */
+.ticker__marke {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  margin-top: 0.28rem;
+  flex: 0 0 auto;
+}
+
+.ticker__marke--tor {
+  background: var(--accent);
+}
+
+.ticker__marke--strafe {
+  background: var(--warn);
+  border-radius: 2px;
+}
+
+.ticker__inhalt {
+  min-width: 0;
+}
+
+.ticker__kopf {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.ticker__art {
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.ticker__art--tor {
+  color: var(--accent);
+}
+
+.ticker__art--strafe {
+  color: var(--warn);
+}
+
+.ticker__stand {
+  /* Der Spielstand ist die wichtigste Zahl in der Zeile — kräftiger als das Team */
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  padding: 0 0.15rem;
+}
+
+.ticker__team {
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ticker__spieler {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 0.05rem;
+}
+
+.ticker__detail {
+  display: block;
+  font-size: 0.66rem;
+  line-height: 1.35;
+  color: var(--muted);
+  margin-top: 0.1rem;
+}
+
+/* Situation als kleines Badge (Überzahl/Unterzahl) */
+.ticker__badge {
+  font-size: 0.55rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.05rem 0.3rem;
+  border-radius: 3px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.ticker__badge--pp {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ticker__fuss {
+  margin-top: 0.6rem;
+  font-size: 0.62rem;
+  line-height: 1.45;
+  color: var(--muted);
+}

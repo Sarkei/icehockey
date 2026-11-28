@@ -95,6 +95,24 @@ export type SpielDetail = {
   }>;
   /** Spielerstatistiken aus dem Boxscore. */
   stats?: Array<Record<string, unknown>>;
+  /**
+   * Vollständiger Spielverlauf mit Teamzuordnung, jüngstes Ereignis zuerst.
+   * Kommt aus der Timeline-Seite — dort steht auch, welches Team betroffen ist.
+   */
+  verlauf?: Array<{
+    art: 'tor' | 'strafe';
+    zeit: string;
+    team: 'heim' | 'gast';
+    teamKurz: string | null;
+    heim: number | null;
+    gast: number | null;
+    spielerNr: string | null;
+    spieler: string | null;
+    assists: string[];
+    situation: string | null;
+    minuten: number | null;
+    grund: string | null;
+  }>;
 };
 
 export type News = { titel: string; url: string; datum: string | null; bild?: string; anreisser?: string };

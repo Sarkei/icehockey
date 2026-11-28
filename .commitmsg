@@ -1,0 +1,25 @@
+Spielverlauf als Ticker mit Teamzuordnung
+
+Der Verlauf hatte keine Teamzuordnung — bei Tor und Strafe stand nur der
+Spieler, nicht für welches Team. Ursache: Tore und Strafen wurden aus dem
+Spielbericht-Text geparst, dort steht das Team nicht. Die Teamangabe gibt es
+nur auf der Timeline-Seite (game-timeline-side: Heim/Gast + Kürzel).
+
+Neu: parseTimeline() in server/spieldetail.ts liest die Timeline-Seite direkt
+und baut daraus den vollständigen Verlauf — Art, Zeit, Team, Teamkürzel,
+Spielstand, Spieler, Assists, Situation, Minuten und Grund. Die Timeline wird
+ohnehin schon mitgeladen.
+
+Anzeige als Ticker (SpielverlaufTicker.tsx): Zeit in fester Spalte links,
+daneben farbige Markierung (grüner Kreis = Tor, oranges Quadrat = Strafe),
+dann Art, Spielstand, Teamkürzel und Situation, darunter Spieler und Vorlagen
+bzw. Strafgrund. Jüngstes Ereignis oben, Drittel-Trenner aus der Spielminute
+(bis 20 / 40 / 60, danach Verlängerung).
+
+Wichtig beim Parser: Der Spielstand steht mit der Fettung mal auf der linken,
+mal auf der rechten Zahl. Ein festes Zeichenfenster zog Zahlen aus dem nächsten
+Block mit und zeigte bei jedem Tor denselben Stand (6:1). Jetzt wird nur der
+Inhalt der Score-Spanne gelesen.
+
+Geprüft an 8601, 8590, 8462: 13/13/15 Ereignisse, kein Ereignis ohne Team,
+kein Tor ohne Stand.

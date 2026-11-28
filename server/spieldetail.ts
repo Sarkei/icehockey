@@ -94,6 +94,8 @@ export type SpielDetail = {
   drittel: Array<{ heim: number | null; gast: number | null }>;
   tore: Tor[];
   strafen: Strafe[];
+  /** Vollständiger Verlauf (Tore + Strafen) mit Teamzuordnung, jüngstes zuerst. */
+  verlauf: VerlaufEreignis[];
   topSpieler: TopSpieler[];
   drittelWerte: DrittelWerte[];
   teamStats: TeamStat[];
@@ -557,6 +559,9 @@ export async function ladeSpielDetail(spielId: string, slug: string, laeuft = fa
     const tore = toreAus(verlauf);
     const strafen = strafenAus(verlauf);
 
+    /* Vollständiger Verlauf mit Team — direkt aus der Timeline-Seite. */
+    const verlaufEreignisse = parseTimeline(timelineHtml);
+
     /*
      * Teamzuordnung aus der Timeline nachziehen — dort steht sie als
      * `game-timeline-side`: „Heim · DRE" bzw. „Gast · ECK". Ohne sie weiß die
@@ -652,6 +657,7 @@ export async function ladeSpielDetail(spielId: string, slug: string, laeuft = fa
        * überhaupt im Ergebnis auftauchen — vorher fehlten sie in der API-Antwort
        * komplett, obwohl der Scraper sie geladen hatte.
        */
+      verlauf: verlaufEreignisse,
       lineup: parseLineup(lineupHtml),
       stats: parseBoxscore(boxHtml),
     };
@@ -849,6 +855,159 @@ export function spielSlug(heim: string, gast: string): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
   return `${norm(heim)}_${norm(gast)}`;
+}
+
+
+/* --------------------------------------------------- Spielverlauf (Timeline) */
+
+/**
+ * Ein Ereignis aus dem Spielverlauf — Tor oder Strafe.
+ *
+ * Diese Form kommt direkt von der Timeline-Seite (`/spiel/<slug>_<id>/timeline`)
+ * und enthält die Teamzuordnung, die im Spielbericht-Text fehlt.
+ */
+export type VerlaufEreignis = {
+  art: 'tor' | 'strafe';
+  /** Spielminute als „52:21". */
+  zeit: string;
+  /** Welches Team — `Heim`/`Gast` aus der Quelle aufgelöst. */
+  team: 'heim' | 'gast';
+  /** Kürzel des Teams, z. B. „ECK". */
+  teamKurz: string | null;
+  /** Nur bei Toren: Zwischenstand. */
+  heim: number | null;
+  gast: number | null;
+  /** Spieler (Nummer und Name, soweit die Quelle sie nennt). */
+  spielerNr: string | null;
+  spieler: string | null;
+  /** Nur bei Toren: Vorlagen. */
+  assists: string[];
+  /** Nur bei Toren: Spielsituation (EQ, PP1, SH …). */
+  situation: string | null;
+  /** Nur bei Strafen: Minuten und Grund. */
+  minuten: number | null;
+  grund: string | null;
+};
+
+/**
+ * Spielverlauf aus der Timeline-Seite lesen.
+ *
+ * Aufbau je Ereignis (geprüft 27.11.2026):
+ *
+ *   <article class="game-timeline-event game-timeline-event-away
+ *                   game-timeline-event-goal">
+ *     <time class="game-timeline-clock">52:21</time>
+ *     <span class="game-timeline-type">TOR</span>
+ *     <span class="game-timeline-score">3:<span class="fw-bold">7</span></span>
+ *     <div class="game-timeline-side">Gast · ECK</div>
+ *     <div class="game-timeline-line1"><a href="/spieler/…">D. Mieszkowski</a></div>
+ *     <div class="game-timeline-line2"><a>#97 M. White</a>, <a>#65 H. Garlent</a></div>
+ *
+ * Der Spielbericht-Text enthält dieselben Ereignisse, aber OHNE Team — deshalb
+ * ist die Timeline die bessere Quelle und liefert alles in einem Durchgang.
+ */
+export function parseTimeline(html: string): VerlaufEreignis[] {
+  if (!html) return [];
+  const liste: VerlaufEreignis[] = [];
+
+  for (const m of html.matchAll(
+    /<article class="game-timeline-event([^"]*)"([\s\S]{0,3000}?)<\/article>/g,
+  )) {
+    const klassen = m[1];
+    const innen = m[2];
+
+    const art: 'tor' | 'strafe' = /event-goal/.test(klassen) ? 'tor' : 'strafe';
+    if (!/event-goal|event-penalty/.test(klassen)) continue;
+
+    const team: 'heim' | 'gast' = /event-home/.test(klassen) ? 'heim' : 'gast';
+
+    const zeit = innen.match(/game-timeline-clock">\s*(\d{1,3}:\d{2})\s*</)?.[1];
+    if (!zeit) continue;
+
+    // „Heim · DRE" bzw. „Gast · ECK"
+    const seiteRoh = innen.match(/game-timeline-side">\s*([^<]{2,40})</)?.[1]?.trim() ?? '';
+    const teamKurz = seiteRoh.split('·')[1]?.trim() || null;
+
+    const spielerName =
+      text(innen.match(/game-timeline-line1">([\s\S]{0,400}?)<\/div>/)?.[1] ?? '')
+        .replace(/\s*\((?:PP\d?|SH\d?|EQ|EN|PS)\)\s*/i, ' ')
+        .trim() || null;
+
+    if (art === 'tor') {
+      /*
+       * Zwischenstand: „3:<span class="fw-bold">7". Die Fettung sitzt mal auf
+       * der linken, mal auf der rechten Zahl — deshalb wird ein festes Fenster
+       * genommen und daraus die ersten beiden Zahlen gelesen. Ein Muster, das
+       * sich an den Span-Tags orientiert, lieferte je nach Spiel immer denselben
+       * Wert.
+       */
+      /*
+       * Zwischenstand: „3:<span class="fw-bold">7". Die Fettung sitzt mal auf
+       * der linken, mal auf der rechten Zahl. Deshalb wird nur der Inhalt der
+       * äußeren Score-Spanne genommen und daraus die ersten beiden Zahlen
+       * gelesen — ein festes Zeichenfenster zog Zahlen aus dem nächsten Block
+       * mit und zeigte dadurch bei jedem Tor denselben Stand.
+       */
+      const standRoh =
+        innen.match(
+          /game-timeline-score">\s*<span[^>]*>([\s\S]{0,120}?)<\/span>\s*<\/span>/,
+        )?.[1] ?? '';
+      const zahlen = [...standRoh.matchAll(/(\d{1,2})/g)].map((x) => Number(x[1])).slice(0, 2);
+
+      const situation = innen.match(/game-timeline-line1">[\s\S]{0,400}?\((PP\d?|SH\d?|EQ|EN|PS)\)/)?.[1] ?? null;
+
+      // Assists stehen in line2 als „#97 M. White">, #65 H. Garlent"
+      const assistsRoh = innen.match(/game-timeline-line2">([\s\S]{0,600}?)<\/div>/)?.[1] ?? '';
+      const assists = [...assistsRoh.matchAll(/>([^<>]{2,40})</g)]
+        .map((a) => a[1].trim())
+        .filter((a) => a && a !== ',' && /#?\d/.test(a));
+
+      // Nummer aus dem Spielerlink/Text ziehen („#84 D. Mieszkowski")
+      const nr = spielerName?.match(/#(\d{1,2})/)?.[1] ?? null;
+
+      liste.push({
+        art,
+        zeit,
+        team,
+        teamKurz,
+        heim: zahlen[0] ?? null,
+        gast: zahlen[1] ?? null,
+        spielerNr: nr,
+        spieler: spielerName ? spielerName.replace(/^#\d+\s*/, '') : null,
+        assists,
+        situation,
+        minuten: null,
+        grund: null,
+      });
+    } else {
+      const minuten = innen.match(/game-timeline-duration">\s*(\d{1,2})\s*Min/)?.[1];
+      // Grund steht in line1 fett, Spieler in line2
+      const grund =
+        text(innen.match(/game-timeline-line1">([\s\S]{0,300}?)<\/div>/)?.[1] ?? '')
+          .replace(/\([^)]*\)/g, '')
+          .trim() || null;
+      const spielerZeile = text(innen.match(/game-timeline-line2">([\s\S]{0,400}?)<\/div>/)?.[1] ?? '').trim();
+      const nr = spielerZeile.match(/#(\d{1,2})/)?.[1] ?? null;
+
+      liste.push({
+        art,
+        zeit,
+        team,
+        teamKurz,
+        heim: null,
+        gast: null,
+        spielerNr: nr,
+        spieler: spielerZeile.replace(/^#\d+\s*/, '').trim() || null,
+        assists: [],
+        situation: null,
+        minuten: minuten ? Number(minuten) : null,
+        grund,
+      });
+    }
+  }
+
+  // Chronologisch, jüngstes zuerst
+  return liste.sort((a, b) => b.zeit.localeCompare(a.zeit));
 }
 
 /* ------------------------------------------------------------------ Tendenz */

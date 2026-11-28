@@ -15,6 +15,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Tim
 import { api, type Konto, type SpielDetail } from '../lib/api';
 import { UebertragungTabelle } from '../components/UebertragungTabelle';
 import { Aufstellung } from '../components/Aufstellung';
+import { SpielverlaufTicker } from '../components/SpielverlaufTicker';
 import type { Liga } from '../lib/uebertragung';
 
 /** Situation eines Tors in Klartext. */
@@ -153,22 +154,6 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   const tore = d.tore;
   const hatDetails = tore.length > 0 || d.strafen.length > 0 || d.teamStats.length > 0;
 
-  /*
-   * Spielverlauf als eine chronologische Liste aus Toren UND Strafen.
-   *
-   * Vorher standen nur Tore im Verlauf, die Strafzeiten hingen als eigener
-   * Block weit unten — beim Lesen fehlte der Zusammenhang („warum fiel das Tor
-   * in Überzahl?"). Timeouts liefert del-2.org nicht: die Timeline-Seite kennt
-   * nur die Ereignis-Typen TOR und STRAFE.
-   */
-  type Verlauf =
-    | { art: 'tor'; zeit: string; t: (typeof tore)[number] }
-    | { art: 'strafe'; zeit: string; s: (typeof d.strafen)[number] };
-
-  const verlauf: Verlauf[] = [
-    ...tore.map((t) => ({ art: 'tor' as const, zeit: t.zeit, t })),
-    ...d.strafen.map((x) => ({ art: 'strafe' as const, zeit: x.zeit, s: x })),
-  ].sort((a, b) => a.zeit.localeCompare(b.zeit));
 
   return (
     <>
@@ -247,84 +232,13 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
 
       <div className="app-container py-5">
         <div className="grid gap-4 lg:grid-cols-2">
-          {/* Spielverlauf: Tore und Strafen chronologisch */}
-          {verlauf.length > 0 && (
-            <section className="app-card">
-              <h2 className="app-section-title flex items-center gap-2">
-                <TrendingUp size={16} className="text-accent" /> Spielverlauf
-              </h2>
-              <ul className="mt-3 space-y-1">
-                {verlauf.map((v, i) => {
-                  const vorher = i > 0 ? verlauf[i - 1] : null;
-                  const minute = Number(v.zeit.split(':')[0]);
-                  const davorMinute = vorher ? Number(vorher.zeit.split(':')[0]) : -1;
-                  const neuesDrittel =
-                    !vorher ||
-                    (minute > 20 && davorMinute <= 20) ||
-                    (minute > 40 && davorMinute <= 40);
-
-                  return (
-                    <li key={`${v.art}-${v.zeit}-${i}`}>
-                      {neuesDrittel && (
-                        <p className="mb-1.5 mt-3 text-[9.5px] uppercase tracking-[0.1em] text-muted first:mt-0">
-                          {minute <= 20 ? '1.' : minute <= 40 ? '2.' : '3.'} Drittel
-                        </p>
-                      )}
-
-                      {v.art === 'tor' ? (
-                        <div className="flex items-start gap-2.5 py-1">
-                          <span className="w-10 shrink-0 text-[11px] tabular-nums text-muted">{v.t.zeit}</span>
-                          <span className="shrink-0 text-[12px] font-bold tabular-nums">
-                            {v.t.heim}:{v.t.gast}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[11.5px] leading-tight">
-                              <span className="font-semibold">Tor</span>{' '}
-                              {v.t.schuetzeNr && <span className="text-muted">#{v.t.schuetzeNr} </span>}
-                              {v.t.schuetze}
-                            </p>
-                            {v.t.assists.length > 0 && (
-                              <p className="mt-0.5 text-[10.5px] leading-tight text-muted">
-                                Assists: {v.t.assists.join(', ')}
-                              </p>
-                            )}
-                          </div>
-                          {situationLabel(v.t.situation) && (
-                            <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
-                              v.t.situation?.startsWith('PP')
-                                ? 'bg-accent/15 text-accent'
-                                : 'bg-surface-2 text-muted'
-                            }`}>
-                              {situationLabel(v.t.situation)}
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="flex items-start gap-2.5 py-1">
-                          <span className="w-10 shrink-0 text-[11px] tabular-nums text-muted">{v.s.zeit}</span>
-                          <span className="shrink-0 rounded bg-warn/15 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-warn">
-                            {v.s.minuten ? `${v.s.minuten} Min` : 'Strafe'}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[11.5px] leading-tight">
-                              {v.s.spielerNr && <span className="text-muted">#{v.s.spielerNr} </span>}
-                              {v.s.spieler}
-                              {v.s.grund ? <span className="text-muted"> · {v.s.grund}</span> : null}
-                            </p>
-                            {v.s.art && v.s.art !== 'Kleine Strafe' && (
-                              <p className="mt-0.5 text-[10.5px] leading-tight text-muted">{v.s.art}</p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="mt-3 text-[10px] leading-relaxed text-muted">
-                Tore und Strafzeiten. Auszeiten (Timeouts) veröffentlicht del-2.org nicht.
-              </p>
-            </section>
+          {/* Spielverlauf als Ticker: Zeit links, jüngstes zuerst */}
+          {(d.verlauf?.length ?? 0) > 0 && (
+            <SpielverlaufTicker
+              ereignisse={d.verlauf ?? []}
+              heimKurz={d.heimKurz}
+              gastKurz={d.gastKurz}
+            />
           )}
 
           <div className="grid gap-4">
