@@ -32,7 +32,7 @@ import {
 import { pushClient, type PushoverZugang } from './server/pushover.js';
 import { zusammenfassen } from './server/zusammenfassung.js';
 import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './server/konten.js';
-import { ladeSpielDetail, spielSlug, baueTendenz } from './server/spieldetail';
+import { ladeSpielDetail, spielSlug } from './server/spieldetail';
 import { wappenUrl } from './server/wappen';
 import { pushRouter, sendePushAnNutzer, sendeEreignis } from './server/push-route';
 import { benachrichtige, benachrichtigungsRouter } from './server/benachrichtigungen';
@@ -703,91 +703,6 @@ app.get('/api/:liga(del|nhl)/spiel/:id', (req, res) => {
     stats: [],
     hinweis: 'Für diese Liga liefert die Quelle keine Einzelheiten zu Aufstellung und Toren.',
   });
-});
-
-/**
- * Voraussichtliche Aufstellung beider Teams.
- *
- * Die echte Aufstellung erscheint auf del-2.org erst kurz vor dem Anpfiff.
- * Für die Zeit davor wird aus den letzten Spielen ausgezählt, wer regelmäßig
- * dabei war — der Endpunkt liefert also eine Tendenz, keine Zusage. Die
- * Oberfläche kennzeichnet das entsprechend.
- *
- * Ergebnis wird 30 Minuten zwischengespeichert: die letzten Spiele ändern sich
- * höchstens einmal am Tag, und der Aufruf kostet mehrere Seitenabrufe.
- */
-const tendenzCache = new Map<string, { zeit: number; wert: unknown }>();
-
-app.get('/api/del2/tendenz/:id', async (req, res) => {
-  const spielId = String(req.params.id);
-  if (!/^\d{1,8}$/.test(spielId)) return res.status(400).json({ fehler: 'Ungültige Spiel-ID.' });
-
-  const zwischen = tendenzCache.get(spielId) as { zeit: number; wert: { echt?: unknown } } | undefined;
-  const hatEcht = !!zwischen?.wert?.echt;
-  const haltbarkeit = hatEcht ? 30 * 60_000 : 5 * 60_000;
-  if (zwischen && Date.now() - zwischen.zeit < haltbarkeit) return res.json(zwischen.wert);
-
-  const spiel = CACHE.del2?.spiele.find((s) => String(s.id) === spielId);
-  if (!spiel) return res.status(404).json({ fehler: 'Spiel nicht gefunden.' });
-
-  const heim = spiel.heim?.name ?? '';
-  const gast = spiel.gast?.name ?? '';
-
-  try {
-    /*
-     * Die letzten beendeten Spiele beider Teams. Acht je Verein: genug für eine
-     * belastbare Tendenz, ohne dass der Abruf zu lange dauert (jedes Spiel ist
-     * eine eigene Seite bei del-2.org).
-     */
-    const letzte = (name: string) =>
-      (CACHE.del2?.spiele ?? [])
-        .filter((s) => s.beendet && s.datum && (s.heim?.name === name || s.gast?.name === name))
-        .sort((a, b) => String(b.datum).localeCompare(String(a.datum)))
-        .slice(0, 8);
-
-    const spieleHeim = letzte(heim);
-    const spieleGast = letzte(gast);
-
-    const details = await Promise.all(
-      [...spieleHeim, ...spieleGast].map(async (s) => {
-        const slug = s.slug ?? spielSlug(s.heim?.name ?? '', s.gast?.name ?? '');
-        const d = await ladeSpielDetail(String(s.id), slug).catch(() => null);
-        return d ? { datum: s.datum, lineup: d.lineup } : null;
-      }),
-    );
-
-    const brauchbar = details.filter((d): d is { datum: string | null; lineup: NonNullable<typeof d>['lineup'] } => !!d);
-
-    /*
-     * Sobald der Verein die echte Aufstellung veröffentlicht, hat sie Vorrang.
-     * Sie steht auf derselben Unterseite, die auch die Tendenz-Spiele liefert —
-     * deshalb wird das anstehende Spiel zusätzlich geprüft.
-     */
-    const eigenes = await ladeSpielDetail(
-      spielId,
-      spiel.slug ?? spielSlug(heim, gast),
-    ).catch(() => null);
-
-    const echteAufstellung = (eigenes?.lineup ?? []).some((t) =>
-      (t.reihen ?? []).some((r) => (r.spieler ?? []).length > 0),
-    )
-      ? eigenes!.lineup
-      : null;
-
-    const wert = {
-      heim: baueTendenz(heim, brauchbar),
-      gast: baueTendenz(gast, brauchbar),
-      /** Echte Aufstellung, sobald veröffentlicht — dann hat sie Vorrang. */
-      echt: echteAufstellung,
-      stand: Date.now(),
-    };
-    // Ohne echte Aufstellung 5 Minuten zwischengespeichert: kurz vor dem
-    // Anpfiff muss sie zügig nachrutschen, sobald del-2.org sie freigibt.
-    tendenzCache.set(spielId, { zeit: Date.now(), wert });
-    res.json(wert);
-  } catch (e) {
-    res.status(500).json({ fehler: 'Tendenz ließ sich nicht bauen.', detail: String(e) });
-  }
 });
 
 app.get('/api/del2/spiel/:id', async (req, res) => {

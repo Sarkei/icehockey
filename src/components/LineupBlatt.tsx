@@ -24,59 +24,6 @@ function kurz(name: string): string {
   return teile.length > 1 ? teile[teile.length - 1] : name;
 }
 
-/**
- * Kader eines Teams in Sturmreihen und Verteidigerpaare zerlegen.
- *
- * Grundlage sind alle Reihen der Aufstellung. Die Quelle trennt die Spieler
- * nach Position (G/D/F); daraus werden fortlaufend Dreierblöcke für den Sturm
- * und Zweierblöcke für die Abwehr gebildet — so wie auf einem LINE UP-Blatt:
- *
- *   S1  Stürmer 1–3      V1  Verteidiger 1–2
- *   S2  Stürmer 4–6      V2  Verteidiger 3–4
- *   …
- *
- * Torhüter stehen getrennt oben.
- */
-function aufteilen(team: LineupTeam | null) {
-  if (!team?.reihen?.length) return null;
-
-  const alle = team.reihen.flatMap((r) => r.spieler ?? []).filter((s) => s.nummer && s.name);
-  if (!alle.length) return null;
-
-  const tor = alle.filter((s) => /^G$/i.test(s.position));
-  const abwehr = alle.filter((s) => /^D$/i.test(s.position));
-  const sturm = alle.filter((s) => !/^G$/i.test(s.position) && !/^D$/i.test(s.position));
-
-  /*
-   * Fehlt die Positionsangabe (alte Datensätze), die Reihen der Quelle nutzen:
-   * Reihe 1 = Starting Six (Tor, 2 Verteidiger, 3 Stürmer), danach fortlaufend.
-   */
-  if (!tor.length && !abwehr.length) {
-    const bloecke = team.reihen.filter((r) => (r.spieler ?? []).length);
-    const flach = bloecke.flatMap((r) => r.spieler);
-    return {
-      torhueter: flach.slice(0, 1),
-      sturmreihen: [flach.slice(1, 4), flach.slice(4, 7), flach.slice(7, 10), flach.slice(10, 13)].filter(
-        (x) => x.length,
-      ),
-      verteidigerpaare: [flach.slice(13, 15), flach.slice(15, 17), flach.slice(17, 19)].filter((x) => x.length),
-    };
-  }
-
-  /** In Blöcke fester Größe schneiden. */
-  const bloecke = <T,>(liste: T[], groesse: number): T[][] => {
-    const ergebnis: T[][] = [];
-    for (let i = 0; i < liste.length; i += groesse) ergebnis.push(liste.slice(i, i + groesse));
-    return ergebnis;
-  };
-
-  return {
-    torhueter: tor,
-    sturmreihen: bloecke(sturm, 3),
-    verteidigerpaare: bloecke(abwehr, 2),
-  };
-}
-
 /** Ein Spieler als Kachel: Bild, Nummer, Nachname. */
 function Kachel({ s, herkunft }: { s: Spieler; herkunft?: string }) {
   const inhalt = (
@@ -114,10 +61,17 @@ function Kachel({ s, herkunft }: { s: Spieler; herkunft?: string }) {
 /**
  * Aufstellung als LINE UP-Blatt.
  *
- * Hauptansicht ist immer das Heimteam (bzw. der Lieblingsteam-Kontext), weil
- * das die Mannschaft ist, die man sehen will. Mit den Pfeilen links und rechts
- * lässt sich auf das andere Team wechseln — beide Mannschaften stehen nie
- * gleichzeitig, sonst wird das Blatt auf dem Handy unlesbar.
+ * Zeigt **genau die Reihen, die die Quelle liefert** — „Starting Six",
+ * „1.Reihe", „2.Reihe" … mit der Besetzung, die dort steht. Es wird nichts
+ * umgruppiert, nichts zusammengefasst und keine Reihe erfunden. Fehlt eine
+ * Reihe in der Quelle, fehlt sie auch hier.
+ *
+ * Vorher wurden aus den Positionen eigene Blöcke gebildet (S1–S4 für den Sturm,
+ * V1–V4 für die Abwehr). Das war eine Schätzung — del-2.org nennt die
+ * tatsächlichen Reihen aber selbst.
+ *
+ * Es ist immer nur ein Team sichtbar; die Pfeile wechseln zwischen Heim und
+ * Gast.
  */
 export function LineupBlatt({
   heim,
@@ -135,7 +89,6 @@ export function LineupBlatt({
 
   const teams = [heim, gast];
   const aktiv = teams[seite];
-  const daten = aufteilen(aktiv);
   const gibtBeide = !!heim?.reihen?.length && !!gast?.reihen?.length;
 
   if (!heim?.reihen?.length && !gast?.reihen?.length) return null;
@@ -180,51 +133,26 @@ export function LineupBlatt({
 
       <p className="lineup-teamname">{aktiv?.team ?? '—'}</p>
 
-      {daten ? (
-        <>
-          {/* Torhüter */}
-          {daten.torhueter.length > 0 && (
-            <div className="lineup-gruppe">
-              <span className="lineup-gruppe__marke">T</span>
-              <div className="lineup-reihe lineup-reihe--tor">
-                {daten.torhueter.map((s) => (
-                  <Kachel key={`tw-${s.nummer}`} s={s} herkunft={herkunft} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Sturmreihen S1–S4 */}
-          {daten.sturmreihen.map((reihe, i) => (
-            <div key={`s${i}`} className="lineup-gruppe">
-              <span className="lineup-gruppe__marke">S{i + 1}</span>
+      {aktiv?.reihen?.length ? (
+        aktiv.reihen
+          .filter((r) => (r.spieler ?? []).length > 0)
+          .map((r, i) => (
+            <div key={`${r.label}-${i}`} className="lineup-gruppe">
+              <span className="lineup-gruppe__marke">{r.label}</span>
               <div className="lineup-reihe">
-                {reihe.map((s) => (
-                  <Kachel key={`s${i}-${s.nummer}`} s={s} herkunft={herkunft} />
+                {r.spieler.map((s) => (
+                  <Kachel key={`${r.label}-${s.nummer}`} s={s} herkunft={herkunft} />
                 ))}
               </div>
             </div>
-          ))}
-
-          {/* Verteidigerpaare V1–V4 */}
-          {daten.verteidigerpaare.map((reihe, i) => (
-            <div key={`v${i}`} className="lineup-gruppe">
-              <span className="lineup-gruppe__marke lineup-gruppe__marke--v">V{i + 1}</span>
-              <div className="lineup-reihe">
-                {reihe.map((s) => (
-                  <Kachel key={`v${i}-${s.nummer}`} s={s} herkunft={herkunft} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </>
+          ))
       ) : (
         <p className="aufstellung-leer">Für dieses Team liegt keine Aufstellung vor.</p>
       )}
 
       <p className="lineup-fuss">
         {gibtBeide ? 'Mit den Pfeilen wechselst du zum anderen Team. ' : ''}
-        Spieler antippen öffnet das Profil.
+        Reihen und Besetzung wie von del-2.org veröffentlicht. Spieler antippen öffnet das Profil.
       </p>
     </section>
   );

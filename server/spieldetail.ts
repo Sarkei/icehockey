@@ -746,17 +746,55 @@ function parseLineup(html: string): SpielDetail['lineup'] {
    * „away" erst nach allen Spielern steht; eine über den Gast-Torwart, weil
    * die Reihen ohne Torwart gar keinen haben.
    */
-  const tabs: Array<{ id: string; label: string; art: 'start' | 'reihe' }> = [
-    { id: 'pills-0', label: 'Starting Six', art: 'start' },
-    // pills-1 wiederholt pills-0 unter dem Namen „1. Reihe" — wird verworfen
-    { id: 'pills-2', label: '2. Reihe', art: 'reihe' },
-    { id: 'pills-3', label: '3. Reihe', art: 'reihe' },
-    { id: 'pills-4', label: '4. Reihe', art: 'reihe' },
-  ];
+  /*
+   * Die Reihen stehen als Tab-Beschriftung in der Quelle:
+   *   pills-0 = „Starting Six", pills-1 … pills-4 = „1.Reihe" … „4.Reihe".
+   *
+   * Vorher wurde pills-1 als Dublette von pills-0 verworfen und pills-2
+   * pauschal „2. Reihe" genannt. Beides war falsch: pills-0 zeigt die
+   * Starting Six (Tor, Verteidigerpaar, eine Sturmreihe beider Teams),
+   * pills-1 eine ANDERE Sturmreihe derselben Starting Six. Wird pills-1
+   * verworfen, fehlt eine komplette Sturmreihe; wird pills-2 „2. Reihe"
+   * genannt, stimmt die Nummerierung nicht mehr.
+   *
+   * Deshalb: Beschriftung aus der Quelle lesen, nichts umbenennen, nichts
+   * weglassen.
+   */
+  const tabs = [...html.matchAll(
+    /id="(pills-\d+)-tab"[^>]*>[\s\S]{0,120}?<\/button>/g,
+  )]
+    .map((m) => {
+      // Text aus den beiden Spans („Starting Six" / „Start", „1.Reihe" …)
+      /*
+       * Der Tab hat zwei Spans: lang („Starting Six", ab sm sichtbar) und
+       * kurz („Start"). Beide zusammen ergaben „Starting Six Start".
+       * Deshalb nur den Inhalt des ERSTEN Spans nehmen.
+       */
+      const label = text(
+        m[0].match(/<span[^>]*>([\s\S]{0,40}?)<\/span>/)?.[1] ??
+          m[0].replace(/^[^>]*>/, '').replace(/<\/button>$/, ''),
+      ).trim();
+      return { id: m[1], label };
+    })
+    .filter((t) => t.label);
+
+  /*
+   * Fällt die Tab-Erkennung aus (andere Seitenversion), bleibt die feste
+   * Zuordnung als Rückfallebene — dann aber vollständig, inklusive pills-1.
+   */
+  const reihen = tabs.length
+    ? tabs.map((t) => ({ id: t.id, label: t.label, art: /starting/i.test(t.label) ? ('start' as const) : ('reihe' as const) }))
+    : [
+        { id: 'pills-0', label: 'Starting Six', art: 'start' as const },
+        { id: 'pills-1', label: '1.Reihe', art: 'reihe' as const },
+        { id: 'pills-2', label: '2.Reihe', art: 'reihe' as const },
+        { id: 'pills-3', label: '3.Reihe', art: 'reihe' as const },
+        { id: 'pills-4', label: '4.Reihe', art: 'reihe' as const },
+      ];
 
   const jeTeam = new Map<string, AufstellungsReihe[]>();
 
-  for (const tab of tabs) {
+  for (const tab of reihen) {
     const start = html.indexOf(`id="${tab.id}"`);
     if (start < 0) continue;
     const naechster = html.slice(start + 10).search(/id="pills-\d"/);
@@ -805,13 +843,20 @@ function parseLineup(html: string): SpielDetail['lineup'] {
       const teamName = teamKey === 'heim' ? heimName : gastName;
       const liste = jeTeam.get(teamName) ?? [];
 
-      // Eine Reihe = alle Spieler dieses Tabs für dieses Team
-      const spieler = eigeneZeilen.flat();
-      const bekannt = new Set(liste.flatMap((r) => r.spieler.map((x) => x.nummer)));
-      const neue = spieler.filter((x) => !bekannt.has(x.nummer) && x.nummer);
-      if (!neue.length) continue;
+      /*
+       * Eine Reihe = alle Spieler dieses Tabs für dieses Team.
+       *
+       * KEINE Entdopplung über die Trikotnummer: pills-0 (Starting Six) und
+       * pills-1 (1.Reihe) enthalten bewusst dieselben Feldspieler — die
+       * Starting Six IST die 1. Reihe, nur zusätzlich mit der Aufstellung auf
+       * dem Eis. Eine Entdopplung löschte deshalb die komplette 1. Reihe.
+       * Doppelte Anzeigen entstehen nicht, weil jede Reihe ihr eigenes Label
+       * aus der Quelle trägt.
+       */
+      const spieler = eigeneZeilen.flat().filter((x) => x.nummer && x.name);
+      if (!spieler.length) continue;
 
-      liste.push({ label: tab.label, art: tab.art, spieler: neue.map(schlank) });
+      liste.push({ label: tab.label, art: tab.art, spieler: spieler.map(schlank) });
       jeTeam.set(teamName, liste);
     }
   }
@@ -1008,170 +1053,4 @@ export function parseTimeline(html: string): VerlaufEreignis[] {
 
   // Chronologisch, jüngstes zuerst
   return liste.sort((a, b) => b.zeit.localeCompare(a.zeit));
-}
-
-/* ------------------------------------------------------------------ Tendenz */
-
-/**
- * Voraussichtliche Aufstellung eines Teams.
- *
- * del-2.org veröffentlicht die Aufstellung erst kurz vor dem Anpfiff — bis
- * dahin ist die `/lineup`-Seite ein leeres Gerüst (Tabs ohne Spieler). Damit man
- * in den Stunden davor trotzdem sieht, wer wahrscheinlich aufläuft, wird hier
- * aus den letzten Spielen ausgezählt, wer wie oft dabei war.
- *
- * Gezählt wird je Trikotnummer, weil Namen unterschiedlich geschrieben werden
- * („F. Hegmann" / „Fabian Hegmann") und die Nummer eindeutig ist. Torhüter
- * werden getrennt geführt, damit der Starter vorn steht.
- */
-export type TendenzSpieler = {
-  nummer: string;
-  name: string;
-  position: string;
-  /** Foto vom Spielerbogen — ohne Bild bleibt der Kreis in der Anzeige leer. */
-  bild?: string;
-  /** Für den Link zum Spielerprofil. */
-  slug?: string;
-  /** In wie vielen der geprüften Spiele dabei. */
-  dabei: number;
-  /** Wie viele Spiele geprüft wurden. */
-  geprueft: number;
-};
-
-export type TendenzReihe = { label: string; spieler: TendenzSpieler[] };
-
-export type TendenzTeam = {
-  team: string;
-  reihen: TendenzReihe[];
-  /** Spiele, aus denen die Tendenz gebaut wurde. */
-  grundlage: number;
-  /** Zeitpunkt des jüngsten geprüften Spiels (ISO). */
-  juengstes: string | null;
-};
-
-/**
- * Baut die Tendenz aus mehreren Spiel-Details.
- *
- * @param teamName  Verein, für den die Tendenz gilt
- * @param details   Spiel-Details mit `lineup` (neueste zuerst)
- */
-export function baueTendenz(
-  teamName: string,
-  details: Array<{ datum?: string | null; lineup?: SpielDetail['lineup'] }>,
-): TendenzTeam | null {
-  const zaehler = new Map<string, { spieler: TendenzSpieler; reihen: Map<string, number> }>();
-  let geprueft = 0;
-  let juengstes: string | null = null;
-
-  for (const d of details) {
-    const block = (d.lineup ?? []).find((t) => t.team && gleich(t.team, teamName));
-    if (!block?.reihen?.length) continue;
-    geprueft += 1;
-    if (d.datum && (!juengstes || d.datum > juengstes)) juengstes = d.datum;
-
-    /*
-     * Derselbe Spieler kann in einem Spiel in zwei Reihen stehen (Starting Six
-     * und 1. Reihe überschneiden sich). Pro Spiel darf er nur einmal zählen,
-     * sonst kommt „9 von 8 Spielen" heraus.
-     */
-    const schonGesehen = new Set<string>();
-
-    for (const reihe of block.reihen) {
-      for (const s of reihe.spieler) {
-        if (!s.nummer || !s.name) continue;
-        if (schonGesehen.has(s.nummer)) continue;
-        schonGesehen.add(s.nummer);
-        const eintrag = zaehler.get(s.nummer) ?? {
-          spieler: {
-            nummer: s.nummer,
-            name: s.name,
-            position: s.position ?? '',
-            bild: s.bild,
-            slug: s.slug,
-            dabei: 0,
-            geprueft: 0,
-          },
-          reihen: new Map<string, number>(),
-        };
-        // Den längeren Namen behalten — „Fabian Hegmann" statt „F. Hegmann"
-        if (s.name.length > eintrag.spieler.name.length) eintrag.spieler.name = s.name;
-        // Bild/Slug nachtragen, falls in diesem Spiel vorhanden und bisher leer
-        if (s.bild && !eintrag.spieler.bild) eintrag.spieler.bild = s.bild;
-        if (s.slug && !eintrag.spieler.slug) eintrag.spieler.slug = s.slug;
-        eintrag.spieler.dabei += 1;
-        eintrag.reihen.set(reihe.label, (eintrag.reihen.get(reihe.label) ?? 0) + 1);
-        zaehler.set(s.nummer, eintrag);
-      }
-    }
-  }
-
-  if (!geprueft) return null;
-
-  const alle = [...zaehler.values()].map((e) => {
-    // Häufigste Reihe dieses Spielers
-    let besteReihe = '';
-    let besteAnzahl = -1;
-    for (const [label, anzahl] of e.reihen) {
-      if (anzahl > besteAnzahl) {
-        besteAnzahl = anzahl;
-        besteReihe = label;
-      }
-    }
-    e.spieler.geprueft = geprueft;
-    return { spieler: e.spieler, reihe: besteReihe };
-  });
-
-  /*
-   * Nur Spieler, die in mindestens der Hälfte der Spiele dabei waren — sonst
-   * würde ein einzelner Kurzeinsatz die Tendenz verwässern.
-   */
-  const mindestens = Math.max(2, Math.ceil(geprueft * 0.5));
-  const fest = alle.filter((x) => x.spieler.dabei >= mindestens);
-  const verwendbar = fest.length >= 8 ? fest : alle;
-
-  /*
-   * Gruppierung nach Position, nicht nach Reihe.
-   *
-   * Die Reihen aus verschiedenen Spielen lassen sich nicht sinnvoll
-   * zusammenlegen — in einem Spiel steht ein Spieler in der „Starting Six", im
-   * nächsten in der „1. Reihe", und einzelne Reihen bleiben halb leer. Die
-   * Position (Torhüter / Verteidiger / Stürmer) ist dagegen stabil und immer
-   * richtig. Innerhalb der Gruppe steht vorn, wer am häufigsten dabei war.
-   */
-  /*
-   * Position ist nicht immer gepflegt — bei älteren Spielen fehlt sie, dann
-   * landete ein Torwart bei den Stürmern. Rückfallebene ist deshalb die Reihe,
-   * in der der Spieler am häufigsten stand: „Torhüter" ist eindeutig.
-   */
-  const gruppe = (position: string, besteReihe: string): 'Torhüter' | 'Verteidiger' | 'Stürmer' => {
-    const p = position.trim().toUpperCase();
-    if (p === 'G') return 'Torhüter';
-    if (p === 'D') return 'Verteidiger';
-    if (p === 'F' || p === 'C' || p === 'LW' || p === 'RW') return 'Stürmer';
-    if (/torh/i.test(besteReihe)) return 'Torhüter';
-    return 'Stürmer';
-  };
-
-  const nachGruppe = new Map<string, TendenzSpieler[]>();
-  for (const x of verwendbar) {
-    const label = gruppe(x.spieler.position, x.reihe);
-    const liste = nachGruppe.get(label) ?? [];
-    liste.push(x.spieler);
-    nachGruppe.set(label, liste);
-  }
-
-  const ordnung = ['Torhüter', 'Verteidiger', 'Stürmer'];
-  const reihen: TendenzReihe[] = [...nachGruppe.entries()]
-    .sort((a, b) => ordnung.indexOf(a[0]) - ordnung.indexOf(b[0]))
-    .map(([label, spieler]) => ({
-      label,
-      spieler: spieler.sort((a, b) => b.dabei - a.dabei || Number(a.nummer) - Number(b.nummer)),
-    }));
-
-  return { team: teamName, reihen, grundlage: geprueft, juengstes };
-}
-
-/** Teamnamen vergleichen, ohne auf Groß-/Kleinschreibung zu achten. */
-function gleich(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
