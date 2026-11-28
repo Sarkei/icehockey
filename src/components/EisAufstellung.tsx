@@ -210,16 +210,33 @@ export function EisAufstellung({
    */
   const formation = (t: EisTeam | null) => {
     if (!t?.reihen?.length) return null;
-    const reihe = t.reihen.find((r) => r.art === 'start') ?? t.reihen[0];
-    if (!reihe?.spieler?.length) return null;
-    const tor = reihe.spieler.filter((s) => /^G$/i.test(s.position));
-    const abwehr = reihe.spieler.filter((s) => /^D$/i.test(s.position));
-    const sturm = reihe.spieler.filter((s) => !/^G$/i.test(s.position) && !/^D$/i.test(s.position));
-    // Notfall: fehlt die Position, die Spieler einfach der Reihe nach aufteilen
+
+    /*
+     * Aus ALLEN Reihen den Kader ziehen, nicht nur aus der ersten.
+     *
+     * Die echte Aufstellung liefert „Starting Six" als erste Reihe mit sechs
+     * Spielern — dort passte das Abgreifen der ersten Reihe. Die
+     * voraussichtliche Aufstellung gruppiert aber nach Position (Reihe 1 =
+     * Torhüter, Reihe 2 = Verteidiger, Reihe 3 = Stürmer). Griff man nur die
+     * erste Reihe, standen deshalb nur die zwei Torhüter auf dem Eis.
+     */
+    const alle = t.reihen.flatMap((r) => r.spieler ?? []);
+    if (!alle.length) return null;
+
+    const tor = alle.filter((s) => /^G$/i.test(s.position));
+    const abwehr = alle.filter((s) => /^D$/i.test(s.position));
+    const stuermer = alle.filter((s) => !/^G$/i.test(s.position) && !/^D$/i.test(s.position));
+
+    /*
+     * Fehlt die Position (alte Datensätze), die Starting Six der Reihe nach
+     * aufteilen: 1 Torwart, 2 Verteidiger, 3 Stürmer.
+     */
     if (!tor.length && !abwehr.length) {
-      return { tor: sturm.slice(0, 1), abwehr: sturm.slice(1, 3), sturm: sturm.slice(3, 6) };
+      const start = t.reihen.find((r) => r.art === 'start')?.spieler ?? alle;
+      return { tor: start.slice(0, 1), abwehr: start.slice(1, 3), sturm: start.slice(3, 6) };
     }
-    return { tor, abwehr, sturm };
+
+    return { tor, abwehr, sturm: stuermer };
   };
 
   const heimF = formation(heim);

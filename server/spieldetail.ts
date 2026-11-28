@@ -108,7 +108,12 @@ export type SpielDetail = {
   /** Aufstellung: Reihen mit Spielern (kommt von `/spiel/<slug>/lineup`). */
   lineup: Array<{
     team: string;
-    reihen: Array<{ label: string; spieler: Array<{ nummer: string; name: string; position: string }> }>;
+    reihen: Array<{
+      label: string;
+      /** `start` = Starting Six, `reihe` = weitere Reihe, `torhueter` = Ersatz. */
+      art?: 'start' | 'reihe' | 'torhueter';
+      spieler: Array<{ nummer: string; name: string; position: string; bild?: string; slug?: string }>;
+    }>;
   }>;
   /** Spielerstatistiken aus dem Boxscore (`/spiel/<slug>/boxscore`). */
   stats: Array<Record<string, unknown>>;
@@ -864,6 +869,10 @@ export type TendenzSpieler = {
   nummer: string;
   name: string;
   position: string;
+  /** Foto vom Spielerbogen — ohne Bild bleibt der Kreis in der Anzeige leer. */
+  bild?: string;
+  /** Für den Link zum Spielerprofil. */
+  slug?: string;
   /** In wie vielen der geprüften Spiele dabei. */
   dabei: number;
   /** Wie viele Spiele geprüft wurden. */
@@ -914,11 +923,22 @@ export function baueTendenz(
         if (schonGesehen.has(s.nummer)) continue;
         schonGesehen.add(s.nummer);
         const eintrag = zaehler.get(s.nummer) ?? {
-          spieler: { nummer: s.nummer, name: s.name, position: s.position ?? '', dabei: 0, geprueft: 0 },
+          spieler: {
+            nummer: s.nummer,
+            name: s.name,
+            position: s.position ?? '',
+            bild: s.bild,
+            slug: s.slug,
+            dabei: 0,
+            geprueft: 0,
+          },
           reihen: new Map<string, number>(),
         };
         // Den längeren Namen behalten — „Fabian Hegmann" statt „F. Hegmann"
         if (s.name.length > eintrag.spieler.name.length) eintrag.spieler.name = s.name;
+        // Bild/Slug nachtragen, falls in diesem Spiel vorhanden und bisher leer
+        if (s.bild && !eintrag.spieler.bild) eintrag.spieler.bild = s.bild;
+        if (s.slug && !eintrag.spieler.slug) eintrag.spieler.slug = s.slug;
         eintrag.spieler.dabei += 1;
         eintrag.reihen.set(reihe.label, (eintrag.reihen.get(reihe.label) ?? 0) + 1);
         zaehler.set(s.nummer, eintrag);

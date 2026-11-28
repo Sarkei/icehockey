@@ -9,14 +9,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Countdown } from '../components/Countdown';
-import { EisAufstellung, LinesListe, type EisTeam } from '../components/EisAufstellung';
 import {
   Activity, ArrowRight, CalendarDays, ListOrdered, MapPin, Newspaper, Radio,
   Shield, Users, Trophy,
 } from 'lucide-react';
 import {
   api, LIGA_LABEL, type ClubInfo, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile,
-  type Tendenz,
 } from '../lib/api';
 import { clubIdFuer } from '../lib/api';
 import { letzteSpiele } from '../lib/spiele';
@@ -25,7 +23,6 @@ export default function StartPage({ konto }: { konto: Konto }) {
   const [spiele, setSpiele] = useState<Spiel[]>([]);
   const [live, setLive] = useState<Spiel[]>([]);
   const [news, setNews] = useState<News[]>([]);
-  const [aufstellung, setAufstellung] = useState<Tendenz | null>(null);
   const [tabelle, setTabelle] = useState<TabellenZeile[]>([]);
   const [club, setClub] = useState<ClubInfo | null>(null);
   const [laedt, setLaedt] = useState(true);
@@ -74,21 +71,6 @@ export default function StartPage({ konto }: { konto: Konto }) {
   // Neuestes Spiel oben, fünftletztes unten (Quelle liefert aufsteigend).
   const letzte = letzteSpiele(spiele, 5);
 
-  /*
-   * Aufstellung des nächsten Spiels laden — Tim will die Eisfläche direkt auf
-   * der Startseite sehen, nicht erst nach dem Tippen auf die Spielseite.
-   * Echte Aufstellung hat Vorrang, sonst die Tendenz aus den letzten Spielen.
-   */
-  const naechsteId = naechstes?.id;
-  useEffect(() => {
-    if (!naechsteId) return;
-    let ab = false;
-    api
-      .tendenz(String(naechsteId))
-      .then((t) => { if (!ab && 'heim' in t) setAufstellung(t); })
-      .catch(() => { if (!ab) setAufstellung(null); });
-    return () => { ab = true; };
-  }, [naechsteId]);
   // Quelle liefert die Form-Zellen bereits neuestes zuerst — nicht umdrehen.
   const form = zeile?.form ? zeile.form.split('').slice(0, 5) : [];
 
@@ -235,49 +217,6 @@ export default function StartPage({ konto }: { konto: Konto }) {
           </div>
         )}
       </section>
-
-      {/*
-       * Aufstellung direkt auf der Startseite: die Eisfläche mit beiden
-       * Starting Six. Vorher war sie nur auf der Spiel-Detailseite erreichbar —
-       * Tim hat sie deshalb nicht gesehen.
-       */}
-      {naechstes && aufstellung && (
-        <section className="app-container pb-9">
-          <h2 className="app-section-title flex items-center gap-2">
-            <Users size={18} className="text-accent" /> Aufstellung
-            {!aufstellung.echt?.length && (
-              <span className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-accent">
-                voraussichtlich
-              </span>
-            )}
-          </h2>
-          <div className="mt-3">
-            <EisAufstellung
-              herkunft="/"
-              heim={
-                aufstellung.echt?.length
-                  ? (aufstellung.echt.find((t) => /heim|starbulls|rosenheim/i.test(t.team) && t.team.trim().toLowerCase() === naechstes.heim.name.trim().toLowerCase()) ??
-                     aufstellung.echt[0]) as EisTeam
-                  : (aufstellung.heim as unknown as EisTeam)
-              }
-              gast={
-                aufstellung.echt?.length
-                  ? (aufstellung.echt.find((t) => t.team.trim().toLowerCase() === naechstes.gast.name.trim().toLowerCase()) ??
-                     aufstellung.echt[1]) as EisTeam
-                  : (aufstellung.gast as unknown as EisTeam)
-              }
-            />
-          </div>
-          <LinesListe
-            teams={
-              aufstellung.echt?.length
-                ? (aufstellung.echt as EisTeam[])
-                : ([aufstellung.heim, aufstellung.gast] as unknown as EisTeam[])
-            }
-            vorlaeufig={!aufstellung.echt?.length}
-          />
-        </section>
-      )}
 
       {/* Letzte 5 Spiele als Tabelle */}
       {letzte.length > 0 && (
