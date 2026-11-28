@@ -32,12 +32,12 @@ function Kachel({ s, herkunft }: { s: Spieler; herkunft?: string }) {
         {s.bild ? (
           <img src={s.bild} alt={s.name} loading="lazy" />
         ) : (
-          <span className="lineup-kachel__nr">{s.nummer}</span>
+          <span className="lineup-kachel__placeholder">{s.nummer}</span>
         )}
       </span>
       <span className="lineup-kachel__name">
         <span className="lineup-kachel__nummer">{s.nummer}</span>
-        {kurz(s.name)}
+        <span className="lineup-kachel__kurz">{kurz(s.name)}</span>
       </span>
     </>
   );
@@ -59,30 +59,29 @@ function Kachel({ s, herkunft }: { s: Spieler; herkunft?: string }) {
 }
 
 /**
- * Aufstellung als LINE UP-Blatt.
+ * Kader als LINE UP-Blatt.
  *
- * Zeigt **genau die Reihen, die die Quelle liefert** — „Starting Six",
- * „1.Reihe", „2.Reihe" … mit der Besetzung, die dort steht. Es wird nichts
- * umgruppiert, nichts zusammengefasst und keine Reihe erfunden. Fehlt eine
- * Reihe in der Quelle, fehlt sie auch hier.
+ * Aufbau wie auf einem Mannschaftsbogen:
  *
- * Vorher wurden aus den Positionen eigene Blöcke gebildet (S1–S4 für den Sturm,
- * V1–V4 für die Abwehr). Das war eine Schätzung — del-2.org nennt die
- * tatsächlichen Reihen aber selbst.
+ *   Torhüter   eigener Abschnitt oben
+ *   S1, S2 …   Sturmreihen
+ *   V1, V2 …   Verteidigerpaare — eigener Abschnitt, optisch vom Sturm getrennt
  *
- * Es ist immer nur ein Team sichtbar; die Pfeile wechseln zwischen Heim und
- * Gast.
+ * Die Starting Six erscheint hier **nicht**, die steht bereits als Grafik
+ * darüber. Torhüter stehen nicht in den Reihen, weil sie nicht durchwechseln.
+ *
+ * Grundlage sind ausschließlich die Reihen von del-2.org. Innerhalb einer Reihe
+ * werden Torhüter abgetrennt und die Feldspieler nach Position in Sturm und
+ * Abwehr sortiert — beides steht so in der Quelle, es wird nichts ergänzt.
  */
 export function LineupBlatt({
   heim,
   gast,
   herkunft,
-  vorlaeufig = false,
 }: {
   heim: LineupTeam | null;
   gast: LineupTeam | null;
   herkunft?: string;
-  vorlaeufig?: boolean;
 }) {
   // 0 = Heim, 1 = Gast. Start beim Heimteam.
   const [seite, setSeite] = useState<0 | 1>(0);
@@ -93,16 +92,42 @@ export function LineupBlatt({
 
   if (!heim?.reihen?.length && !gast?.reihen?.length) return null;
 
+  /*
+   * Die Starting Six fällt weg (steht schon als Grafik oben). Aus dem Rest
+   * werden Torhüter gesammelt und die Feldspieler je Reihe nach Sturm und
+   * Abwehr getrennt.
+   */
+  const reihen = (aktiv?.reihen ?? []).filter((r) => !/starting/i.test(r.label));
+
+  const torhueter: Spieler[] = [];
+  const sturmBloecke: Spieler[][] = [];
+  const abwehrBloecke: Spieler[][] = [];
+
+  for (const r of reihen) {
+    for (const s of r.spieler ?? []) {
+      if (/^G$/i.test(s.position) && !torhueter.some((x) => x.nummer === s.nummer)) {
+        torhueter.push(s);
+      }
+    }
+
+    const feld = (r.spieler ?? []).filter((s) => !/^G$/i.test(s.position));
+    /*
+     * Eine Zeile der Quelle enthält beides: das Verteidigerpaar und die
+     * Sturmreihe (gespiegelte Eisaufstellung). Deshalb entstehen daraus zwei
+     * Blöcke — erst Sturm, dann Abwehr.
+     */
+    const sturm = feld.filter((s) => !/^D$/i.test(s.position));
+    const abwehr = feld.filter((s) => /^D$/i.test(s.position));
+
+    if (sturm.length) sturmBloecke.push(sturm);
+    if (abwehr.length) abwehrBloecke.push(abwehr);
+  }
+
   return (
     <section className="app-card">
       <div className="lineup-kopf">
         <h2 className="app-section-title flex items-center gap-2">
-          <Shirt size={16} className="text-accent" /> Aufstellung
-          {vorlaeufig && (
-            <span className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-accent">
-              voraussichtlich
-            </span>
-          )}
+          <Shirt size={16} className="text-accent" /> Kader
         </h2>
 
         {gibtBeide && (
@@ -112,7 +137,7 @@ export function LineupBlatt({
               className="lineup-schalter__pfeil"
               onClick={() => setSeite(0)}
               disabled={seite === 0}
-              aria-label={`Aufstellung von ${heim?.team ?? 'Heimteam'} anzeigen`}
+              aria-label={`Kader von ${heim?.team ?? 'Heimteam'} anzeigen`}
               title={heim?.team ?? undefined}
             >
               <ChevronLeft size={18} />
@@ -122,7 +147,7 @@ export function LineupBlatt({
               className="lineup-schalter__pfeil"
               onClick={() => setSeite(1)}
               disabled={seite === 1}
-              aria-label={`Aufstellung von ${gast?.team ?? 'Gastteam'} anzeigen`}
+              aria-label={`Kader von ${gast?.team ?? 'Gastteam'} anzeigen`}
               title={gast?.team ?? undefined}
             >
               <ChevronRight size={18} />
@@ -133,26 +158,59 @@ export function LineupBlatt({
 
       <p className="lineup-teamname">{aktiv?.team ?? '—'}</p>
 
-      {aktiv?.reihen?.length ? (
-        aktiv.reihen
-          .filter((r) => (r.spieler ?? []).length > 0)
-          .map((r, i) => (
-            <div key={`${r.label}-${i}`} className="lineup-gruppe">
-              <span className="lineup-gruppe__marke">{r.label}</span>
+      {/* Torhüter zuerst, eigener Abschnitt */}
+      {torhueter.length > 0 && (
+        <div className="lineup-abschnitt">
+          <p className="lineup-abschnitt__titel">Torhüter</p>
+          <div className="lineup-reihe lineup-reihe--tor">
+            {torhueter.map((s) => (
+              <Kachel key={`tw-${s.nummer}`} s={s} herkunft={herkunft} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Sturm */}
+      {sturmBloecke.length > 0 && (
+        <div className="lineup-abschnitt">
+          <p className="lineup-abschnitt__titel">Sturm</p>
+          {sturmBloecke.map((spieler, i) => (
+            <div key={`s-${i}`} className="lineup-gruppe">
+              <span className="lineup-gruppe__marke">S{i + 1}</span>
               <div className="lineup-reihe">
-                {r.spieler.map((s) => (
-                  <Kachel key={`${r.label}-${s.nummer}`} s={s} herkunft={herkunft} />
+                {spieler.map((s) => (
+                  <Kachel key={`s${i}-${s.nummer}`} s={s} herkunft={herkunft} />
                 ))}
               </div>
             </div>
-          ))
-      ) : (
+          ))}
+        </div>
+      )}
+
+      {/* Abwehr — eigener Abschnitt, optisch vom Sturm getrennt */}
+      {abwehrBloecke.length > 0 && (
+        <div className="lineup-abschnitt lineup-abschnitt--abwehr">
+          <p className="lineup-abschnitt__titel">Abwehr</p>
+          {abwehrBloecke.map((spieler, i) => (
+            <div key={`v-${i}`} className="lineup-gruppe">
+              <span className="lineup-gruppe__marke lineup-gruppe__marke--v">V{i + 1}</span>
+              <div className="lineup-reihe">
+                {spieler.map((s) => (
+                  <Kachel key={`v${i}-${s.nummer}`} s={s} herkunft={herkunft} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!torhueter.length && !sturmBloecke.length && !abwehrBloecke.length && (
         <p className="aufstellung-leer">Für dieses Team liegt keine Aufstellung vor.</p>
       )}
 
       <p className="lineup-fuss">
         {gibtBeide ? 'Mit den Pfeilen wechselst du zum anderen Team. ' : ''}
-        Reihen und Besetzung wie von del-2.org veröffentlicht. Spieler antippen öffnet das Profil.
+        Besetzung wie von del-2.org veröffentlicht. Spieler antippen öffnet das Profil.
       </p>
     </section>
   );
