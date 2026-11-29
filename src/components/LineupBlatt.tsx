@@ -164,6 +164,20 @@ export function LineupBlatt({
     if (abwehr.length) abwehrBloecke.push(abwehr);
   }
 
+  /*
+   * Formationen: je Quelle-Zeile ein Paar aus Sturm und Abwehr.
+   *
+   * Die Quelle liefert pro Reihe beides zusammen (gespiegelte Eisaufstellung):
+   *   [G, D, D, F, F, F]
+   * Der Torwart wird vorher aussortiert, danach bleiben 3 Stürmer und 2
+   * Verteidiger — genau eine Reihe. Fehlt in einer Zeile eine Seite (die
+   * 4. Reihe hat oft nur Angreifer), wird sie trotzdem gezeigt; die Lücken
+   * füllt die Darstellung mit Platzhaltern, damit die Spalten bündig bleiben.
+   */
+  const formationen = Array.from({ length: Math.max(sturmBloecke.length, abwehrBloecke.length) }).map(
+    (_, i) => ({ sturm: sturmBloecke[i] ?? [], abwehr: abwehrBloecke[i] ?? [] }),
+  );
+
   return (
     <section className="app-card">
       <div className="lineup-kopf">
@@ -212,45 +226,45 @@ export function LineupBlatt({
       )}
 
       {/*
-       * Sturm und Abwehr NEBENEINANDER, zeilenweise gepaart: links S1, rechts
-       * daneben V1, darunter S2 / V2 und so weiter — wie auf dem LINE UP-Blatt
-       * der Starbulls. Eine gemeinsame Tabelle haelt die Zeilen auf einer Höhe;
-       * zwei getrennte Spalten liefen wegen unterschiedlicher Kachelhoehen
-       * auseinander (Sturm-Kacheln 77 px, Abwehr 50 px).
+       * Eine Formation = eine Zeile: 3 Stürmer, Trennstrich, 2 Verteidiger.
+       *
+       * Vorher standen Sturm und Abwehr in zwei getrennten Spalten mit eigener
+       * Kopfzeile — man musste zwischen links und rechts springen und konnte
+       * nicht sehen, wer zusammenspielt. Jetzt die Reihe als Ganzes, wie auf
+       * einem Mannschaftsbogen: die drei Angreifer nebeneinander, ein senkrechter
+       * Strich als Grenze, dahinter das Verteidigerpaar.
        */}
-      {(sturmBloecke.length > 0 || abwehrBloecke.length > 0) && (
-        <div className="lineup-tabelle">
-          <div className="lineup-tabelle__kopf">
-            <span>Sturm</span>
-            <span>Abwehr</span>
+      {formationen.length > 0 && (
+        <div className="ln">
+          <div className="ln__kopf">
+            <span className="ln__kopf-label">Reihe</span>
+            <span className="ln__kopf-sturm">Sturm</span>
+            <span className="ln__kopf-abwehr">Abwehr</span>
           </div>
 
-          {Array.from({ length: Math.max(sturmBloecke.length, abwehrBloecke.length) }).map((_, i) => (
-            <div key={`zeile-${i}`} className="lineup-tabelle__zeile">
-              <div className="lineup-tabelle__zelle">
-                {sturmBloecke[i] ? (
-                  <>
-                    <span className="lineup-gruppe__marke">S{i + 1}</span>
-                    <div className="lineup-reihe">
-                      {sturmBloecke[i].map((s) => (
-                        <Kachel key={`s${i}-${s.nummer}`} s={s} herkunft={herkunft} />
-                      ))}
-                    </div>
-                  </>
-                ) : null}
+          {formationen.map((f, i) => (
+            <div key={`formation-${i}`} className="ln__zeile">
+              <span className="ln__label">{i + 1}</span>
+
+              <div className="ln__sturm">
+                {f.sturm.map((s) => (
+                  <Kachel key={`s${i}-${s.nummer}`} s={s} herkunft={herkunft} />
+                ))}
+                {/* Auffüllen, damit die Abwehr in jeder Zeile an derselben Stelle steht */}
+                {Array.from({ length: Math.max(0, 3 - f.sturm.length) }).map((_, k) => (
+                  <span key={`sl${k}`} className="ln__platz" aria-hidden />
+                ))}
               </div>
 
-              <div className="lineup-tabelle__zelle lineup-tabelle__zelle--abwehr">
-                {abwehrBloecke[i] ? (
-                  <>
-                    <span className="lineup-gruppe__marke lineup-gruppe__marke--v">V{i + 1}</span>
-                    <div className="lineup-reihe">
-                      {abwehrBloecke[i].map((s) => (
-                        <Kachel key={`v${i}-${s.nummer}`} s={s} herkunft={herkunft} />
-                      ))}
-                    </div>
-                  </>
-                ) : null}
+              <span className="ln__trenner" aria-hidden />
+
+              <div className="ln__abwehr">
+                {f.abwehr.map((s) => (
+                  <Kachel key={`v${i}-${s.nummer}`} s={s} herkunft={herkunft} />
+                ))}
+                {Array.from({ length: Math.max(0, 2 - f.abwehr.length) }).map((_, k) => (
+                  <span key={`vl${k}`} className="ln__platz" aria-hidden />
+                ))}
               </div>
             </div>
           ))}
