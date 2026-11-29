@@ -1350,3 +1350,170 @@
     font-size: 0.55rem;
   }
 }
+/* ------------------------------------------------------------------------
+ * Lines: eine Formation pro Zeile (3 Sturm | 2 Abwehr)
+ *
+ * Aufbau wie auf einem Mannschaftsbogen: links die Reihennummer, dann drei
+ * Angreifer nebeneinander, ein senkrechter Strich als Grenze, dann das
+ * Verteidigerpaar. Alles in EINER Zeile, damit man sieht, wer zusammenspielt.
+ *
+ * Lesbarkeit hat Vorrang vor Größe: die Kacheln sind schmal, aber Nummer und
+ * Nachname bleiben vollständig stehen (kein Abschneiden).
+ * --------------------------------------------------------------------- */
+
+.ln {
+  margin-top: 0.3rem;
+  border-top: 1px solid var(--line);
+}
+
+.ln__kopf {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 3fr) 1px minmax(0, 2fr);
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.4rem 0 0.25rem;
+  font-size: 0.55rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.ln__kopf-label {
+  text-align: left;
+}
+
+.ln__kopf-sturm {
+  grid-column: 2;
+  text-align: center;
+}
+
+.ln__kopf-abwehr {
+  grid-column: 4;
+  text-align: center;
+}
+
+.ln__zeile {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 3fr) 1px minmax(0, 2fr);
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.ln__zeile:first-of-type {
+  border-top: none;
+}
+
+.ln__label {
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: var(--accent);
+  text-align: left;
+}
+
+.ln__trenner {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+}
+
+.ln__sturm,
+.ln__abwehr {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.ln__sturm {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ln__abwehr {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ln__platz {
+  display: block;
+}
+
+/* Kacheln in der Reihe fuellen ihre Spalte (ueberschreibt die feste Breite) */
+.ln .lineup-kachel {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Name: Nummer ueber dem Namen, damit lange Namen vollstaendig stehen */
+.ln .lineup-kachel__name {
+  font-size: 0.7rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.02rem;
+  padding: 0.1rem 0.05rem;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.ln .lineup-kachel__nummer {
+  font-size: 0.56rem;
+  opacity: 0.8;
+}
+
+.ln .lineup-kachel__kurz {
+  /*
+   * Eigene Schriftgroesse: die 0.55rem der Kachel-Basis gelten hier nicht.
+   * Kein automatisches Trennen — „Krym-skiy" mitten im Nachnamen liest sich
+   * schlechter als ein Name, der die Kachel knapp ausfuellt.
+   */
+  font-size: 0.7rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+
+/*
+ * Schmale Handys (360 px und darunter).
+ *
+ * Bei fuenf Kacheln pro Zeile bleiben je ~60 px. Die Reihennummer wandert in
+ * die Kopfzeile, die Abstaende werden kleiner, die Schrift bleibt lesbar
+ * (9.6–10.5 px). Die Nummer des Spielers steht ueber dem Namen, nicht daneben.
+ */
+@media (max-width: 420px) {
+  .ln__zeile,
+  .ln__kopf {
+    gap: 0.2rem;
+    grid-template-columns: minmax(0, 3fr) 1px minmax(0, 2fr);
+  }
+
+  .ln__label,
+  .ln__kopf-label {
+    display: none;
+  }
+
+  .ln__kopf-sturm {
+    grid-column: 1;
+  }
+
+  .ln__kopf-abwehr {
+    grid-column: 3;
+  }
+
+  .ln__sturm,
+  .ln__abwehr {
+    gap: 0.15rem;
+  }
+
+  .ln .lineup-kachel__name {
+    font-size: 0.66rem;
+  }
+
+  .ln .lineup-kachel__kurz {
+    font-size: 0.66rem;
+    letter-spacing: -0.02em;
+  }
+
+  .ln .lineup-kachel__nummer {
+    font-size: 0.55rem;
+  }
+}
