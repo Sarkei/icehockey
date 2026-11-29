@@ -50,9 +50,35 @@ export default function StartPage({ konto }: { konto: Konto }) {
     };
 
     void laden();
+
+    /*
+     * Zwei Takte, zwei Aufgaben.
+     *
+     * Vorher wurde alle 15 Sekunden nur `live` nachgeladen. `spiele` — die
+     * Liste, aus der „nächstes Spiel" und die letzten Ergebnisse kommen — blieb
+     * auf dem Stand vom Seitenaufruf. Lief ein Spiel aus oder wurde der
+     * Anpfiff eines späteren erreicht, änderte sich in der App nichts; man
+     * musste die Seite neu laden.
+     *
+     * Jetzt:
+     *   20 s  — Tabelle, Spieleliste und Live-Liste nachziehen. Der Server
+     *           hält die Daten selbst im Cache und holt bei laufendem Spiel alle
+     *           15 s neue; ein Aufruf mehr kostet nichts.
+     * Beides läuft nur, solange die Seite offen ist.
+     */
     const takt = window.setInterval(() => {
-      void api.spiele(konto.liga, true).then((r) => { if (!ab) setLive(r.spiele ?? []); }).catch(() => {});
-    }, 15_000);
+      void Promise.all([
+        api.spiele(konto.liga, false, verein).catch(() => null),
+        api.spiele(konto.liga, true).catch(() => null),
+        api.tabelle(konto.liga).catch(() => null),
+      ]).then(([s2, l2, t2]) => {
+        if (ab) return;
+        if (s2) setSpiele(s2.spiele ?? []);
+        if (l2) setLive(l2.spiele ?? []);
+        if (t2) setTabelle(t2.zeilen ?? []);
+      });
+    }, 20_000);
+
     return () => { ab = true; window.clearInterval(takt); };
   }, [konto.liga, konto.verein_name, konto.verein_id]);
 

@@ -273,7 +273,18 @@ export async function del2Spiele(): Promise<Spiel[]> {
       if (gesehen.has(id)) continue;
       const titel = m[0].match(/title="([^"]*)"/)?.[1] ?? '';
 
-      const paar = label.match(/Spielpaarung:\s*(.+?)\s+gegen\s+(.+?)\s+am\s+([\d.]+)(?:,\s*Ergebnis:\s*(\d+)\s+zu\s+(\d+))?/);
+      /*
+       * Zwei Formulierungen im aria-label:
+       *   beendet:  "... am 18.09.2026, Ergebnis: 3 zu 7"
+       *   laufend:  "... am 29.11.2026, live: 2 zu 4"
+       *
+       * Vorher war nur "Ergebnis" bekannt. Bei laufenden Spielen blieben die
+       * Tore damit null — der Spielplan meldete zwar `data-status="live"`,
+       * aber ohne Stand. Folge: In der App stand ein laufendes Spiel ohne
+       * Ergebnis, und es aktualisierte sich scheinbar nicht, obwohl der Server
+       * alle 15 Sekunden neu lud.
+       */
+      const paar = label.match(/Spielpaarung:\s*(.+?)\s+gegen\s+(.+?)\s+am\s+([\d.]+)(?:,\s*(?:Ergebnis|live|Stand):\s*(\d+)\s+zu\s+(\d+))?/);
       if (!paar) continue;
       gesehen.add(id);
 

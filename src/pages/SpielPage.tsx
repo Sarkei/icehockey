@@ -9,7 +9,7 @@
  * überall dort, wo ein Spiel angeklickt wird.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Timer, TrendingUp, Users, X } from 'lucide-react';
 import { api, type Konto, type SpielDetail } from '../lib/api';
@@ -50,6 +50,18 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   /** Bild, das groß angezeigt wird (Index in d.bilder). */
   const [bildAktiv, setBildAktiv] = useState<number | null>(null);
 
+  /*
+   * Aktueller Spielstand für den Takt.
+   *
+   * Der Intervall-Callback schließt über den ersten Render — ohne Ref würde er
+   * immer den Stand von damals sehen und nie erkennen, dass das Spiel beendet
+   * ist.
+   */
+  const dRef = useRef(d);
+  useEffect(() => {
+    dRef.current = d;
+  }, [d]);
+
   useEffect(() => {
     if (!id) {
       setFehler('Spiel konnte nicht geladen werden.');
@@ -70,13 +82,30 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
     };
 
     laden();
-    // Laufende Spiele alle 30 s nachladen
-    const takt = setInterval(() => {
-      laden();
-    }, 30_000);
+
+    /*
+     * Nachladen nur, solange das Spiel nicht beendet ist.
+     *
+     * Vorher lief der 30-Sekunden-Takt immer — auch bei einem Spiel von vor drei
+     * Wochen. Jetzt wird nach jedem Ladevorgang geprüft: beendet → Takt aus.
+     * Ein laufendes Spiel holt weiter alle 20 Sekunden (der Server hält bei
+     * laufenden Spielen ohnehin alle 15 s neue Daten bereit).
+     */
+    let takt: number | undefined;
+    const starteTakt = () => {
+      window.clearInterval(takt);
+      takt = window.setInterval(async () => {
+        await laden();
+        if (abbruch) return;
+        /* Beendet oder Fehler: nicht weiter pollen. */
+        if (!dRef.current || dRef.current.beendet) window.clearInterval(takt);
+      }, 20_000);
+    };
+    starteTakt();
+
     return () => {
       abbruch = true;
-      clearInterval(takt);
+      window.clearInterval(takt);
     };
   }, [id, heim, gast]);
 
