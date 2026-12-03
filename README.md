@@ -4,6 +4,8 @@ Eishockey-App für DEL2, DEL und NHL — Ersatz für die offizielle DEL2-App plu
 Vereins-App. Lieblingsverein im Profil, Live-Spiele, Tabelle mit Live-Umschaltung,
 News, Kalender-Abo und Push-Benachrichtigungen (Web Push, ohne Drittanbieter).
 
+**Stack:** React + Vite + Express + PostgreSQL (PWA) · **Live:** eishockey.nas-timgreen.com
+
 ## Was drin ist
 
 - **Startseite:** Lieblingsverein mit Tabellenplatz, nächstem Spiel, letzten

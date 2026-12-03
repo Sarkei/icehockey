@@ -1,6 +1,9 @@
-# Icehockey-App — Stand 23.11.2026
+# Stand Icehockey — 03.12.2026
 
-## Fertig und getestet
+Eishockey-App für DEL2, DEL und NHL. Container `icehockey`, Domain
+`eishockey.nas-timgreen.com`.
+
+## Läuft
 
 **Scraper (`server/del2.ts`)** — läuft gegen die echte Seite:
 - **Tabelle:** 14 Zeilen mit Rang, Team, Kürzel (SBR), Spielen, Toren, Punkten, Form.
@@ -50,7 +53,7 @@
   Wir pollen trotzdem alle 15 s — bringt nur dann etwas, wenn die Quelle
   schneller schreibt. **Ehrlich: der Gewinn ist begrenzt.**
 
-## WasTim wissen muss
+## Bekannte Fehler
 
 **Sekundenschnelle Aktualisierung ist mit kostenlosen Quellen nicht möglich.**
 DEL2.org schreibt selbst nur im Minutentakt. Wer wirklich „Tor fällt → Push in
@@ -83,11 +86,20 @@ so gebaut, dass die Datenquelle austauschbar ist.
 - **Wichtig:** die App routet über den Hash. Links in die App brauchen
   `/#/spiel/…` — ohne `#` landet der Klick auf der Startseite.
 
-## Offen
-- Grundgerüst UI (Vite/React/Express/Postgres)
-- Endpunkte + 15-s-Cache
-- Startseite, Tabelle, Spielplan, News, Spiel-Detail
-- Einstellungen: Liga (DEL2/DEL/NHL), Lieblingsverein, Kalender-Abo
-- Push-Benachrichtigungen (Web Push)
-- Deploy auf NAS
-- DEL und NHL: noch nicht angebunden (Quellen dafür fehlen noch)
+## Nächste Schritte
+
+- [ ] DEL-Tabelle anbinden — die Quelle liefert aktuell nur DEL2 und NHL
+- [ ] Bei Bedarf kostenpflichtige Live-Quelle nachrüsten — der Scraper ist so
+      gebaut, dass die Datenquelle austauschbar ist
+- [ ] Kanäle je Spieltag ergänzen, soweit öffentlich
+
+## Deploy
+
+| Was | Wert |
+|---|---|
+| Container | `icehockey` |
+| Domain | `eishockey.nas-timgreen.com` |
+| Datenbank | `icehockey-db` (Postgres) |
+| Build | `vite build` + esbuild für `server.ts` → `server.js` |
+| Deploy | `docker cp server.js` + `docker cp dist/.` → `docker restart` |
+| Rollback | `/tmp/sich` im Container (alter `server.js` + `dist`) |
