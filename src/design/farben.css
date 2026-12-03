@@ -86,7 +86,8 @@
 
   --accent: #2f7d5a;
   --accent-hover: #276a4b;
-  --accent-soft: #040c08;
+  /* War #040c08 — fast schwarz auf hellem Grund, Text darauf 1,3:1 (unlesbar). */
+  --accent-soft: #dceee5;
   --accent-ink: #102b1f;
   --on-accent: #ffffff;
 
