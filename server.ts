@@ -5,7 +5,7 @@
  *  - Konten: Registrierung/Login mit JWT, Profil in Postgres (Lieblingsverein, Liga)
  *  - Daten: drei Ligen, im Speicher zwischengespeichert
  *  - News: nativer Volltext, Quelle steht nur als Hinweis darunter
- *  - Pushover: Tore und Spielende je Konto
+ *  - Benachrichtigungen: Tore und Spielende je Konto (Web Push)
  *
  * Aktualisierung: Tabelle 10 Min, Spiele 5 Min, live alle 15 s.
  */
@@ -29,7 +29,6 @@ import {
   type TabellenZeile,
   type News,
 } from './server/ligen.js';
-import { pushClient, type PushoverZugang } from './server/pushover.js';
 import { zusammenfassen } from './server/zusammenfassung.js';
 import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './server/konten.js';
 import { ladeSpielDetail, spielSlug, holeGrossesFoto } from './server/spieldetail';
@@ -148,7 +147,7 @@ async function reicheZusammenfassungenAn(liga: Liga) {
   await ergaenzeZusammenfassungen(CACHE[liga].news.slice(0, 6));
 }
 
-/* --------------------------------------------------------------- Pushover */
+/* ------------------------------------------------------ Benachrichtigungen */
 
 const gemeldet = new Set<string>();
 /*
@@ -286,11 +285,12 @@ async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
 }
 
 /**
- * Nach Spielende benachrichtigen — je Konto nur, wenn der Verein beteiligt ist
- * und Pushover hinterlegt ist.
+ * Nach Spielende benachrichtigen — je Konto nur, wenn der Verein beteiligt ist.
+ *
+ * Der Versand geht über `benachrichtige` (Web Push, Kategorien, Ruhezeit); ohne
+ * angemeldetes Gerät passiert nichts.
  */
 async function pruefePush(liga: Liga, spiele: Spiel[]) {
-  if (!pushClient.istKonfiguriert()) return;
   const fertig = spiele.filter((s) => s.beendet && s.heimTore != null && s.gastTore != null);
   if (!fertig.length) return;
 
@@ -330,7 +330,6 @@ async function pruefePush(liga: Liga, spiele: Spiel[]) {
       const text = `${spiel.heim.name} – ${spiel.gast.name} · Spiel beendet${platzText}`;
       const url = `https://icehockey.nas-timgreen.com/#/spiel/${spiel.id}?heim=${encodeURIComponent(spiel.heim.name)}&gast=${encodeURIComponent(spiel.gast.name)}`;
 
-      // Web Push (Gerät angemeldet) — unabhängig von Pushover
       await benachrichtige(pool, sendeAn(k.id), k.id, {
         kategorie: 'ergebnis',
         ereignis: 'spiel-ende',
@@ -341,14 +340,6 @@ async function pruefePush(liga: Liga, spiele: Spiel[]) {
         tag: `spiel-${spiel.id}`,
         dringend: true,
       }).catch(() => undefined);
-
-      // Pushover nur, wenn hinterlegt
-      if (k.pushover_user && k.pushover_token && k.push_aktiv) {
-        await pushClient.sende(
-          { titel, text, url },
-          { userKey: k.pushover_user, appToken: k.pushover_token },
-        ).catch(() => undefined);
-      }
     }
   }
 }
@@ -454,13 +445,6 @@ async function pruefeTore(liga: Liga, spiele: Spiel[]) {
         tag: `tor-${spiel.id}`,
         dringend: true,
       }).catch(() => undefined);
-
-      if (k.pushover_user && k.pushover_token && k.push_aktiv) {
-        await pushClient.sende(
-          { titel, text: `${spiel.heim.name} – ${spiel.gast.name}`, url },
-          { userKey: k.pushover_user, appToken: k.pushover_token },
-        ).catch(() => undefined);
-      }
     }
   }
 }
@@ -476,7 +460,7 @@ app.get('/api/health', async (_req, res) => {
         { tabelle: c.tabelle.length, spiele: c.spiele.length, news: c.news.length },
       ]),
     ),
-    push: pushClient.istKonfiguriert(),
+    push: true,
   });
 });
 
@@ -803,25 +787,6 @@ app.get('/api/del2/spieler/:slug', async (req, res) => {
   res.json(await ladeSpielerInfo(slug));
 });
 
-/**
- * Pushover-Test mit den Keys des angemeldeten Kontos.
- *
- * Lag früher auf `/api/push/test` — derselbe Pfad wie der Web-Push-Test im
- * pushRouter. Express nimmt den zuerst registrierten Handler, deshalb landete
- * der Web-Push-Test (Gerät anmelden, Testnachricht) immer hier und antwortete
- * „userKey und appToken angeben". Jetzt eigener Pfad.
- */
-app.post('/api/pushover/test', async (req, res) => {
-  const zugang = req.body as PushoverZugang;
-  if (!zugang?.userKey || !zugang?.appToken) {
-    return res.status(400).json({ fehler: 'userKey und appToken angeben.' });
-  }
-  const ok = await pushClient.sende(
-    { titel: 'Icehockey', text: 'Testnachricht — die Verbindung funktioniert.' },
-    zugang,
-  );
-  res.json({ ok });
-});
 
 function ligaAus(roh: string): Liga | null {
   return roh === 'del2' || roh === 'del' || roh === 'nhl' ? roh : null;

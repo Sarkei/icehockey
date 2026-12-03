@@ -15,9 +15,9 @@ import pg from 'pg';
 import { neuerToken } from './kalender.js';
 
 /** Spalten des Kontos — einmal definiert, damit keine Abfrage eine vergisst. */
-const KONTO_SPALTEN = `SELECT id, email, name, liga, verein_name, verein_id, pushover_user,
-  pushover_token, push_aktiv, kalender_token, kalender_heimspiele_nur,
-  kalender_ergebnis_im_titel, kalender_erinnerung_minuten FROM konten`;
+const KONTO_SPALTEN = `SELECT id, email, name, liga, verein_name, verein_id, push_aktiv,
+  kalender_token, kalender_heimspiele_nur, kalender_ergebnis_im_titel,
+  kalender_erinnerung_minuten FROM konten`;
 
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL ?? 'postgres://icehockey:icehockey@icehockey-db:5432/icehockey',
@@ -33,8 +33,6 @@ export type Konto = {
   liga: string;
   verein_name: string;
   verein_id: number | null;
-  pushover_user: string | null;
-  pushover_token: string | null;
   push_aktiv: boolean;
   /** Geheimnis des ICS-Abo-Links; null = noch kein Kalender erzeugt. */
   kalender_token: string | null;
@@ -56,8 +54,6 @@ export async function initKonten(): Promise<void> {
         liga           TEXT NOT NULL DEFAULT 'del2',
         verein_name    TEXT NOT NULL DEFAULT 'Starbulls Rosenheim',
         verein_id      INTEGER,
-        pushover_user  TEXT,
-        pushover_token TEXT,
         push_aktiv     BOOLEAN NOT NULL DEFAULT false,
         created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -250,8 +246,6 @@ kontoRouter.patch('/ich', requireKonto, async (req: KontoRequest, res) => {
     liga: 'liga',
     vereinName: 'verein_name',
     vereinId: 'verein_id',
-    pushoverUser: 'pushover_user',
-    pushoverToken: 'pushover_token',
     pushAktiv: 'push_aktiv',
     kalenderHeimspieleNur: 'kalender_heimspiele_nur',
     kalenderErgebnisImTitel: 'kalender_ergebnis_im_titel',

@@ -2,7 +2,7 @@
 
 Eishockey-App für DEL2, DEL und NHL — Ersatz für die offizielle DEL2-App plus
 Vereins-App. Lieblingsverein im Profil, Live-Spiele, Tabelle mit Live-Umschaltung,
-News und Push-Benachrichtigungen per Pushover.
+News, Kalender-Abo und Push-Benachrichtigungen (Web Push, ohne Drittanbieter).
 
 ## Was drin ist
 
@@ -21,8 +21,8 @@ News und Push-Benachrichtigungen per Pushover.
   (eliteprospects) und Meldungen zum Spieler.
 - **Spiel-Detail:** Ergebnis, Drittel, Top-Spieler, Spielerstatistiken.
 - **News:** Liga und Verein getrennt.
-- **Einstellungen:** Liga (DEL2/DEL/NHL), Lieblingsverein, Kalender-Abo,
-  Pushover-Zugang mit Testknopf.
+- **Einstellungen:** Liga (DEL2/DEL/NHL), Lieblingsverein, Kalender-Abo und
+  Push-Benachrichtigungen für das Gerät.
 - **Kalender:** Abo-Link (`/api/kalender/<token>.ics`) mit dem Spielplan des
   Lieblingsvereins; die Spiele landen im Kalender, den man auf dem Handy
   auswählt. Zusätzlich „In den Kalender" auf jeder Spielseite für ein einzelnes
@@ -93,8 +93,9 @@ node server.js
 Container: `node:20-alpine`, Code liegt unter `/app`, Port 3000, Netz
 `cloudflare-tunnel-net`. IP: `172.19.0.25:3000`.
 
-## Pushover
+## Benachrichtigungen
 
-Keys in den Einstellungen eintragen (bleiben im Browser) oder als Umgebungs-
-variablen `PUSHOVER_USER_KEY` und `PUSHOVER_APP_TOKEN` setzen. Gesendet wird
-bei Spielende; Tore sind mit der kostenlosen Quelle nicht möglich.
+Web Push: das Gerät meldet sich in den Einstellungen an (Service Worker,
+VAPID). Kategorien, Ruhezeit und Verlauf liegen unter „Benachrichtigungen".
+Kein Fremdkonto, kein Drittanbieter. Auf dem iPhone nur, wenn die App über
+„Zum Home-Bildschirm" installiert ist (ab iOS 16.4).

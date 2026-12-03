@@ -1,10 +1,11 @@
 /**
- * Einstellungen: Liga und Lieblingsverein als Auswahllisten, Pushover-Zugang.
- * Alles wird im Konto gespeichert, damit es auf jedem Gerät gilt.
+ * Einstellungen: Liga und Lieblingsverein als Auswahllisten, Kalender-Abo,
+ * Benachrichtigungen für dieses Gerät. Alles wird im Konto gespeichert, damit es
+ * auf jedem Gerät gilt.
  */
 
 import { useState } from 'react';
-import { Bell, Check, Globe } from 'lucide-react';
+import { Check, Globe } from 'lucide-react';
 import { api, LIGA_LABEL, VEREINE, type Konto, type Liga } from '../lib/api';
 import PushKarte from '../components/PushKarte';
 import KalenderKarte from '../components/KalenderKarte';
@@ -19,10 +20,6 @@ export default function EinstellungenPage({
   const [speichert, setSpeichert] = useState(false);
   const [gespeichert, setGespeichert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  const [pushStatus, setPushStatus] = useState<string | null>(null);
-
-  const [userKey, setUserKey] = useState(konto.pushover_user ?? '');
-  const [token, setToken] = useState(konto.pushover_token ?? '');
 
   const sichere = async (teil: Record<string, unknown>) => {
     setSpeichert(true);
@@ -36,17 +33,6 @@ export default function EinstellungenPage({
       setFehler(e instanceof Error ? e.message : 'Speichern fehlgeschlagen.');
     } finally {
       setSpeichert(false);
-    }
-  };
-
-  const testePush = async () => {
-    setPushStatus('wird gesendet …');
-    try {
-      await sichere({ pushoverUser: userKey.trim(), pushoverToken: token.trim(), pushAktiv: true });
-      const r = await api.pushTest(userKey.trim(), token.trim());
-      setPushStatus(r.ok ? 'Testnachricht angekommen ✓' : 'Fehlgeschlagen — Keys prüfen');
-    } catch {
-      setPushStatus('Fehlgeschlagen');
     }
   };
 
@@ -119,43 +105,6 @@ export default function EinstellungenPage({
         />
 
         <PushKarte beschreibung="Spielenden und Tore aufs Handy, auch wenn die App geschlossen ist." />
-
-                {/* Pushover */}
-        <div className="app-card">
-          <p className="app-label"><Bell size={12} /> Benachrichtigungen (Pushover)</p>
-          <p className="mt-2 text-[12px] leading-relaxed text-muted">
-            Pushover schickt Spielenden aufs Handy. Beide Werte stehen in deinem Pushover-Konto.
-          </p>
-
-          <label className="mt-3 block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">User Key</span>
-            <input
-              value={userKey}
-              onChange={(e) => setUserKey(e.target.value)}
-              placeholder="u…"
-              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[12px] outline-none focus:border-accent"
-            />
-          </label>
-          <label className="mt-2 block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">App-Token</span>
-            <input
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="a…"
-              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[12px] outline-none focus:border-accent"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={() => void testePush()}
-            disabled={!userKey.trim() || !token.trim() || speichert}
-            className="mt-3 w-full rounded-full bg-accent px-4 py-2.5 text-[11.5px] font-semibold text-on-accent disabled:opacity-40"
-          >
-            Testnachricht senden
-          </button>
-          {pushStatus && <p className="mt-2 text-[11.5px] font-semibold text-muted">{pushStatus}</p>}
-        </div>
 
         {fehler && (
           <p className="rounded-xl bg-danger-soft px-3 py-2 text-[11.5px] font-medium text-danger">{fehler}</p>

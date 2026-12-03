@@ -58,7 +58,7 @@ DEL2.org schreibt selbst nur im Minutentakt. Wer wirklich „Tor fällt → Push
 - **SportsAPI365 MEGA**: Socket.IO-Push, Preis nicht öffentlich gelistet
 - **SportStatsAPI ab Stufe 3**: Live-Scores + Stats
 
-Empfehlung: App jetzt mit 15-s-Polling fertig bauen, Pushover für Tore und
+Empfehlung: App jetzt mit 15-s-Polling fertig bauen, Push für Tore und
 Spielende anhängen. Wenn das zu langsam ist, Abo nachrüsten — der Scraper ist
 so gebaut, dass die Datenquelle austauschbar ist.
 
@@ -87,7 +87,7 @@ so gebaut, dass die Datenquelle austauschbar ist.
 - Grundgerüst UI (Vite/React/Express/Postgres)
 - Endpunkte + 15-s-Cache
 - Startseite, Tabelle, Spielplan, News, Spiel-Detail
-- Einstellungen: Liga (DEL2/DEL/NHL), Lieblingsverein, Pushover
-- Pushover-Benachrichtigungen
+- Einstellungen: Liga (DEL2/DEL/NHL), Lieblingsverein, Kalender-Abo
+- Push-Benachrichtigungen (Web Push)
 - Deploy auf NAS
 - DEL und NHL: noch nicht angebunden (Quellen dafür fehlen noch)

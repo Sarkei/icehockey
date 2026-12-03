@@ -219,8 +219,6 @@ export type Konto = {
   liga: Liga;
   verein_name: string;
   verein_id: number | null;
-  pushover_user: string | null;
-  pushover_token: string | null;
   push_aktiv: boolean;
   kalender_heimspiele_nur: boolean;
   kalender_ergebnis_im_titel: boolean;
@@ -349,13 +347,6 @@ export const api = {
   kalender: () => anfrage<{ kalender: KalenderAbo }>('/api/kalender/ich'),
   /** Abo-Adresse erneuern — der alte Link wird damit ungültig. */
   kalenderNeu: () => anfrage<{ url: string; webcal: string }>('/api/kalender/ich/neu', { method: 'POST' }),
-
-  pushTest: (userKey: string, appToken: string) =>
-    // Eigener Pfad: /api/push/test gehört dem Web-Push-Router (Gerät anmelden)
-    anfrage<{ ok: boolean }>('/api/pushover/test', {
-      method: 'POST',
-      body: JSON.stringify({ userKey, appToken }),
-    }),
 };
 
 /* ---------------------------------------------------------- Liga-Auswahl */

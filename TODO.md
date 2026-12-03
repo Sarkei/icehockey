@@ -21,7 +21,7 @@ alles. Mach es so schön, dass man die App gerne benutzt."
 ## Ziel
 Eine Web-App, die Tims DEL2-App und Starbulls-App ersetzt: Lieblingsverein im Profil,
 Startseite mit allem zum Verein, Live-Board bei Spieltagen, Tabellen mit Live-Umschaltung,
-Spielplan (vergangen/zukünftig), News (Liga + Verein), Push-Benachrichtigungen per Pushover.
+Spielplan (vergangen/zukünftig), News (Liga + Verein), Push-Benachrichtigungen (Web Push).
 
 ## Entscheidungen (von Tim bestätigt)
 - **Datenquelle:** DEL2.org scrapen, kostenlos. Live alle 15 Sekunden pollen
@@ -29,7 +29,7 @@ Spielplan (vergangen/zukünftig), News (Liga + Verein), Push-Benachrichtigungen 
   Später auf SportsAPI365 MEGA (Socket.IO-Push) umrüsten, wenn zu langsam.
 - **Ligen:** DEL2 + DEL + NHL, auch wenn DEL/NHL weniger Details haben.
 - **Code** liegt in `projekte/icehockey` auf Google Drive (Sync nach GitHub).
-- **Pushover** als Push-Benachrichtigung, Keys in den Einstellungen eintragbar.
+- **Push** als Benachrichtigung: Web Push (Gerät anmelden), kein Drittanbieter.
 
 ## Datenlage (recherchiert, 23.11.2026)
 - `del-2.org` mit normalem User-Agent (sonst 403): Tabelle, Spielplan, Live, News,
@@ -46,8 +46,8 @@ Spielplan (vergangen/zukünftig), News (Liga + Verein), Push-Benachrichtigungen 
 - [ ] 3. Server: Cache, 15-s-Polling für Live, Endpunkte
 - [ ] 4. UI: Startseite (Favorit), Tabelle + Live-Tabelle, Spielplan, News
 - [ ] 5. Spiel-Detailseite mit Verlauf, Lineup, Stats
-- [ ] 6. Einstellungen: Liga + Lieblingsverein + Pushover-Keys
-- [ ] 7. Pushover: Tore und Spielende als Push
+- [ ] 6. Einstellungen: Liga + Lieblingsverein
+- [ ] 7. Push: Tore und Spielende (Web Push)
 - [ ] 8. Deploy auf NAS, Container + Tunnel-Route
 - [ ] 9. Drive-Sync nach projekte/icehockey
 
