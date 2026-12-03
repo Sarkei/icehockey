@@ -26,6 +26,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
   const [tabelle, setTabelle] = useState<TabellenZeile[]>([]);
   const [club, setClub] = useState<ClubInfo | null>(null);
   const [laedt, setLaedt] = useState(true);
+  const [fehler, setFehler] = useState<string | null>(null);
 
   useEffect(() => {
     let ab = false;
@@ -34,11 +35,11 @@ export default function StartPage({ konto }: { konto: Konto }) {
 
     const laden = async () => {
       const [s, l, n, t, c] = await Promise.all([
-        api.spiele(konto.liga, false, verein).catch(() => ({ spiele: [], stand: 0 })),
-        api.spiele(konto.liga, true).catch(() => ({ spiele: [], stand: 0 })),
-        api.news(konto.liga, clubId).catch(() => ({ news: [], stand: 0 })),
-        api.tabelle(konto.liga).catch(() => ({ zeilen: [], stand: 0, liveBerechnet: false })),
-        api.club(konto.liga, clubId ?? 16).catch(() => null),
+        api.spiele(konto.liga, false, verein),
+        api.spiele(konto.liga, true),
+        api.news(konto.liga, clubId),
+        api.tabelle(konto.liga),
+        api.club(konto.liga, clubId ?? 16),
       ]);
       if (ab) return;
       setSpiele(s.spiele ?? []);
@@ -46,10 +47,20 @@ export default function StartPage({ konto }: { konto: Konto }) {
       setNews((n.news ?? []).slice(0, 5));
       setTabelle(t.zeilen ?? []);
       setClub(c);
+      setFehler(null);
       setLaedt(false);
     };
 
-    void laden();
+    void laden().catch((e: unknown) => {
+      if (ab) return;
+      /*
+       * Vorher verschluckte jede Anfrage ihren Fehler (.catch(() => …)) und
+       * die Seite zeigte dann lauter leere Kästen — ohne Hinweis, woran es
+       * liegt. Jetzt gibt es eine Meldung und einen zweiten Versuch.
+       */
+      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler');
+      setLaedt(false);
+    });
 
     /*
      * Zwei Takte, zwei Aufgaben.
@@ -352,7 +363,30 @@ export default function StartPage({ konto }: { konto: Konto }) {
         )}
       </section>
 
-      {laedt && <p className="app-container pb-9 text-sm text-muted">Daten werden geladen …</p>}
+      {laedt && (
+        <p className="app-container pb-9 text-sm text-muted" role="status" aria-live="polite">
+          Daten werden geladen …
+        </p>
+      )}
+      {fehler && !laedt && (
+        <div className="app-container pb-9">
+          <div className="app-card" role="alert">
+            <p className="text-sm font-semibold text-danger">Daten konnten nicht geladen werden</p>
+            <p className="mt-1 text-sm text-muted">{fehler}</p>
+            <button
+              type="button"
+              className="mt-3 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-surface-2"
+              onClick={() => {
+                setFehler(null);
+                setLaedt(true);
+                window.location.reload();
+              }}
+            >
+              Seite neu laden
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

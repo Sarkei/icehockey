@@ -47,6 +47,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
   const [zeilen, setZeilen] = useState<TabellenZeile[]>([]);
   const [live, setLive] = useState(false);
   const [laedt, setLaedt] = useState(true);
+  const [fehler, setFehler] = useState<string | null>(null);
   const [stand, setStand] = useState(0);
   /** Aufgeklappte Zeilen, Schlüssel ist Kürzel oder Name. */
   const [offen, setOffen] = useState<Set<string>>(new Set());
@@ -60,9 +61,17 @@ export default function TabellePage({ konto }: { konto: Konto }) {
         if (!ab) {
           setZeilen(r.zeilen ?? []);
           setStand(r.stand ?? 0);
+          setFehler(null);
         }
       })
-      .catch(() => {})
+      .catch((e: unknown) => {
+        /*
+         * Vorher blieb bei einem Fehler einfach die leere Tabelle stehen —
+         * ohne Meldung. Wer die App öffnet und nichts sieht, denkt an einen
+         * Fehler bei sich statt an die Quelle.
+         */
+        if (!ab) setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler');
+      })
       .finally(() => {
         if (!ab) setLaedt(false);
       });
@@ -129,7 +138,30 @@ export default function TabellePage({ konto }: { konto: Konto }) {
 
       <section className="app-container pb-6">
         {laedt ? (
-          <p className="app-card text-sm text-muted">Tabelle wird geladen …</p>
+          <p className="app-card text-sm text-muted" role="status" aria-live="polite">Tabelle wird geladen …</p>
+        ) : fehler ? (
+          <div className="app-card" role="alert">
+            <p className="text-sm font-semibold text-danger">Tabelle konnte nicht geladen werden</p>
+            <p className="mt-1 text-sm text-muted">{fehler}</p>
+            <button
+              type="button"
+              className="mt-3 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-surface-2"
+              onClick={() => {
+                setFehler(null);
+                setLaedt(true);
+                void api
+                  .tabelle(konto.liga, live)
+                  .then((r) => {
+                    setZeilen(r.zeilen ?? []);
+                    setStand(r.stand ?? 0);
+                  })
+                  .catch((e: unknown) => setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler'))
+                  .finally(() => setLaedt(false));
+              }}
+            >
+              Erneut versuchen
+            </button>
+          </div>
         ) : (
           <div className="app-card p-0">
             <table className="app-table tabelle">
@@ -161,7 +193,22 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                       <tr
                         className={`zeile${ich ? ' is-me' : ''}`}
                         onClick={() => umschalten(key)}
+                        onKeyDown={(e) => {
+                          /*
+                           * Die Zeile ist klickbar, also muss sie auch mit der
+                           * Tastatur bedienbar sein. Vorher ging das nur mit
+                           * der Maus; wer ohne Maus arbeitet, kam an Form, Tore
+                           * und Tordifferenz gar nicht heran.
+                           */
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            umschalten(key);
+                          }
+                        }}
+                        tabIndex={0}
+                        role="button"
                         aria-expanded={istOffen}
+                        aria-label={`${z.team}, Platz ${rang}, ${punkte} Punkte — Details ${istOffen ? 'schließen' : 'öffnen'}`}
                       >
                         <td className="col-rang">
                           <span className="rang-zelle">
