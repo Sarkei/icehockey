@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Timer } from 'lucide-react';
+import { beginnAus } from '../lib/zeit';
 
 /**
  * Countdown bis zum Anpfiff.
@@ -21,9 +22,13 @@ export function Countdown({ datum, zeit }: { datum: string | null; zeit: string 
 
   if (!datum) return null;
 
-  // Uhrzeit fehlt gelegentlich — dann 19:30 als übliche Anstoßzeit annehmen
-  const beginn = new Date(`${datum}T${zeit ?? '19:30'}:00+01:00`).getTime();
-  if (Number.isNaN(beginn)) return null;
+  /*
+   * `beginnAus` rechnet über Europe/Berlin. Früher stand hier ein fester
+   * Versatz `+01:00` — während der Sommerzeit war der Countdown damit eine
+   * Stunde zu lang.
+   */
+  const beginn = beginnAus(datum, zeit);
+  if (beginn == null) return null;
 
   const rest = beginn - jetzt;
   const TAG = 24 * 60 * 60 * 1000;

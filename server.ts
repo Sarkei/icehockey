@@ -36,6 +36,8 @@ import { wappenUrl } from './server/wappen';
 import { pushRouter, sendePushAnNutzer, sendeEreignis } from './server/push-route';
 import { benachrichtige, benachrichtigungsRouter } from './server/benachrichtigungen';
 import { kalenderRouter } from './server/kalender-route';
+import { minutenBisAnpfiff } from './server/zeit';
+import { setzeArchivPool, initKalenderArchiv, archiviereSpiele } from './server/kalender-archiv';
 
 /** Versand an ein Konto in der Form, die `benachrichtige` erwartet. */
 const sendeAn =
@@ -84,6 +86,12 @@ async function aktualisiere(liga: Liga, was: 'tabelle' | 'spiele' | 'news') {
       if (s.length) {
         CACHE[liga].spiele = s;
         CACHE[liga].spieleStand = Date.now();
+        /*
+         * Beendete Partien ins Archiv übernehmen, damit sie beim Saisonwechsel
+         * nicht aus dem Kalender-Abo fallen. Idempotent und unkritisch: ein
+         * Fehler hier darf den Spielplan nicht blockieren.
+         */
+        await archiviereSpiele(liga, s).catch(() => 0);
         await pruefePush(liga, s);
         // Tore laufender Spiele melden (Zwischenstaende vergleichen)
         await pruefeTore(liga, s);
@@ -206,10 +214,14 @@ async function pruefeSpielRahmen(liga: Liga, spiele: Spiel[]) {
        *     bekommen, dass es gleich los geht".
        */
       if (spiel.datum && spiel.zeit && !spiel.beendet) {
-        const beginn = new Date(`${spiel.datum}T${spiel.zeit}:00+01:00`).getTime();
-        const minuten = (beginn - Date.now()) / 60_000;
+        /*
+         * `minutenBisAnpfiff` rechnet über Europe/Berlin, nicht mit einem festen
+         * Versatz — sonst läge die Erinnerung während der Sommerzeit eine
+         * Stunde daneben und käme nach dem Anpfiff.
+         */
+        const minuten = minutenBisAnpfiff(spiel.datum, spiel.zeit);
         // Fenster 55–65 Minuten: der 5-Minuten-Takt trifft es zuverlässig
-        if (!Number.isNaN(beginn) && minuten > 55 && minuten <= 65) {
+        if (minuten != null && minuten > 55 && minuten <= 65) {
           void benachrichtige(pool, sendeAn(k.id), k.id, {
             kategorie: 'anpfiff',
             ereignis: 'spiel-gleich',
@@ -857,12 +869,12 @@ setInterval(() => {
 function spielLaeuftVielleicht(s: Spiel): boolean {
   if (s.live) return true;
   if (s.beendet) return false;
-  if (!s.datum) return false;
-  const beginn = new Date(`${s.datum}T${s.zeit ?? '19:30'}:00+01:00`).getTime();
-  if (Number.isNaN(beginn)) return false;
-  const jetzt = Date.now();
+  // Mit Berliner Ortszeit gerechnet — ein fester Versatz wäre im September
+  // und im März eine Stunde falsch, das Polling spränge zu spät an.
+  const minuten = minutenBisAnpfiff(s.datum, s.zeit);
+  if (minuten == null) return false;
   // 10 Minuten vor Anpfiff anfangen, 4 Stunden danach aufhören
-  return jetzt >= beginn - 10 * MINUTE && jetzt <= beginn + 4 * 60 * MINUTE;
+  return minuten <= 10 && minuten >= -4 * 60;
 }
 
 setInterval(() => {
@@ -878,7 +890,9 @@ setInterval(() => {
 const PORT = Number(process.env.PORT) || 3000;
 
 async function start() {
+  setzeArchivPool(pool);
   await initKonten();
+  await initKalenderArchiv();
   // Erster Abruf, damit die App sofort Daten hat.
   for (const l of ['del2', 'del', 'nhl'] as Liga[]) {
     void aktualisiere(l, 'tabelle');

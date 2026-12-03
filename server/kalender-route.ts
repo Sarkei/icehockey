@@ -21,6 +21,7 @@ import {
   type KalenderOptionen,
   type SpielFuerKalender,
 } from './kalender.js';
+import { archivSpiele, archivUebersicht, type ArchivSpiel } from './kalender-archiv.js';
 
 /* --------------------------------------------------------------- Adressen */
 
@@ -87,6 +88,26 @@ kalenderRouter.get('/ich', requireKonto, async (req: KontoRequest, res: Response
         erinnerungMinuten: k.kalender_erinnerung_minuten,
       },
     },
+  });
+});
+
+/**
+ * Diagnose: was liegt im Archiv, wie viele Termine entstehen daraus.
+ * Nur mit Anmeldung, damit die Zahlen nicht öffentlich stehen.
+ */
+kalenderRouter.get('/ich/archiv', requireKonto, async (req: KontoRequest, res: Response) => {
+  const r = await pool.query<{ liga: string; verein_name: string }>(
+    `SELECT liga, verein_name FROM konten WHERE id = $1`,
+    [req.kontoId],
+  );
+  const k = r.rows[0];
+  if (!k) return res.status(404).json({ fehler: 'Konto nicht gefunden.' });
+
+  const liga = alsLiga(k.liga);
+  res.json({
+    liga,
+    verein: k.verein_name,
+    saison: await archivUebersicht(liga),
   });
 });
 
@@ -177,34 +198,59 @@ kalenderRouter.get('/:datei', async (req: Request, res: Response) => {
    * Ab dem Saisonbeginn, nicht ab heute. Wer den Kalender zum ersten Mal
    * abonniert, will den Spielplan auch rückwirkend sehen — und das Handy zeigt
    * ohnehin nur, was in seinem Zeitfenster liegt.
+   *
+   * Die Grenze liegt am 1. Juli, also in der Sommerpause: damit ist die erste
+   * Partie der neuen Saison (September) sicher drin und die letzte der alten
+   * (März/April) auch.
    */
-  const saisonStart = new Date(`${new Date().getFullYear() - 1}-07-01T00:00:00Z`);
+  const jetzt = new Date();
+  const saisonStartJahr = jetzt.getUTCMonth() >= 6 ? jetzt.getUTCFullYear() : jetzt.getUTCFullYear() - 1;
+  const saisonStart = new Date(`${saisonStartJahr}-07-01T00:00:00Z`);
+
+  /*
+   * Kürzel des Vereins aus der Tabelle. Die DEL2 nennt ihn im Spielplan aus,
+   * die NHL dagegen nur als „TOR" / „CAR" — ohne Kürzel bliebe dort der halbe
+   * Spielplan außen vor. Wird auch für den Archiv-Filter gebraucht.
+   */
+  let kurz = '';
+  try {
+    const zeilen = await tabelleFuer(liga);
+    const gesucht = konto.verein_name.toLowerCase();
+    const treffer = zeilen.find((z) => {
+      const team = z.team.toLowerCase();
+      return team.includes(gesucht) || gesucht.includes(team) || z.kurz.toLowerCase() === gesucht;
+    });
+    kurz = treffer?.kurz ?? '';
+  } catch {
+    /* Ohne Tabelle wird über den Namen gefiltert — das reicht für DEL2/DEL. */
+  }
 
   let spiele: SpielFuerKalender[];
   try {
-    /*
-     * Das Kürzel des Vereins kommt aus der Tabelle: die DEL2 nennt ihn im
-     * Spielplan aus, die NHL dagegen nur als „TOR" / „CAR". Ohne Kürzel bleibt
-     * bei der NHL der halbe Spielplan außen vor.
-     */
-    let kurz = '';
-    try {
-      const zeilen = await tabelleFuer(liga);
-      const gesucht = konto.verein_name.toLowerCase();
-      const treffer = zeilen.find((z) => {
-        const team = z.team.toLowerCase();
-        return team.includes(gesucht) || gesucht.includes(team) || z.kurz.toLowerCase() === gesucht;
-      });
-      kurz = treffer?.kurz ?? '';
-    } catch {
-      /* Ohne Tabelle wird über den Namen gefiltert — das reicht für DEL2/DEL. */
-    }
-
     const alle = await saisonSpiele(liga, konto.verein_name, kurz, () => spieleFuer(liga));
     spiele = spieleFuerVerein(alle, kurz ? [konto.verein_name, kurz] : [konto.verein_name]);
   } catch (e) {
     console.warn('[kalender] Feed', e instanceof Error ? e.message : e);
     spiele = [];
+  }
+
+  /*
+   * Archiv dazu.
+   *
+   * Die Quelle kennt nur die laufende Saison; sobald die nächste anbricht,
+   * wären die alten Partien aus dem Abo verschwunden und das Handy würde sie
+   * löschen. Das Archiv hält sie fest. Ein Spiel aus dem aktuellen Abruf hat
+   * Vorrang — dort stehen der neue Stand und die Uhrzeit.
+   */
+  try {
+    const alt = await archivSpiele(liga);
+    if (alt.length) {
+      const eigene = spieleFuerVerein(alt as ArchivSpiel[], kurz ? [konto.verein_name, kurz] : [konto.verein_name]);
+      const bekannt = new Set(spiele.map((s) => s.id));
+      spiele = [...spiele, ...eigene.filter((s) => !bekannt.has(s.id))];
+    }
+  } catch (e) {
+    console.warn('[kalender] Archiv im Feed:', e instanceof Error ? e.message : e);
   }
 
   const ics = baueIcs({
