@@ -62,6 +62,27 @@ Empfehlung: App jetzt mit 15-s-Polling fertig bauen, Pushover für Tore und
 Spielende anhängen. Wenn das zu langsam ist, Abo nachrüsten — der Scraper ist
 so gebaut, dass die Datenquelle austauschbar ist.
 
+## Kalender-Abo (03.12.2026)
+
+- **`server/kalender.ts`** baut die ICS-Datei: Zeitzone Europe/Berlin inklusive
+  Sommerzeitregel als `VTIMEZONE`, `REFRESH-INTERVAL:PT6H`, Zeilenfalten nach
+  RFC 5545 (in Bytes gezählt, damit Umlaute nicht zerteilt werden).
+- **`server/saison.ts`** holt die ganze Saison je Verein: DEL2 364 Partien
+  (Ligaspielplan), DEL 52 (Vereinsseite), NHL 88 (Club-API). 6 Stunden
+  Zwischenspeicher, bei Fehlern bleibt der letzte Stand.
+- **`server/kalender-route.ts`** bedient `/api/kalender/ich` (Einstellungen),
+  `/ich/neu` (Token erneuern), `/<token>.ics` (Abo) und `/einzel.ics` (eine
+  Partie).
+- Datenbank: vier Spalten in `konten` (`kalender_token`,
+  `kalender_heimspiele_nur`, `kalender_ergebnis_im_titel`,
+  `kalender_erinnerung_minuten`) per `ALTER TABLE IF NOT EXISTS`, plus
+  eindeutiger Index auf `kalender_token`.
+- **Geprüft:** `scripts/kalender-test.ts` (24 Prüfungen: Winter-/Sommerzeit,
+  Falten, Filter, Optionen) und `scripts/pruef-saison.mts` (alle drei Ligen
+  vollständig). Live-Feeds von `icalendar` 7.3.2 fehlerfrei gelesen.
+- **Wichtig:** die App routet über den Hash. Links in die App brauchen
+  `/#/spiel/…` — ohne `#` landet der Klick auf der Startseite.
+
 ## Offen
 - Grundgerüst UI (Vite/React/Express/Postgres)
 - Endpunkte + 15-s-Cache

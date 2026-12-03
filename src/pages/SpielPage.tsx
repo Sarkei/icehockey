@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Timer, TrendingUp, Users, X } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Timer, TrendingUp, Users, X } from 'lucide-react';
 import { api, type Konto, type SpielDetail } from '../lib/api';
 import { UebertragungTabelle } from '../components/UebertragungTabelle';
 import { Aufstellung } from '../components/Aufstellung';
@@ -247,6 +247,29 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
               </span>
             )}
           </div>
+
+          {/*
+            Spiel in den Handy-Kalender legen.
+            Die Datei wird heruntergeladen und beim Öffnen fragt das System, in
+            welchen Kalender der Termin soll — das ist der einzige Weg, aus einer
+            Web-App heraus in einen frei gewählten Kalender zu schreiben.
+          */}
+          {d.datum && !d.beendet && (
+            <a
+              href={`/api/kalender/einzel.ics?${new URLSearchParams({
+                id: d.id,
+                heim: d.heim,
+                gast: d.gast,
+                datum: d.datum,
+                zeit: d.zeit ?? '',
+                liga,
+                arena: d.arena ?? '',
+              }).toString()}`}
+              className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-[11px] font-semibold text-muted"
+            >
+              <CalendarPlus size={12} /> In den Kalender
+            </a>
+          )}
         </div>
       </header>
 

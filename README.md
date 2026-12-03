@@ -21,8 +21,43 @@ News und Push-Benachrichtigungen per Pushover.
   (eliteprospects) und Meldungen zum Spieler.
 - **Spiel-Detail:** Ergebnis, Drittel, Top-Spieler, Spielerstatistiken.
 - **News:** Liga und Verein getrennt.
-- **Einstellungen:** Liga (DEL2/DEL/NHL), Lieblingsverein, Pushover-Zugang mit
-  Testknopf.
+- **Einstellungen:** Liga (DEL2/DEL/NHL), Lieblingsverein, Kalender-Abo,
+  Pushover-Zugang mit Testknopf.
+- **Kalender:** Abo-Link (`/api/kalender/<token>.ics`) mit dem Spielplan des
+  Lieblingsvereins; die Spiele landen im Kalender, den man auf dem Handy
+  auswählt. Zusätzlich „In den Kalender" auf jeder Spielseite für ein einzelnes
+  Spiel.
+
+## Kalender
+
+Warum kein direkter Kalender-Zugriff: die App läuft als PWA/TWA und hat aus dem
+Browser heraus keine Kalender-Berechtigung. Der Weg, der auf iPhone und Android
+gleich funktioniert, ist ein **Abo**:
+
+1. Einstellungen → Kalender → Adresse kopieren (oder „In den Kalender
+   übernehmen").
+2. iPhone: Einstellungen → Kalender → Accounts → Andere → Kalenderabo.
+   Android: Google Kalender → Per URL hinzufügen. Outlook/Thunderbird: „Kalender
+   abonnieren".
+3. Zielkalender wählen — fertig. Neue Spieltage kommen von selbst dazu
+   (`X-PUBLISHED-TTL:PT6H`).
+
+Der Link ist das Geheimnis: 24 Byte Zufall pro Konto, in den Einstellungen
+jederzeit erneuerbar (der alte Link wird dann ungültig). Er zeigt nur den
+Spielplan, keine Kontodaten. Optionen pro Konto: nur Heimspiele, Ergebnis im
+Termin-Titel, Erinnerung (keine / 30 Min. / 1 / 2 Std. / am Vortag).
+
+**Spielpläne je Liga** (`server/saison.ts`): DEL2 nimmt den Ligaspielplan (364
+Partien, alle Vereine), DEL die Vereinsseite auf penny-del.org (52), NHL den
+Saisonplan der Club-API (88). Alle Zeiten werden von Europe/Berlin nach UTC
+umgerechnet — die Sommerzeitgrenze liegt mitten in der Saison.
+
+**Einzelspiel:** `GET /api/kalender/einzel.ics?id=…&heim=…&gast=…&datum=…` liefert
+eine Datei zum Herunterladen. Beim Öffnen fragt das Handy nach dem Zielkalender;
+anders als beim Abo landet der Termin wirklich dort.
+
+**Die App routet über den Hash** (`HashRouter`). Links in die App brauchen
+deshalb `/#/spiel/…`, sonst landet man auf der Startseite.
 
 ## Datenquelle
 

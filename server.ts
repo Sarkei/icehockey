@@ -36,6 +36,7 @@ import { ladeSpielDetail, spielSlug, holeGrossesFoto } from './server/spieldetai
 import { wappenUrl } from './server/wappen';
 import { pushRouter, sendePushAnNutzer, sendeEreignis } from './server/push-route';
 import { benachrichtige, benachrichtigungsRouter } from './server/benachrichtigungen';
+import { kalenderRouter } from './server/kalender-route';
 
 /** Versand an ein Konto in der Form, die `benachrichtige` erwartet. */
 const sendeAn =
@@ -846,6 +847,14 @@ app.use(
 );
 
 app.use('/api/konto', kontoRouter);
+
+/*
+ * Kalender: Abo-Feed und Einzelspiel-Export.
+ *
+ * Steht vor dem Catch-all, weil der Feed eine `.ics`-Datei ausliefert und nicht
+ * die Single-Page-App.
+ */
+app.use('/api/kalender', kalenderRouter);
 
 const DIST = path.join(HIER, 'dist');
 if (fs.existsSync(DIST)) {

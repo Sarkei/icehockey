@@ -222,6 +222,29 @@ export type Konto = {
   pushover_user: string | null;
   pushover_token: string | null;
   push_aktiv: boolean;
+  kalender_heimspiele_nur: boolean;
+  kalender_ergebnis_im_titel: boolean;
+  kalender_erinnerung_minuten: number;
+};
+
+/**
+ * Kalender-Abo des Kontos.
+ *
+ * `url` ist die Adresse, die im Handy-Kalender als „Kalender abonnieren"
+ * eingetragen wird; `webcal` dieselbe Adresse im Schema, das iOS und Android
+ * direkt an den Kalender weiterreichen.
+ */
+export type KalenderAbo = {
+  verein: string;
+  liga: string;
+  token: string;
+  url: string;
+  webcal: string;
+  optionen: {
+    heimspieleNur: boolean;
+    ergebnisImTitel: boolean;
+    erinnerungMinuten: number;
+  };
 };
 
 const TOKEN_KEY = 'icehockey.token';
@@ -322,6 +345,11 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(teil),
     }),
+  /** Kalender-Abo lesen (legt beim ersten Aufruf das Geheimnis an). */
+  kalender: () => anfrage<{ kalender: KalenderAbo }>('/api/kalender/ich'),
+  /** Abo-Adresse erneuern — der alte Link wird damit ungültig. */
+  kalenderNeu: () => anfrage<{ url: string; webcal: string }>('/api/kalender/ich/neu', { method: 'POST' }),
+
   pushTest: (userKey: string, appToken: string) =>
     // Eigener Pfad: /api/push/test gehört dem Web-Push-Router (Gerät anmelden)
     anfrage<{ ok: boolean }>('/api/pushover/test', {

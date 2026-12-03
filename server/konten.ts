@@ -12,6 +12,12 @@
 import crypto from 'node:crypto';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import pg from 'pg';
+import { neuerToken } from './kalender.js';
+
+/** Spalten des Kontos — einmal definiert, damit keine Abfrage eine vergisst. */
+const KONTO_SPALTEN = `SELECT id, email, name, liga, verein_name, verein_id, pushover_user,
+  pushover_token, push_aktiv, kalender_token, kalender_heimspiele_nur,
+  kalender_ergebnis_im_titel, kalender_erinnerung_minuten FROM konten`;
 
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL ?? 'postgres://icehockey:icehockey@icehockey-db:5432/icehockey',
@@ -30,6 +36,11 @@ export type Konto = {
   pushover_user: string | null;
   pushover_token: string | null;
   push_aktiv: boolean;
+  /** Geheimnis des ICS-Abo-Links; null = noch kein Kalender erzeugt. */
+  kalender_token: string | null;
+  kalender_heimspiele_nur: boolean;
+  kalender_ergebnis_im_titel: boolean;
+  kalender_erinnerung_minuten: number;
 };
 
 /* ------------------------------------------------------------ Datenbank */
@@ -52,10 +63,45 @@ export async function initKonten(): Promise<void> {
         updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
     `);
+    /*
+     * Kalender-Abo. Als ALTER TABLE statt in CREATE TABLE, weil die Tabelle auf
+     * dem NAS schon existiert und ihre Konten behalten soll.
+     */
+    await pool.query(`
+      ALTER TABLE konten
+        ADD COLUMN IF NOT EXISTS kalender_token TEXT,
+        ADD COLUMN IF NOT EXISTS kalender_heimspiele_nur BOOLEAN NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS kalender_ergebnis_im_titel BOOLEAN NOT NULL DEFAULT true,
+        ADD COLUMN IF NOT EXISTS kalender_erinnerung_minuten INTEGER NOT NULL DEFAULT 60;
+    `);
+    await pool.query(
+      `CREATE UNIQUE INDEX IF NOT EXISTS konten_kalender_token_idx
+         ON konten (kalender_token) WHERE kalender_token IS NOT NULL;`,
+    );
     console.log('[konten] Tabelle bereit');
   } catch (e) {
     console.error('[konten] Datenbank nicht erreichbar:', e instanceof Error ? e.message : e);
   }
+}
+
+/* ------------------------------------------------------------- Kalender */
+
+/** Konto anhand des Abo-Geheimnisses finden. */
+export async function kontoAusKalenderToken(token: string): Promise<Konto | null> {
+  if (!/^[a-f0-9]{32,80}$/i.test(token)) return null;
+  const r = await pool.query<Konto>(`${KONTO_SPALTEN} WHERE kalender_token = $1`, [token]);
+  return r.rows[0] ?? null;
+}
+
+/** Neues Abo-Geheimnis setzen und zurückgeben. */
+export async function erneuereKalenderToken(id: number): Promise<string | null> {
+  const token = neuerToken();
+  const r = await pool.query<{ kalender_token: string }>(
+    `UPDATE konten SET kalender_token = $2, updated_at = NOW() WHERE id = $1
+     RETURNING kalender_token`,
+    [id, token],
+  );
+  return r.rows[0]?.kalender_token ?? null;
 }
 
 /* ------------------------------------------------------------- Passwort */
@@ -130,11 +176,9 @@ export function requireKonto(req: KontoRequest, res: Response, next: NextFunctio
 /** Alle Konten einer Liga mit aktivem Push — für die Tor-Benachrichtigung. */
 export async function holeKontoMitFavorit(liga: string): Promise<Konto[]> {
   try {
-    const r = await pool.query<Konto>(
-      `SELECT id, email, name, liga, verein_name, verein_id, pushover_user, pushover_token, push_aktiv
-         FROM konten WHERE liga = $1 AND push_aktiv = true`,
-      [liga],
-    );
+    const r = await pool.query<Konto>(`${KONTO_SPALTEN} WHERE liga = $1 AND push_aktiv = true`, [
+      liga,
+    ]);
     return r.rows;
   } catch {
     return [];
@@ -209,6 +253,9 @@ kontoRouter.patch('/ich', requireKonto, async (req: KontoRequest, res) => {
     pushoverUser: 'pushover_user',
     pushoverToken: 'pushover_token',
     pushAktiv: 'push_aktiv',
+    kalenderHeimspieleNur: 'kalender_heimspiele_nur',
+    kalenderErgebnisImTitel: 'kalender_ergebnis_im_titel',
+    kalenderErinnerungMinuten: 'kalender_erinnerung_minuten',
   };
   const felder: string[] = [];
   const werte: unknown[] = [];
@@ -238,10 +285,6 @@ kontoRouter.delete('/ich', requireKonto, async (req: KontoRequest, res) => {
 });
 
 async function ladeKonto(id: number): Promise<Konto | null> {
-  const r = await pool.query<Konto>(
-    `SELECT id, email, name, liga, verein_name, verein_id, pushover_user, pushover_token, push_aktiv
-       FROM konten WHERE id = $1`,
-    [id],
-  );
+  const r = await pool.query<Konto>(`${KONTO_SPALTEN} WHERE id = $1`, [id]);
   return r.rows[0] ?? null;
 }

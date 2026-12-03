@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Bell, Check, Globe } from 'lucide-react';
 import { api, LIGA_LABEL, VEREINE, type Konto, type Liga } from '../lib/api';
 import PushKarte from '../components/PushKarte';
+import KalenderKarte from '../components/KalenderKarte';
 
 export default function EinstellungenPage({
   konto,
@@ -108,6 +109,14 @@ export default function EinstellungenPage({
             Bestimmt Startseite, Hervorhebung in der Tabelle und welche Spiele als Push kommen.
           </p>
         </div>
+
+        <KalenderKarte
+          onGespeichert={() => {
+            // Optionen liegen im Konto — nach dem Speichern neu lesen, damit die
+            // Anzeige oben (Lieblingsverein, Liga) stimmt.
+            api.ich().then((r) => onKonto(r.konto)).catch(() => {});
+          }}
+        />
 
         <PushKarte beschreibung="Spielenden und Tore aufs Handy, auch wenn die App geschlossen ist." />
 
