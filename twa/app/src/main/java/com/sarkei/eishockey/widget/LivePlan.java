@@ -22,8 +22,11 @@ import android.os.Build;
  *    vor dem Anpfiff. Kein Netzverkehr bis dahin.
  *  - **im Vorfenster** alle zehn Minuten, in den letzten fünf Minuten jede
  *    Minute — so wird der Anpfiff pünktlich erkannt.
- *  - **während der Partie** alle 45 Sekunden.
- *  - **großes Tabellen-Widget** (Liga-Spielplan): 45 Sekunden, solange in der
+ *  - **während der Partie** alle 15 Sekunden — derselbe Takt, in dem auch die
+ *    App den Spielstand nachlädt. Mit 45 Sekunden hing die Tabelle im Widget
+ *    bis zu einer Minute hinter dem Stand her, den die Live-Ansicht schon
+ *    zeigte; Tim sah „die Punkte aktualisieren sich nicht".
+ *  - **großes Tabellen-Widget** (Liga-Spielplan): 15 Sekunden, solange in der
  *    Liga gespielt wird, sonst ein Herzschlag alle 15 Minuten und ein Weckruf
  *    genau zum nächsten Anpfiff.
  *
@@ -45,7 +48,7 @@ public final class LivePlan {
     private static final int ANFRAGE = 4301;
     private static final long TAKT_RUHE = 10L * 60 * 1000;
     private static final long TAKT_KNAPP = 60L * 1000;
-    private static final long TAKT_LIVE = 45L * 1000;
+    private static final long TAKT_LIVE = 15L * 1000;
     private static final long TAKT_HERZ = 15L * 60 * 1000;
     private static final long KNAPP_AB = 5L * 60 * 1000;
 

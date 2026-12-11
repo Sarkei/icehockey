@@ -71,6 +71,26 @@ export default function TabellePage({ konto }: { konto: Konto }) {
     };
   }, [live, konto.liga]);
 
+  /*
+   * Live ist der Standard, solange irgendwo gespielt wird. Ohne diese Prüfung
+   * blieb die Tabelle auf dem Stand von vor dem Anpfiff stehen, während das
+   * Widget die Marken schon wandern ließ — Tim: „die live tabelle in der app
+   * aktualisiert sich auch nicht automatisch". Wer die reine Tabelle sehen
+   * will, schaltet sie um; der 15-Sekunden-Takt unten hängt am Reiter.
+   */
+  useEffect(() => {
+    let ab = false;
+    api
+      .spiele(konto.liga, true)
+      .then((r) => {
+        if (!ab && (r.spiele ?? []).some((s) => s.live)) setLive(true);
+      })
+      .catch(() => {});
+    return () => {
+      ab = true;
+    };
+  }, [konto.liga]);
+
   useEffect(() => {
     if (!live) return;
     const t = window.setInterval(() => {

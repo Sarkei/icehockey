@@ -89,7 +89,14 @@ public class LiveTabelleWidget extends AppWidgetProvider {
             v.addView(R.id.w_lt_zeilen, zeile(c, s.zeilen.get(i), s.ligaFenster));
         }
 
-        String zeit = zeitText(s.standMillis);
+        /*
+         * Am Spieltag zeigt der Fuß Sekunden: so ist mit einem Blick zu sehen,
+         * dass der Stand wirklich nachgeführt wird und nicht von vor zehn
+         * Minuten steht. Bei gekürzter NHL-Tabelle bleibt es bei Minuten —
+         * dort ist die Zeile schon voll.
+         */
+        boolean mitSekunden = s.ligaFenster && s.zeilen.size() <= MAX_ZEILEN;
+        String zeit = zeitText(s.standMillis, mitSekunden);
         if (s.zeilen.size() > MAX_ZEILEN) {
             v.setTextViewText(
                     R.id.w_lt_fuss,
@@ -158,11 +165,11 @@ public class LiveTabelleWidget extends AppWidgetProvider {
         return r;
     }
 
-    private static String zeitText(long millis) {
+    private static String zeitText(long millis, boolean mitSekunden) {
         if (millis <= 0) {
             return "–";
         }
-        SimpleDateFormat f = new SimpleDateFormat("HH:mm", Locale.GERMANY);
+        SimpleDateFormat f = new SimpleDateFormat(mitSekunden ? "HH:mm:ss" : "HH:mm", Locale.GERMANY);
         f.setTimeZone(TimeZone.getTimeZone("Europe/Berlin"));
         return f.format(new Date(millis));
     }

@@ -3,6 +3,7 @@ package com.sarkei.eishockey.widget;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.util.Log;
 
 /**
  * Der Weckruf der Live-Meldung: Stand holen, Meldung und Widgets neu zeichnen,
@@ -40,7 +41,12 @@ public class LiveWecker extends BroadcastReceiver {
                     }
                     LivePlan.plane(c);
                 } catch (RuntimeException e) {
-                    /* Ein kaputter Abruf darf die Kette nicht abreißen lassen. */
+                    /*
+                     * Ein kaputter Abruf darf die Kette nicht abreißen lassen.
+                     * Der Fehler wird protokolliert: stilles Schlucken hat schon
+                     * einmal ein eingefrorenes Widget ohne jede Spur hinterlassen.
+                     */
+                    Log.w("EisWidget", "Live-Takt fehlgeschlagen", e);
                     LivePlan.plane(c);
                 } finally {
                     ergebnis.finish();

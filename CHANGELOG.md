@@ -4,6 +4,27 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.9.2] — 11.12.2026
+
+### Behoben
+- **Tabellen-Punkte blieben im Widget stehen.** Zwei Ursachen, beide beseitigt: Der Verteiler
+  zeichnete alle Widgets in einer Schleife — warf das Spiel-Widget eine Ausnahme (fehlendes Wappen,
+  leerer Text), brach sie ab und das große Tabellen-Widget behielt seinen alten Stand. Jetzt wird
+  jedes Widget einzeln gezeichnet und einzeln abgesichert; ein Fehler landet als `Log.w` im
+  Logcat, statt still zu bleiben. Zweitens lief der Live-Takt mit 45 Sekunden: eine Minute
+  Rückstand zum Spielstand, den die Live-Ansicht längst zeigte. Beide Widgets folgen jetzt dem
+  15-Sekunden-Takt der App.
+- **Im Fuß des Tabellen-Widgets steht am Spieltag die Sekunde** („Stand 21:33:05"). Damit ist ohne
+  Rätselraten zu sehen, dass der Stand wirklich nachgeführt wird.
+- **Die Tabelle in der App schaltet sich am Spieltag selbst auf Live** und fragt dann alle 15
+  Sekunden nach. Vorher blieb sie auf dem Stand von vor dem Anpfiff, solange niemand den
+  Live-Reiter antippte.
+
+### Geprüft
+- Server gegen sieben echte laufende Partien: `lage`, `zuwachs`, `ligaFenster` stimmen.
+- Widget im Emulator mit echtem Kopplungscode: Live-Marken grün/rot/neutral, `+3`/`0`, Punkte
+  bewegen sich mit dem Stand, Fuß zählt mit (21:31 → 21:33 ohne Zutun).
+
 ## [2.9.1] — 11.12.2026
 
 ### Behoben

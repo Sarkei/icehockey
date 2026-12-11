@@ -191,6 +191,31 @@ enthaelt(
   'LivePlan.plane(c)',
 );
 
+/*
+ * Jedes Widget einzeln zeichnen und einzeln absichern. Vorher brach die
+ * Schleife beim ersten Fehler ab — ein kaputtes Spiel-Widget fror damit auch
+ * die Tabelle ein, ohne dass irgendwo etwas stand.
+ */
+enthaelt(
+  'Verteiler: ein Fehler beim einen Widget blockiert die anderen nicht',
+  verteiler,
+  'nicht gezeichnet',
+  'Log.w(TAG',
+);
+
+enthaelt(
+  'Takt: Live alle 15 Sekunden statt 45',
+  plan,
+  'TAKT_LIVE = 15L * 1000',
+);
+
+enthaelt(
+  'Widget: Fuß zeigt am Spieltag Sekunden',
+  gross,
+  'HH:mm:ss',
+  'mitSekunden',
+);
+
 enthaelt('Takt: Herzschlag und Liga-Anpfiff', plan, 'TAKT_HERZ', 'ligaAnpfiffMillis', 'grosseTabelleSteht');
 
 const planteGradle = lies(join(WURZEL, 'twa', 'app'), 'build.gradle');
