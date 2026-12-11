@@ -37,6 +37,7 @@ import { pushRouter, sendePushAnNutzer, sendeEreignis, vapidSchluessel } from '.
 import { benachrichtige, benachrichtigungsRouter } from './server/benachrichtigungen';
 import { kalenderRouter } from './server/kalender-route';
 import { widgetRouter, initWidgets } from './server/widget-route';
+import { ladeLiveStand } from './server/livestand';
 import { minutenBisAnpfiff } from './server/zeit';
 import { setzeArchivPool, initKalenderArchiv, archiviereSpiele } from './server/kalender-archiv';
 
@@ -621,6 +622,24 @@ app.get('/api/:liga/spiele', (req, res) => {
   });
 
   res.json({ spiele: mitLogo, stand: CACHE[liga].spieleStand });
+});
+
+/**
+ * Drittel, Spieluhr und Torschüsse der laufenden Partie.
+ *
+ * Der Spielplan kennt nur Stand und „läuft" — die Uhr steht auf der Spielseite
+ * (DEL2) bzw. im Boxscore (NHL). Deshalb ein eigener, schmaler Endpunkt statt
+ * eines Feldes an der ganzen Spielplan-Antwort: gelesen wird nur die eine
+ * Partie, die gerade läuft, und `livestand.ts` hält sie 20 s im Cache.
+ */
+app.get('/api/:liga/live/:id', async (req, res) => {
+  const liga = ligaAus(req.params.liga);
+  if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
+  const id = String(req.params.id);
+  const spiel = CACHE[liga].spiele.find((s) => String(s.id) === id);
+  if (!spiel || !spiel.live) return res.json({ live: false, stand: null });
+  const stand = await ladeLiveStand(liga, spiel);
+  res.json({ live: true, stand });
 });
 
 /**

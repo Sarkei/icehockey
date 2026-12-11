@@ -15,6 +15,7 @@
 
 import { hole } from './del2.js';
 import { spielSlug } from './spieldetail.js';
+import { parseDrittel } from './drittel.js';
 import type { Liga, Spiel } from './ligen.js';
 
 export type LiveStand = {
@@ -22,6 +23,8 @@ export type LiveStand = {
   drittel: number | null;
   /** Im laufenden Drittel verstrichene Sekunden. */
   uhrSekunden: number | null;
+  /** Drittelpause: die Uhr steht, es läuft kein Bully. */
+  pause: boolean;
   /** Länge des laufenden Drittels in Sekunden (20 min, Verlängerung 5 min). */
   dauerSekunden: number | null;
   /** Torschüsse je Team, wenn die Quelle sie live liefert. */
@@ -55,13 +58,6 @@ export async function ladeLiveStand(liga: Liga, spiel: Spiel): Promise<LiveStand
   return wert;
 }
 
-/** „1. Drittel (07:57)" → Drittel 1, 477 Sekunden. */
-function parseDrittel(text: string): { drittel: number; sekunden: number } | null {
-  const m = String(text ?? '').match(/(\d)\.\s*Drittel\s*\((\d{1,2}):(\d{2})\)/i);
-  if (!m) return null;
-  return { drittel: Number(m[1]), sekunden: Number(m[2]) * 60 + Number(m[3]) };
-}
-
 async function del2Stand(spiel: Spiel): Promise<LiveStand | null> {
   const slug = `${spielSlug(spiel.heim.name, spiel.gast.name)}_${spiel.id}`;
   const html = await hole(`/spiel/${slug}`);
@@ -71,7 +67,8 @@ async function del2Stand(spiel: Spiel): Promise<LiveStand | null> {
   return {
     drittel: gelesen?.drittel ?? null,
     uhrSekunden: gelesen?.sekunden ?? null,
-    dauerSekunden: gelesen ? 20 * 60 : null,
+    pause: gelesen?.pause ?? false,
+    dauerSekunden: gelesen?.dauer ?? null,
     /* Torschüsse gibt es bei del-2.org erst nach dem Abpfiff. */
     schuesseHeim: null,
     schuesseGast: null,
@@ -113,6 +110,7 @@ async function nhlStand(spiel: Spiel): Promise<LiveStand | null> {
   return {
     drittel,
     uhrSekunden: sekunden,
+    pause: d.clock?.inIntermission === true,
     dauerSekunden: sekunden == null ? null : dauer,
     schuesseHeim: schuesse('homeTeam'),
     schuesseGast: schuesse('awayTeam'),

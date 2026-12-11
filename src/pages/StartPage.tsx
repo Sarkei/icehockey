@@ -13,8 +13,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Radio, Shield, Users } from 'lucide-react';
-import { Countdown } from '../components/Countdown';
+import { Shield, Users } from 'lucide-react';
+import { EigenesSpiel } from '../components/EigenesSpiel';
 import {
   api, LIGA_LABEL, type ClubInfo, type Konto, type News, type Spiel, type TabellenZeile,
 } from '../lib/api';
@@ -102,9 +102,15 @@ export default function StartPage({ konto }: { konto: Konto }) {
   const eigeneLive = live.filter(
     (s) => s.heim.name.toLowerCase().includes(verein) || s.gast.name.toLowerCase().includes(verein),
   );
+  /*
+   * `!s.live` ist der Kern der Sache: ein laufendes Spiel ist nicht beendet und
+   * stand deshalb gleichzeitig unter „Nächstes Spiel". Jetzt gibt es genau eine
+   * Partie — läuft eine, ist sie der Block; sonst die nächste im Plan.
+   */
   const naechstes = spiele
-    .filter((s) => !s.beendet && (!s.datum || s.datum >= heute))
+    .filter((s) => !s.beendet && !s.live && (!s.datum || s.datum >= heute))
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || String(a.zeit ?? '').localeCompare(String(b.zeit ?? '')))[0];
+  const eigenes = eigeneLive[0] ?? naechstes ?? null;
   const letzte = letzteSpiele(spiele, 5);
 
   /* „Zuletzt 7:2 bei …" — der Hero sagt damit etwas, was sonst nirgends steht. */
@@ -146,13 +152,17 @@ export default function StartPage({ konto }: { konto: Konto }) {
     ? tabelle.filter((z) => z.rang >= zeile.rang - 2 && z.rang <= zeile.rang + 2)
     : [];
 
-  const gegnerRang = naechstes
+  const gegnerRang = eigenes
     ? tabelle.find((z) => {
         const name = (n: string) => n.toLowerCase().replace(/\s+[a-z]{2,4}$/i, '').trim();
-        const g = name(naechstes.gast.name.toLowerCase().includes(verein) ? naechstes.heim.name : naechstes.gast.name);
+        const g = name(eigenes.gast.name.toLowerCase().includes(verein) ? eigenes.heim.name : eigenes.gast.name);
         return name(z.team.toLowerCase()).includes(g) || g.includes(name(z.team.toLowerCase()));
       })
     : undefined;
+
+  /* Halle nur beim Heimspiel — bei Auswärtsspielen wäre sie falsch. */
+  const eigeneHalle =
+    eigenes && eigenes.heim.name.toLowerCase().includes(verein) ? club?.arena ?? null : null;
 
   const kader = club?.kader;
   const kaderZahl = {
@@ -268,74 +278,29 @@ export default function StartPage({ konto }: { konto: Konto }) {
         </div>
       </header>
 
-      {eigeneLive.length > 0 && (
-        <section className="app-section" aria-label="Laufendes Spiel">
-          <div className="live-band">
-            <p className="live-band__label"><span className="punkt" /> Läuft gerade</p>
-            {eigeneLive.map((s) => (
-              <Link
-                key={s.id}
-                to={`/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`}
-                className="duell"
-                style={{ textDecoration: 'none' }}
-              >
-                <span className="duell__team">
-                  {s.heim.logo && <img src={s.heim.logo} alt="" className="duell__wappen" />}
-                  <span className="duell__name">{s.heim.name}</span>
-                </span>
-                <span className="duell__stand">
-                  {s.heimTore ?? 0}<span style={{ color: 'var(--muted)', fontSize: '0.6em' }}> : </span>{s.gastTore ?? 0}
-                </span>
-                <span className="duell__team">
-                  {s.gast.logo && <img src={s.gast.logo} alt="" className="duell__wappen" />}
-                  <span className="duell__name">{s.gast.name}</span>
-                </span>
-              </Link>
-            ))}
+      {/*
+        Eine Partie, ein Block: läuft sie, zeigt er den Live-Stand; beginnt sie
+        in unter 60 Minuten, den Vorbericht mit Reihen; sonst die nächste
+        Begegnung mit Countdown.
+      */}
+      {eigenes ? (
+        <EigenesSpiel
+          spiel={eigenes}
+          liga={konto.liga}
+          gegnerRang={gegnerRang?.rang ?? null}
+          arena={eigeneHalle}
+        />
+      ) : (
+        <section className="app-section">
+          <div className="app-section__head">
+            <h2 className="app-section__title">Nächstes Spiel</h2>
           </div>
-        </section>
-      )}
-
-      {/* Nächstes Spiel */}
-      <section className="app-section">
-        <div className="app-section__head">
-          <h2 className="app-section__title"><CalendarDays size={17} /> Nächstes Spiel</h2>
-          {naechstes?.spieltag ? <span className="app-section__note">{naechstes.spieltag}. Spieltag</span> : null}
-        </div>
-        {naechstes ? (
-          <Link
-            to={`/duell/${encodeURIComponent(naechstes.heim.name)}/${encodeURIComponent(naechstes.gast.name)}`}
-            className="app-card app-card--link"
-          >
-            <div className="duell">
-              <span className="duell__team">
-                {naechstes.heim.logo && <img src={naechstes.heim.logo} alt="" className="duell__wappen" loading="lazy" />}
-                <span className="duell__name" style={{ color: 'var(--ink)' }}>{naechstes.heim.name}</span>
-              </span>
-              <span className="duell__vs">VS</span>
-              <span className="duell__team">
-                {naechstes.gast.logo && <img src={naechstes.gast.logo} alt="" className="duell__wappen" loading="lazy" />}
-                <span className="duell__name" style={{ color: 'var(--ink)' }}>{naechstes.gast.name}</span>
-              </span>
-            </div>
-
-            <div className="zeile zeile--zwischen" style={{ marginTop: 14 }}>
-              <span className="leise klein">
-                {naechstes.datum ? formatDatum(naechstes.datum) : 'Termin offen'}
-                {naechstes.zeit ? ` · ${naechstes.zeit} Uhr` : ''}
-                {gegnerRang ? ` · Gegner ${gegnerRang.rang}.` : ''}
-              </span>
-              <ArrowRight size={16} className="leise" aria-hidden="true" />
-            </div>
-            <Countdown datum={naechstes.datum} zeit={naechstes.zeit} />
-          </Link>
-        ) : (
           <div className="leer">
             <strong>Kein Spiel angesetzt</strong>
             <span>Sobald der Spielplan steht, taucht die nächste Partie hier auf.</span>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* Tabelle um den eigenen Platz */}
       {naehe.length > 0 && (
@@ -475,12 +440,6 @@ export default function StartPage({ konto }: { konto: Konto }) {
             <span><b>{anzahlSpieler}</b> Spieler</span>
           </div>
         </section>
-      )}
-
-      {eigeneLive.length > 0 && (
-        <p className="leise klein" style={{ margin: 0 }}>
-          <Radio size={12} /> Live-Stand aktualisiert sich alle 20 Sekunden.
-        </p>
       )}
     </div>
   );

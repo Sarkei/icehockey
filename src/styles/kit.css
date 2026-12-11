@@ -1254,6 +1254,238 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 
 .duell__vs { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; letter-spacing: 0.08em; }
 
+/* --- Eigene Partie: nächstes Spiel, Vorbericht, live ------------------- */
+/*
+ * Eine Karte, die mitwächst. Der senkrechte Balken links ist die Herkunft:
+ * Vereinsfarbe im Normalzustand, Alarmfarbe sobald der Puck läuft. Kein
+ * Rahmen außen — dieselbe Sprache wie die Widgets.
+ */
+.spielkarte {
+  position: relative;
+  padding: 16px 18px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--ds-shadow-sm);
+  overflow: hidden;
+}
+
+.spielkarte::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--verein);
+}
+
+.spielkarte--live::before { background: var(--danger); }
+
+.spielkarte__kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.spielkarte__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: var(--tr-label);
+  text-transform: uppercase;
+  color: var(--verein);
+}
+
+.spielkarte__label--live { color: var(--danger); }
+
+.spielkarte__uhr {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.spielkarte__zeile {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.spielkarte__zahl {
+  font-size: var(--fs-h3);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.spielkarte__zahl--links { text-align: right; }
+
+.spielkarte__zeile-label {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: var(--tr-label);
+}
+
+.spielkarte__drittel {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 10px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.spielkarte__drittel b {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.spielkarte__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 14px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.spielkarte__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.spielkarte__hinweis {
+  margin: 14px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.spielkarte__fuss {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.spielkarte__mehr {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+/* Vorbericht: Starting Six und Reihen beider Teams. */
+.vorbericht {
+  display: grid;
+  gap: 18px;
+  margin-top: 16px;
+  padding-top: 4px;
+}
+
+@media (min-width: 640px) {
+  .vorbericht { grid-template-columns: 1fr 1fr; gap: 22px; }
+}
+
+.vorbericht__team { min-width: 0; }
+
+.vorbericht__teamname {
+  margin: 0 0 10px;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.vorbericht__abschnitt {
+  margin: 14px 0 7px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: var(--tr-label);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.vorbericht__teamname + .vorbericht__abschnitt { margin-top: 0; }
+
+.vorbericht__start {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vorbericht__spieler {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+}
+
+.vorbericht__nummer {
+  flex: none;
+  width: 20px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.vorbericht__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vorbericht__position {
+  flex: none;
+  padding: 0 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.vorbericht__reihen {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vorbericht__reihe {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 8px;
+  font-size: var(--fs-xs);
+}
+
+.vorbericht__reihe-label { color: var(--muted); }
+
+.vorbericht__reihe-namen {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Form-Pillen */
 .form-pillen { display: inline-flex; gap: 3px; }
 

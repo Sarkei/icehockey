@@ -6,6 +6,31 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.8.0] — 11.12.2026
+
+### Behoben
+- **Laufende Partie stand doppelt auf der Startseite.** Unter „Läuft gerade" und unter „Nächstes
+  Spiel" war dieselbe Begegnung zu sehen: ein laufendes Spiel ist nicht beendet, deshalb fiel es
+  durch den Filter für das nächste Spiel. Jetzt gibt es genau einen Block, und `!s.live` hält die
+  Partie aus der Auswahl des nächsten Spiels heraus. Im Widget (`/api/widget/status`) stand
+  dieselbe Verwechslung — auch dort liefert `naechstes` erst wieder die folgende Begegnung.
+- **In der Drittelpause fehlte Drittel und Uhr.** del-2.org schreibt dann „1. Drittel beendet";
+  der Parser kannte nur „1. Drittel (07:57)" und lieferte `null` (App zeigte „Läuft" ohne alles).
+  Neu `server/drittel.ts` versteht beide Formen, dazu Verlängerung und Nachspielzeit; die App
+  schreibt „1. Drittel · Drittelpause".
+
+### Neu
+- **Ein Block für die eigene Partie, der mitwächst.** Mehr als 60 Minuten vorher wie bisher
+  (Wappen, VS, Countdown). Ab 60 Minuten vor dem Anpfiff wird daraus der Vorbericht mit
+  **Starting Six und Reihen beider Teams** (aus der Aufstellungsseite, nachgeladen alle fünf
+  Minuten bis sie da ist) sowie Halle, Gegnerplatz und Anpfiffzeit. Mit dem ersten Bully
+  dieselbe Karte als Live-Ansicht: Stand, Drittel, sekundengenaue Uhr, Torschüsse (wenn die
+  Quelle sie liefert) und die Drittelergebnisse.
+- Eigener Endpunkt `GET /api/<liga>/live/<id>` für Drittel, Uhr und Schüsse; die Startseite
+  fragt ihn während der Partie alle 15 Sekunden ab, die Uhr läuft dazwischen lokal weiter.
+- Prüfskripte: `npm run test:zustand` (Zustandswechsel und Uhr, 18 Fälle) und
+  `npm run test:drittel` (Spielstandstext, 9 Fälle) — beide Teil von `npm test`.
+
 ## [2.7.2] — 11.12.2026
 
 ### Geändert

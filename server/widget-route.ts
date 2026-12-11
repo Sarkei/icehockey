@@ -159,13 +159,18 @@ async function statusAntwort(
   /* Nächster Anpfiff der Liga: damit der Wecker der Widgets pünktlich in den
      Live-Takt springt statt auf den halbstündlichen Launcher-Takt zu warten. */
   const naechsterAnpfiff = ligaSpiele
-    .filter((s) => !s.beendet && s.heimTore == null)
+    .filter((s) => !s.beendet && !s.live && s.heimTore == null)
     .map((s) => ({ beginn: beginnAus(s.datum, s.zeit), spiel: s }))
     .filter((x) => x.beginn && x.beginn.getTime() > jetzt)
     .sort((a, b) => a.beginn!.getTime() - b.beginn!.getTime())[0];
 
+  /*
+   * `!s.live` ist wichtig: ein laufendes Spiel ist nicht beendet und stand
+   * deshalb zusätzlich unter „nächstes Spiel" — im Widget und in der App
+   * dieselbe Partie zweimal. Läuft sie, liefert der `live`-Zweig.
+   */
   const kommend = eigene
-    .filter((s) => !s.beendet)
+    .filter((s) => !s.beendet && !s.live)
     .sort(
       (a, b) =>
         String(a.datum ?? '9999').localeCompare(String(b.datum ?? '9999')) ||

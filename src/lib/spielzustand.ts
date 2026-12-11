@@ -1,0 +1,76 @@
+/**
+ * Welche Gestalt hat die eigene Partie auf der Startseite?
+ *
+ * Vorher standen zwei Blöcke nebeneinander: „Läuft gerade" und „Nächstes
+ * Spiel". Beide zeigten dieselbe Partie, sobald sie lief — der nächste
+ * Spielplan-Eintrag wird ja erst nach dem Abpfiff als beendet markiert.
+ *
+ * Jetzt entscheidet eine Stelle, was zu sehen ist:
+ *   fern        mehr als 60 Minuten bis zum Anpfiff — Karte wie bisher
+ *   vorbericht  60 Minuten vorher bis zum ersten Bully — Aufstellung, Reihen
+ *   live        ab dem Anpfiff — Stand, Drittel, Uhr, Torschüsse
+ *
+ * Die Grenze liegt bewusst bei 60 Minuten: genau dann stellt del-2.org die
+ * Reihen ein, und genau dann geht auch die Erinnerung raus.
+ */
+
+import { beginnAus } from './zeit';
+
+export type Spielzustand = 'fern' | 'vorbericht' | 'live';
+
+/** Ab wann der Vorbericht mit Aufstellung erscheint. */
+export const VORBERICHT_MINUTEN = 60;
+
+export type ZustandsSpiel = {
+  live: boolean;
+  beendet: boolean;
+  datum: string | null;
+  zeit: string | null;
+};
+
+/**
+ * Zustand der Partie zum Zeitpunkt `jetzt`.
+ *
+ * `live` aus dem Spielplan gewinnt: die Quelle weiß, ob der Puck läuft. Die
+ * Uhrzeit entscheidet nur, wann der Vorbericht beginnt. Ein Spiel, dessen
+ * Anpfiff laut Plan vorbei ist und das die Quelle noch nicht als laufend
+ * meldet, bleibt im Vorbericht — dann steht dort „Anpfiff" ohne Countdown,
+ * statt fälschlich ein 0:0 als Live-Stand zu zeigen.
+ */
+export function spielzustand(spiel: ZustandsSpiel, jetzt: number = Date.now()): Spielzustand {
+  if (spiel.live && !spiel.beendet) return 'live';
+  if (spiel.beendet) return 'fern';
+
+  const beginn = beginnAus(spiel.datum, spiel.zeit);
+  if (beginn == null) return 'fern';
+
+  return beginn - jetzt <= VORBERICHT_MINUTEN * 60_000 ? 'vorbericht' : 'fern';
+}
+
+export type StandFuerUhr = {
+  uhrSekunden: number | null;
+  dauerSekunden: number | null;
+  abgerufen: string;
+};
+
+/**
+ * Spielzeit in Sekunden zum Zeitpunkt `jetzt`.
+ *
+ * Der Server liefert die verstrichene Zeit im Drittel und den Lesezeitpunkt.
+ * Zwischen zwei Abrufen zählt die Anzeige selbst weiter, gedeckelt auf die
+ * Drittellänge — sonst stünde in der Pause „21:14" im ersten Drittel.
+ */
+export function spieluhr(stand: StandFuerUhr | null, jetzt: number = Date.now()): number | null {
+  if (!stand || stand.uhrSekunden == null) return null;
+  const gelesen = Date.parse(stand.abgerufen);
+  const vergangen = Number.isFinite(gelesen) ? Math.max(0, (jetzt - gelesen) / 1000) : 0;
+  const sekunden = stand.uhrSekunden + vergangen;
+  const dauer = stand.dauerSekunden ?? 20 * 60;
+  return Math.max(0, Math.min(dauer, Math.floor(sekunden)));
+}
+
+/** „07:26" — Spielzeit als mm:ss. */
+export function uhrText(sekunden: number): string {
+  const s = Math.max(0, Math.floor(sekunden));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}

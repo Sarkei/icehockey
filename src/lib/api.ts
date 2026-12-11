@@ -33,6 +33,24 @@ export type Spiel = {
   drittel?: Array<{ heim: number; gast: number }>;
 };
 
+/**
+ * Drittel, Spieluhr und Torschüsse einer laufenden Partie.
+ *
+ * `uhrSekunden` gilt zum Zeitpunkt `abgerufen`; die Anzeige zählt von dort
+ * selbst weiter. `null` heißt: die Quelle liefert diesen Wert nicht (DEL2
+ * veröffentlicht Torschüsse erst im Spielbericht).
+ */
+export type LiveStand = {
+  drittel: number | null;
+  uhrSekunden: number | null;
+  /** Drittelpause — die Uhr steht. */
+  pause: boolean;
+  dauerSekunden: number | null;
+  schuesseHeim: number | null;
+  schuesseGast: number | null;
+  abgerufen: string;
+};
+
 export type SpielTor = {
   zeit: string;
   heim: number;
@@ -330,6 +348,14 @@ export const api = {
       `/api/${liga}/spiele${qs ? `?${qs}` : ''}`,
     );
   },
+  /**
+   * Live-Stand einer laufenden Partie: Drittel, Uhr, Torschüsse.
+   * Antwortet mit `stand: null`, wenn das Spiel nicht (mehr) läuft.
+   */
+  liveStand: (liga: Liga, id: string) =>
+    anfrage<{ live: boolean; stand: LiveStand | null }>(
+      `/api/${liga}/live/${encodeURIComponent(id)}`,
+    ),
   /**
    * Spiel-Detail. `liga` bestimmt die Route: DEL2 hat eine eigene Unterseite mit
    * Aufstellung und Toren, DEL und NHL werden aus dem Spielplan bedient.
