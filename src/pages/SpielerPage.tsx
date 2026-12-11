@@ -16,8 +16,9 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, ExternalLink, Newspaper, User, X } from 'lucide-react';
+import { ChevronRight, ExternalLink, Newspaper, User, X } from 'lucide-react';
 import { api, type Konto, type SpielerInfo } from '../lib/api';
+import { Zurueck } from '../components/Zurueck';
 
 function datumKurz(iso: string | null): string {
   if (!iso) return '—';
@@ -115,12 +116,7 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
   return (
     <>
       <section className="pt-6 pb-4">
-        <Link
-          to={zurueckZiel}
-          className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent"
-        >
-          <ArrowLeft size={14} /> {zurueckText}
-        </Link>
+        <Zurueck ziel={zurueckZiel} text={zurueckText} />
       </section>
 
       {/* Kopf */}

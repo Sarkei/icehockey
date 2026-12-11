@@ -6,6 +6,30 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.2.0] — 11.12.2026
+
+### Geändert
+- Zurück-Pfeile gehen einen Schritt im eigenen Verlauf zurück, statt auf einen
+  festen Bereich zu springen. Ein Spiel, das von der Startseite geöffnet wurde,
+  führt beim Zurück wieder dorthin; bei geteilten Links greift weiter ein festes
+  Ziel. Der Reiter in der Leiste bleibt auf Detailseiten markiert, statt einen
+  falschen zu behaupten (`/spieler/…` zeigte „News").
+- Beim Zurückgehen wird die Scrollposition wiederhergestellt, statt an den
+  Seitenanfang zu springen.
+- Spiele-Übersicht: drei Zustände statt drei Sortierungen — Live, Kommend,
+  Vergangen. Eigene Partien sind hinterlegt und tragen S/N/U, kommende Partien
+  sind verlinkt, lange Listen laden in Schritten nach.
+- Startseite: Punkte, Bilanz und Tore stehen im Hero statt in drei Kacheln
+  daneben; dafür zeigt die Seite die Tabelle um den eigenen Platz. Unter dem
+  Vereinsnamen steht das letzte Ergebnis, Ergebnisse in eigener Richtung.
+- Ergebnisse und Live-Partien der Startseite sind echte Links (Mittelklick,
+  Verlauf, Zurück-Knopf der App).
+
+### Behoben
+- Schriften aus `/fonts/` konnten im Image für den `node`-Benutzer unlesbar sein
+  (Build als root oder mit strengem umask) — im Browser kam das als stiller
+  500er an. Der Build normalisiert die Rechte jetzt.
+
 ## [2.1.1] — 11.12.2026
 
 ### Behoben

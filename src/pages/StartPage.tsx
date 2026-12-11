@@ -1,13 +1,18 @@
 /**
  * Startseite: der eigene Verein auf einen Blick.
  *
- * Reihenfolge: Zustand (Hero mit Tabellenplatz) → was jetzt passiert (Live oder
- * nächstes Spiel) → Kennzahlen → letzte Spiele → Kader → Meldungen.
- * Datenwege und Takte sind unverändert; geändert ist nur, wie es aussieht.
+ * Reihenfolge folgt dem, was man beim Öffnen wissen will:
+ *   Zustand (Hero mit Platz, Punkten, Bilanz) → was jetzt läuft → nächstes
+ *   Spiel → Nachbarschaft in der Tabelle → letzte Ergebnisse → Meldungen →
+ *   Kader.
+ *
+ * Die drei Kennzahlenkacheln von 2.1 sind im Hero aufgegangen: sie zeigten
+ * dieselben Zahlen noch einmal, nur größer. Dafür steht jetzt die Tabelle um
+ * den eigenen Platz — Punkte allein sagen nicht, ob man oben dran ist.
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Radio, Shield, Users } from 'lucide-react';
 import { Countdown } from '../components/Countdown';
 import {
@@ -17,7 +22,6 @@ import { clubIdFuer } from '../lib/api';
 import { letzteSpiele } from '../lib/spiele';
 
 export default function StartPage({ konto }: { konto: Konto }) {
-  const navigate = useNavigate();
   const [spiele, setSpiele] = useState<Spiel[]>([]);
   const [live, setLive] = useState<Spiel[]>([]);
   const [news, setNews] = useState<News[]>([]);
@@ -40,7 +44,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
     ]);
     setSpiele(s.spiele ?? []);
     setLive(l.spiele ?? []);
-    setNews((n.news ?? []).slice(0, 5));
+    setNews((n.news ?? []).slice(0, 4));
     setTabelle(t.zeilen ?? []);
     setClub(c);
   }, [konto.liga, verein, clubId]);
@@ -61,7 +65,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
       });
 
     /*
-     * Ein Takt, drei Abfragen: Tabelle, Spieleliste und Live-Liste. Der Server
+     * Ein Takt, drei Abfragen: Tabelle, Spielplan und Live-Liste. Der Server
      * hält die Daten im Cache und holt bei laufendem Spiel alle 15 s nach.
      */
     const takt = window.setInterval(() => {
@@ -89,6 +93,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
       document.removeEventListener('visibilitychange', beiSichtbar);
     };
   }, [konto.liga, verein, laden, versuch]);
+
   const heute = new Date().toISOString().slice(0, 10);
   const zeile = tabelle.find((z) => {
     const n = z.team.toLowerCase();
@@ -99,17 +104,34 @@ export default function StartPage({ konto }: { konto: Konto }) {
   );
   const naechstes = spiele
     .filter((s) => !s.beendet && (!s.datum || s.datum >= heute))
-    .sort((a, b) => String(a.datum).localeCompare(String(b.datum)))[0];
+    .sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || String(a.zeit ?? '').localeCompare(String(b.zeit ?? '')))[0];
   const letzte = letzteSpiele(spiele, 5);
+
+  /* „Zuletzt 7:2 bei …" — der Hero sagt damit etwas, was sonst nirgends steht. */
+  const zuletzt = letzte[0];
+  const zuletztText = (() => {
+    if (!zuletzt || zuletzt.heimTore == null || zuletzt.gastTore == null) return null;
+    const heim = zuletzt.heim.name.toLowerCase().includes(verein);
+    const mein = heim ? zuletzt.heimTore : zuletzt.gastTore;
+    const gegnerTore = heim ? zuletzt.gastTore : zuletzt.heimTore;
+    const gegner = heim ? zuletzt.gast.name : zuletzt.heim.name;
+    return `Zuletzt ${mein}:${gegnerTore} ${heim ? 'gegen' : 'bei'} ${gegner}`;
+  })();
 
   // Quelle liefert die Form-Zellen bereits neuestes zuerst — nicht umdrehen.
   const form = zeile?.form ? zeile.form.split('').slice(0, 5) : [];
 
-  const fertig = spiele.filter((s) => s.beendet && s.heimTore != null);
-  const siege = fertig.filter((s) => {
+  const fertig = spiele.filter((s) => s.beendet && s.heimTore != null && s.gastTore != null);
+  let siege = 0;
+  let niederlagen = 0;
+  for (const s of fertig) {
     const heim = s.heim.name.toLowerCase().includes(verein);
-    return heim ? s.heimTore! > s.gastTore! : s.gastTore! > s.heimTore!;
-  }).length;
+    const eigen = heim ? s.heimTore! : s.gastTore!;
+    const gegner = heim ? s.gastTore! : s.heimTore!;
+    if (eigen > gegner) siege += 1;
+    else if (eigen < gegner) niederlagen += 1;
+  }
+  const unentschieden = fertig.length - siege - niederlagen;
   const tore = fertig.reduce((a, s) => {
     const heim = s.heim.name.toLowerCase().includes(verein);
     return a + (heim ? s.heimTore! : s.gastTore!);
@@ -118,6 +140,19 @@ export default function StartPage({ konto }: { konto: Konto }) {
     const heim = s.heim.name.toLowerCase().includes(verein);
     return a + (heim ? s.gastTore! : s.heimTore!);
   }, 0);
+
+  /* Tabelle um den eigenen Platz: zwei davor, zwei dahinter. */
+  const naehe = zeile
+    ? tabelle.filter((z) => z.rang >= zeile.rang - 2 && z.rang <= zeile.rang + 2)
+    : [];
+
+  const gegnerRang = naechstes
+    ? tabelle.find((z) => {
+        const name = (n: string) => n.toLowerCase().replace(/\s+[a-z]{2,4}$/i, '').trim();
+        const g = name(naechstes.gast.name.toLowerCase().includes(verein) ? naechstes.heim.name : naechstes.gast.name);
+        return name(z.team.toLowerCase()).includes(g) || g.includes(name(z.team.toLowerCase()));
+      })
+    : undefined;
 
   const kader = club?.kader;
   const kaderZahl = {
@@ -152,11 +187,9 @@ export default function StartPage({ konto }: { konto: Konto }) {
   if (laedt) {
     return (
       <div className="seite" aria-busy="true" aria-live="polite">
-        <div className="skelett" style={{ height: 172 }} />
-        <div className="skelett" style={{ height: 140 }} />
-        <div className="stat-row">
-          {[0, 1, 2, 3].map((i) => <div key={i} className="skelett" style={{ height: 78 }} />)}
-        </div>
+        <div className="skelett" style={{ height: 210 }} />
+        <div className="skelett" style={{ height: 132 }} />
+        <div className="skelett" style={{ height: 168 }} />
         <span className="leise klein">Daten werden geladen …</span>
       </div>
     );
@@ -164,14 +197,14 @@ export default function StartPage({ konto }: { konto: Konto }) {
 
   return (
     <div className="seite">
-      {/* Held: Verein, Platz, Punkte */}
+      {/* Held: Verein, Platz, Punkte, Bilanz */}
       <header className="held">
         <div className="held__kopf">
           {zeile?.logo ? (
             <img src={zeile.logo} alt="" className="held__wappen" loading="lazy" />
           ) : (
             <span className="held__wappen" style={{ display: 'grid', placeItems: 'center', color: 'var(--verein)' }}>
-              <Shield size={40} strokeWidth={1.4} />
+              <Shield size={38} strokeWidth={1.3} />
             </span>
           )}
           <div style={{ minWidth: 0 }}>
@@ -180,7 +213,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
             </p>
             <h1 className="held__name">{konto.verein_name}</h1>
             <p className="held__bei">
-              {zeile ? `${siege} Siege · ${fertig.length} Spiele gewertet` : 'Tabellenstand noch nicht gemeldet'}
+              {zuletztText ?? (zeile ? `${zeile.spiele} Spiele gespielt` : 'Tabellenstand noch nicht gemeldet')}
             </p>
           </div>
         </div>
@@ -207,6 +240,32 @@ export default function StartPage({ konto }: { konto: Konto }) {
             </span>
           )}
         </div>
+
+        <div className="held__daten">
+          <div>
+            <span className="held__label">Punkte</span>
+            <span className="held__wert">{zeile?.punkte ?? '–'}</span>
+          </div>
+          <div>
+            <span className="held__label">Bilanz</span>
+            <span className="held__wert">
+              {siege}<span className="held__klein">S</span> {niederlagen}<span className="held__klein">N</span>
+              {unentschieden > 0 && <> {unentschieden}<span className="held__klein">U</span></>}
+            </span>
+          </div>
+          <div>
+            <span className="held__label">Tore</span>
+            <span className="held__wert">
+              {tore}:{gegentore}
+              <span
+                className="held__klein"
+                style={{ color: tore - gegentore > 0 ? 'var(--success)' : tore - gegentore < 0 ? 'var(--danger)' : 'var(--muted)' }}
+              >
+                {tore - gegentore > 0 ? '+' : ''}{tore - gegentore}
+              </span>
+            </span>
+          </div>
+        </div>
       </header>
 
       {eigeneLive.length > 0 && (
@@ -214,12 +273,11 @@ export default function StartPage({ konto }: { konto: Konto }) {
           <div className="live-band">
             <p className="live-band__label"><span className="punkt" /> Läuft gerade</p>
             {eigeneLive.map((s) => (
-              <button
+              <Link
                 key={s.id}
-                type="button"
+                to={`/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`}
                 className="duell"
-                style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0 }}
-                onClick={() => navigate(`/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`)}
+                style={{ textDecoration: 'none' }}
               >
                 <span className="duell__team">
                   {s.heim.logo && <img src={s.heim.logo} alt="" className="duell__wappen" />}
@@ -232,7 +290,7 @@ export default function StartPage({ konto }: { konto: Konto }) {
                   {s.gast.logo && <img src={s.gast.logo} alt="" className="duell__wappen" />}
                   <span className="duell__name">{s.gast.name}</span>
                 </span>
-              </button>
+              </Link>
             ))}
           </div>
         </section>
@@ -260,12 +318,14 @@ export default function StartPage({ konto }: { konto: Konto }) {
                 <span className="duell__name" style={{ color: 'var(--ink)' }}>{naechstes.gast.name}</span>
               </span>
             </div>
+
             <div className="zeile zeile--zwischen" style={{ marginTop: 14 }}>
               <span className="leise klein">
                 {naechstes.datum ? formatDatum(naechstes.datum) : 'Termin offen'}
                 {naechstes.zeit ? ` · ${naechstes.zeit} Uhr` : ''}
+                {gegnerRang ? ` · Gegner ${gegnerRang.rang}.` : ''}
               </span>
-              <ArrowRight size={16} className="leise" />
+              <ArrowRight size={16} className="leise" aria-hidden="true" />
             </div>
             <Countdown datum={naechstes.datum} zeit={naechstes.zeit} />
           </Link>
@@ -277,36 +337,36 @@ export default function StartPage({ konto }: { konto: Konto }) {
         )}
       </section>
 
-      {/* Kennzahlen: drei, nicht vier. Das Durchschnittsalter war eine Zahl
-          ohne Handlung — es sagt nichts über die nächste Partie. */}
-      <section className="app-section" aria-label="Kennzahlen">
-        <div className="stat-row stat-row--3">
-          <div className="stat">
-            <p className="stat__value">{zeile?.punkte ?? '–'}</p>
-            <p className="stat__label">Punkte</p>
+      {/* Tabelle um den eigenen Platz */}
+      {naehe.length > 0 && (
+        <section className="app-section">
+          <div className="app-section__head">
+            <h2 className="app-section__title">Tabelle</h2>
+            <Link to="/tabelle" className="app-section__note" style={{ textDecoration: 'none' }}>Ganze Tabelle →</Link>
           </div>
-          <div className="stat">
-            <p className="stat__value">
-              {zeile ? (
-                <>
-                  {zeile.tore}:{zeile.gegentore}
-                  <span
-                    className="klein"
-                    style={{ marginLeft: 6, color: zeile.diff > 0 ? 'var(--success)' : zeile.diff < 0 ? 'var(--danger)' : 'var(--muted)' }}
-                  >
-                    {zeile.diff > 0 ? '+' : ''}{zeile.diff}
-                  </span>
-                </>
-              ) : '–'}
-            </p>
-            <p className="stat__label">Tore : Gegentore</p>
+          <div className="naehe">
+            {naehe.map((z) => {
+              const ich = z.rang === zeile?.rang;
+              const name = z.team.replace(/\s+[A-Z]{2,4}$/, '');
+              return (
+                <Link
+                  key={z.team}
+                  to={`/verein/${encodeURIComponent(z.team)}`}
+                  className={`naehe__zeile${ich ? ' naehe__ich' : ''}`}
+                  aria-current={ich ? 'true' : undefined}
+                >
+                  <span className="naehe__rang">{z.rang}</span>
+                  {z.logo
+                    ? <img src={z.logo} alt="" className="naehe__wappen" loading="lazy" />
+                    : <span className="naehe__wappen" />}
+                  <span className="naehe__name">{name}</span>
+                  <span className="naehe__punkte">{z.punkte}</span>
+                </Link>
+              );
+            })}
           </div>
-          <div className="stat">
-            <p className="stat__value">{siege}</p>
-            <p className="stat__label">Siege</p>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Letzte Spiele */}
       <section className="app-section">
@@ -318,36 +378,32 @@ export default function StartPage({ konto }: { konto: Konto }) {
           <div className="app-list">
             {letzte.map((s) => {
               const heim = s.heim.name.toLowerCase().includes(verein);
-              const eigTore = heim ? s.heimTore : s.gastTore;
-              const gegTore = heim ? s.gastTore : s.heimTore;
-              const gewonnen = eigTore != null && gegTore != null && eigTore > gegTore;
+              const mein = heim ? s.heimTore : s.gastTore;
+              const gegner = heim ? s.gastTore : s.heimTore;
+              const art = mein == null || gegner == null ? null : mein > gegner ? 'S' : mein < gegner ? 'N' : 'U';
               return (
-                <button
+                <Link
                   key={s.id}
-                  type="button"
+                  to={`/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`}
                   className="app-list__row"
-                  onClick={() => navigate(`/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`)}
                 >
-                  <span className="app-list__value" style={{ width: 44 }}>
-                    {s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '–'}
+                  <span className={`app-badge app-badge--${art === 'S' ? 'ok' : art === 'N' ? 'danger' : 'warn'}`} style={{ width: 26, justifyContent: 'center' }}>
+                    {art ?? '–'}
                   </span>
                   <span className="app-list__main">
                     <span className="app-list__title">
                       {heim ? 'gegen' : 'bei'} {heim ? s.gast.name : s.heim.name}
                     </span>
-                    {/* Paarung in Spielrichtung — „2:7" allein sagt nicht,
-                        wer die sieben Tore gemacht hat. */}
                     <span className="app-list__hint">
-                      {s.heim.kurz} – {s.gast.kurz} · {heim ? 'Heimspiel' : 'Auswärts'}
+                      {s.datum ? formatDatum(s.datum) : 'Datum fehlt'} · {heim ? 'Heimspiel' : 'Auswärts'}
                     </span>
                   </span>
+                  {/* Ergebnis in eigener Richtung: „7:2 bei …" liest sich ohne
+                      Nachdenken als Sieg. */}
                   <span className="spiel-ergebnis">
-                    <span className="spiel-ergebnis__zahl">{s.heimTore ?? '–'}:{s.gastTore ?? '–'}</span>
+                    <span className="spiel-ergebnis__zahl">{mein ?? '–'}:{gegner ?? '–'}</span>
                   </span>
-                  <span className={gewonnen ? 'app-badge app-badge--ok' : 'app-badge app-badge--danger'}>
-                    {gewonnen ? 'S' : 'N'}
-                  </span>
-                </button>
+                </Link>
               );
             })}
           </div>
@@ -358,30 +414,6 @@ export default function StartPage({ konto }: { konto: Konto }) {
           </div>
         )}
       </section>
-
-      {/* Kader: Zahlen statt 25 Zeilen. Die Startseite ist ein Überblick; wer
-          Namen sucht, geht in den Verein. Vorher standen hier alle Spieler und
-          schoben die Meldungen zwei Bildschirme nach unten. */}
-      {kader && anzahlSpieler > 0 && (
-        <section className="app-section">
-          <div className="app-section__head">
-            <h2 className="app-section__title"><Users size={17} /> Kader</h2>
-            <Link
-              to={`/verein/${encodeURIComponent(konto.verein_name)}`}
-              className="app-section__note"
-              style={{ textDecoration: 'none' }}
-            >
-              Kader ansehen →
-            </Link>
-          </div>
-          <div className="kader-kurz">
-            <span><b>{kaderZahl.torhueter}</b> Torhüter</span>
-            <span><b>{kaderZahl.verteidiger}</b> Verteidiger</span>
-            <span><b>{kaderZahl.stuermer}</b> Stürmer</span>
-            <span><b>{anzahlSpieler}</b> Spieler</span>
-          </div>
-        </section>
-      )}
 
       {/* Meldungen */}
       <section className="app-section">
@@ -422,6 +454,34 @@ export default function StartPage({ konto }: { konto: Konto }) {
           </div>
         )}
       </section>
+
+      {/* Kader: Zahlen statt 25 Zeilen. Wer Namen sucht, geht in den Verein. */}
+      {kader && anzahlSpieler > 0 && (
+        <section className="app-section">
+          <div className="app-section__head">
+            <h2 className="app-section__title"><Users size={17} /> Kader</h2>
+            <Link
+              to={`/verein/${encodeURIComponent(konto.verein_name)}`}
+              className="app-section__note"
+              style={{ textDecoration: 'none' }}
+            >
+              Kader ansehen →
+            </Link>
+          </div>
+          <div className="kader-kurz">
+            <span><b>{kaderZahl.torhueter}</b> Torhüter</span>
+            <span><b>{kaderZahl.verteidiger}</b> Verteidiger</span>
+            <span><b>{kaderZahl.stuermer}</b> Stürmer</span>
+            <span><b>{anzahlSpieler}</b> Spieler</span>
+          </div>
+        </section>
+      )}
+
+      {eigeneLive.length > 0 && (
+        <p className="leise klein" style={{ margin: 0 }}>
+          <Radio size={12} /> Live-Stand aktualisiert sich alle 20 Sekunden.
+        </p>
+      )}
     </div>
   );
 }

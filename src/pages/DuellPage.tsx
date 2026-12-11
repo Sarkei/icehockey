@@ -12,10 +12,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, ClipboardList, Flame, Share2, Shirt, Swords, Users } from 'lucide-react';
+import { CalendarDays, ClipboardList, Flame, Share2, Shirt, Swords, Users } from 'lucide-react';
 import { api, VEREINE, type ClubInfo, type Konto, type Spiel, type TabellenZeile } from '../lib/api';
 import { Countdown } from '../components/Countdown';
 import { UebertragungTabelle } from '../components/UebertragungTabelle';
+import { Zurueck } from '../components/Zurueck';
 import { bilanz, direktduelle, ergebnis, toreAusSicht, type FormZeichen, type TeamBilanz } from '../lib/duell';
 
 function datumKurz(iso: string | null): string {
@@ -253,9 +254,7 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
     return (
       <>
         <section className="pt-6">
-          <Link to="/" className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
-            <ArrowLeft size={14} /> Zurück
-          </Link>
+          <Zurueck ziel="/spiele" text="Zurück zu Spiele" />
         </section>
         <p className="pb-12 text-sm text-muted">Duell wird geladen …</p>
       </>
@@ -265,9 +264,7 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
   return (
     <>
       <section className="pt-6 pb-4">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
-          <ArrowLeft size={14} /> Zurück zur Startseite
-        </Link>
+        <Zurueck ziel="/spiele" text="Zurück zu Spiele" />
       </section>
 
       {/* Kopf: beide Teams nebeneinander */}

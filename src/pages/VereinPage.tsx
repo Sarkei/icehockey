@@ -7,12 +7,13 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Activity, ArrowLeft, CalendarDays, ChevronRight, ClipboardList, Users } from 'lucide-react';
+import { Activity, CalendarDays, ChevronRight, ClipboardList, Users } from 'lucide-react';
 import {
   api, VEREINE, type ClubInfo, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile,
 } from '../lib/api';
 import { clubIdFuer } from '../lib/api';
 import { letzteSpiele } from '../lib/spiele';
+import { Zurueck } from '../components/Zurueck';
 
 export default function VereinPage({ konto }: { konto: Konto }) {
   const { name } = useParams<{ name: string }>();
@@ -72,9 +73,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
   return (
     <>
       <section className="pt-6">
-        <Link to="/tabelle" className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
-          <ArrowLeft size={14} /> Zurück zur Tabelle
-        </Link>
+        <Zurueck ziel="/tabelle" text="Zurück zur Tabelle" />
       </section>
 
       <div className="seite__kopf">

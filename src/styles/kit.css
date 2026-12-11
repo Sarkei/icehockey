@@ -568,6 +568,32 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 
 .app-btn--klein { min-height: 34px; padding: 0 13px; font-size: var(--fs-sm); }
 
+/*
+ * Zurück-Pfeil der Detailseiten. Bewusst ein Textlink, kein Knopf: er sitzt
+ * über der Seite und soll den Inhalt nicht nach unten drücken. Die Trefferfläche
+ * bleibt trotzdem 44 px hoch.
+ */
+.zurueck {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: calc(var(--sp-2) * -1);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 620;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+
+.zurueck:hover { color: var(--accent-hover); }
+.zurueck:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+
 /* --- Formulare -------------------------------------------------------- */
 .app-label {
   display: block;
@@ -711,6 +737,59 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
   .reiter__knopf { padding: 0 22px; }
 }
 .reiter__knopf.is-active { background: var(--surface); color: var(--ink); box-shadow: var(--ds-shadow-sm); }
+
+/*
+ * Reiter, Chips, Spielzeilen — Nachschärfung 2.2.0
+ */
+
+/* Punkt am Reiter „Live", solange etwas läuft. */
+.reiter__knopf { position: relative; }
+
+.reiter__punkt {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--danger);
+  vertical-align: middle;
+}
+
+/* Filter-Chips: „Alle", „Mein Verein", Verein wählen. Scrollen waagerecht,
+   damit auf 360 px nichts umbricht. */
+.chip-reihe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chip-reihe::-webkit-scrollbar { display: none; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover { color: var(--ink); border-color: var(--verein); }
+.chip.is-active { background: var(--verein); border-color: var(--verein); color: var(--verein-tinte); }
+.chip.is-active:hover { color: var(--verein-tinte); }
+.chip--mehr { margin-left: auto; }
+.chip--statisch { cursor: default; }
 
 /* --- Blatt (Sheet) ---------------------------------------------------- */
 .sheet-welt {
@@ -897,6 +976,87 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
   text-transform: uppercase;
   color: var(--muted);
 }
+
+/* Punkte, Bilanz, Tore im Held — ersetzt die drei Kacheln von 2.1, die
+   dieselben Zahlen noch einmal zeigten. */
+.held__daten {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--kante);
+}
+
+.held__wert {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--fs-h3);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.held__klein {
+  margin-left: 2px;
+  font-size: 0.62em;
+  font-weight: 560;
+  color: var(--muted);
+}
+
+/* Nachbarschaft in der Tabelle: fünf Zeilen um den eigenen Platz. */
+.naehe {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--kante);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.naehe__zeile {
+  display: grid;
+  grid-template-columns: 22px 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.naehe__zeile:first-child { border-top: 0; }
+.naehe__zeile:hover { background: var(--surface-2); }
+
+.naehe__rang {
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
+  color: var(--muted);
+  text-align: right;
+}
+
+.naehe__wappen { width: 22px; height: 22px; object-fit: contain; }
+
+.naehe__name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.naehe__punkte {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.naehe__ich {
+  background: var(--verein-soft);
+  box-shadow: inset 2px 0 0 var(--verein);
+}
+
+.naehe__ich .naehe__rang { color: var(--verein); }
+.naehe__ich .naehe__name { font-weight: 640; }
 
 /* Kader-Überblick auf der Startseite: vier Zahlen in einer Fläche. */
 .kader-kurz {
@@ -1211,6 +1371,16 @@ a.spiel:hover, button.spiel:hover { background: var(--surface-2); }
 
 .spiel-tag__zahl { margin-left: auto; }
 
+/* Heute: Datum in der Akzentfarbe, damit der Block im Scrollen auffällt. */
+.spiel-tag--heute .spiel-tag__datum { color: var(--accent); }
+
+/* „Weitere Spieltage laden" — volle Breite, gleiche Kante wie die Liste. */
+.mehr-knopf {
+  width: 100%;
+  max-width: 820px;
+  min-height: 44px;
+}
+
 /*
  * Eine Zeile je Partie: Heim · Stand/Zeit · Gast · Status.
  * Feste Spalten, damit die Stände untereinander stehen und das Auge die
@@ -1231,6 +1401,19 @@ a.spiel:hover, button.spiel:hover { background: var(--surface-2); }
 
 a.spiel-zeile:hover, button.spiel-zeile:hover { background: var(--surface-2); }
 .spiel-zeile--stumm { opacity: 0.6; }
+
+/*
+ * Eigene Partie: hinterlegt und an der Vereinsfarbe angefasst. Damit findet man
+ * den eigenen Verein in einem fremden Spieltag, ohne die Namen zu lesen.
+ */
+.spiel-zeile--eigen {
+  background: var(--verein-soft);
+  box-shadow: inset 2px 0 0 var(--verein);
+}
+
+.spiel-zeile--eigen .spiel-zeile__kurz { font-weight: 720; }
+
+.spiel-zeile__status .app-badge { min-width: 22px; justify-content: center; padding: 1px 6px; }
 
 .spiel-zeile__team {
   display: flex;

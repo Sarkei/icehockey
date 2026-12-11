@@ -24,6 +24,7 @@ import DuellPage from './pages/DuellPage';
 import TrainerPage from './pages/TrainerPage';
 import { api, ApiFehler, holeToken, setzeToken, LIGA_LABEL, type Konto } from './lib/api';
 import { setzeVereinsfarben } from './lib/vereinsfarben';
+import { useSeitenanfang } from './lib/navigation';
 
 const NAV = [
   { id: 'start', label: 'Start', icon: <IconStart /> },
@@ -37,13 +38,21 @@ const ID_ZU_PFAD: Record<string, string> = {
   start: '/', tabelle: '/tabelle', spiele: '/spiele', news: '/news', einstellungen: '/einstellungen',
 };
 
-function pfadZuId(p: string): string {
+/**
+ * Bereich zu einem Pfad. `null` heißt: Detailseite — dort bleibt der zuletzt
+ * gewählte Reiter markiert, statt einen falschen zu behaupten. Vorher zeigte
+ * `/spieler/:slug` den Reiter „News", obwohl man aus dem Kader kam.
+ */
+function pfadZuId(p: string): string | null {
   if (p === '/') return 'start';
-  if (p.startsWith('/tabelle') || p.startsWith('/verein') || p.startsWith('/trainer')) return 'tabelle';
-  if (p.startsWith('/spiele') || p.startsWith('/spiel/') || p.startsWith('/duell')) return 'spiele';
-  if (p.startsWith('/news') || p.startsWith('/artikel') || p.startsWith('/spieler')) return 'news';
-  if (p.startsWith('/einstellungen')) return 'einstellungen';
-  return 'start';
+  if (p === '/tabelle') return 'tabelle';
+  if (p === '/spiele') return 'spiele';
+  if (p === '/news') return 'news';
+  if (p === '/einstellungen') return 'einstellungen';
+  if (p.startsWith('/verein') || p.startsWith('/trainer') || p.startsWith('/spieler')) return 'tabelle';
+  if (p.startsWith('/spiel/') || p.startsWith('/duell')) return 'spiele';
+  if (p.startsWith('/artikel')) return 'news';
+  return null;
 }
 
 function startTheme(): 'light' | 'dark' {
@@ -59,6 +68,8 @@ export default function App() {
   const [pruefeKonto, setPruefeKonto] = useState(true);
   const [ladeFehler, setLadeFehler] = useState<string | null>(null);
   const [versuchKonto, setVersuchKonto] = useState(0);
+  /* Zuletzt geöffneter Reiter — bleibt auf Detailseiten markiert. */
+  const [bereich, setBereich] = useState('start');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -97,9 +108,11 @@ export default function App() {
       .finally(() => setPruefeKonto(false));
   }, [versuchKonto]);
 
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [ort.pathname]);
+  /*
+   * Neue Seiten beginnen oben, „zurück" nicht: dann holt der Browser die alte
+   * Scrollposition zurück. Vorher sprang jeder Zurück-Gang an den Anfang.
+   */
+  useSeitenanfang();
 
   /*
    * Die Vereinsfarbe ist die zweite Ebene neben dem Eisblau: sie füllt den
@@ -110,6 +123,11 @@ export default function App() {
   useEffect(() => {
     setzeVereinsfarben(konto?.verein_id ?? null);
   }, [konto?.verein_id]);
+
+  useEffect(() => {
+    const id = pfadZuId(ort.pathname);
+    if (id) setBereich(id);
+  }, [ort.pathname]);
 
   if (pruefeKonto) {
     return (
@@ -160,7 +178,7 @@ export default function App() {
       subtitle={`${LIGA_LABEL[konto.liga] ?? konto.liga} · ${konto.verein_name}`}
       mark={<PuckMark size={22} />}
       items={NAV}
-      active={pfadZuId(ort.pathname)}
+      active={pfadZuId(ort.pathname) ?? bereich}
       onNavigate={(id) => navigate(ID_ZU_PFAD[id] ?? '/')}
       theme={theme}
       onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}

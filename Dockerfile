@@ -7,6 +7,12 @@ RUN npm ci --omit=dev --no-audit --no-fund
 COPY server.js ./
 COPY dist ./dist
 
+# Die Rechte der gebauten Dateien hängen davon ab, wer `vite build` ausgeführt
+# hat. Ein Build als root oder mit strengem umask hinterlässt Schriften, die der
+# `node`-Benutzer nicht lesen kann — die App antwortet dann mit 500 auf
+# /fonts/…, sichtbar nur als stiller Konsolenfehler. Deshalb hier normalisieren.
+RUN chmod -R a+rX ./dist
+
 # Build-Args müssen in dieser Stufe erneut deklariert werden, sonst steht
 # 0.0.0-dev in /api/version.
 ARG APP_VERSION=0.0.0-dev

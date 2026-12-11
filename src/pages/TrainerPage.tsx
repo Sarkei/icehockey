@@ -13,9 +13,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, ChevronRight, ExternalLink, Users } from 'lucide-react';
+import { BookOpen, ChevronRight, ExternalLink, Users } from 'lucide-react';
 import { api, VEREINE, type ClubInfo, type Konto, type Spiel, type TabellenZeile, type TrainerInfo } from '../lib/api';
 import { bilanz, type TeamBilanz } from '../lib/duell';
+import { Zurueck } from '../components/Zurueck';
 
 function initialen(name: string): string {
   return name
@@ -82,12 +83,10 @@ export default function TrainerPage({ konto }: { konto?: Konto }) {
   return (
     <>
       <section className="pt-6 pb-4">
-        <Link
-          to={verein ? `/verein/${encodeURIComponent(verein)}` : '/'}
-          className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent"
-        >
-          <ArrowLeft size={14} /> {verein ? `Zurück zu ${verein}` : 'Zurück'}
-        </Link>
+        <Zurueck
+          ziel={verein ? `/verein/${encodeURIComponent(verein)}` : '/'}
+          text={verein ? `Zurück zu ${verein}` : 'Zurück zur Tabelle'}
+        />
       </section>
 
       {/* Kopf */}

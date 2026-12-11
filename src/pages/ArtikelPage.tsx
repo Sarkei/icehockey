@@ -7,8 +7,8 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
 import { api, LIGA_LABEL, type Artikel, type Konto } from '../lib/api';
+import { Zurueck } from '../components/Zurueck';
 
 export default function ArtikelPage({ konto }: { konto: Konto }) {
   const [params] = useSearchParams();
@@ -28,9 +28,7 @@ export default function ArtikelPage({ konto }: { konto: Konto }) {
 
   return (
     <div className="seite">
-      <Link to="/news" className="app-btn app-btn--ghost app-btn--klein" style={{ alignSelf: 'flex-start' }}>
-        <ArrowLeft size={14} /> Alle Meldungen
-      </Link>
+      <Zurueck ziel="/news" text="Alle Meldungen" />
 
       {fehler && (
         <div className="fehler" role="alert">

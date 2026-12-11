@@ -12,10 +12,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft, CalendarPlus, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Timer, Users, X,
+  CalendarPlus, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Timer, Users, X,
 } from 'lucide-react';
 import { api, type Konto, type SpielDetail } from '../lib/api';
 import { UebertragungTabelle } from '../components/UebertragungTabelle';
+import { Zurueck } from '../components/Zurueck';
 import { Aufstellung } from '../components/Aufstellung';
 import { SpielverlaufTicker } from '../components/SpielverlaufTicker';
 import type { Liga } from '../lib/uebertragung';
@@ -104,9 +105,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   if (fehler) {
     return (
       <div className="seite">
-        <Link to="/spiele" className="app-btn app-btn--ghost app-btn--klein" style={{ alignSelf: 'flex-start' }}>
-          <ArrowLeft size={14} /> Spiele
-        </Link>
+        <Zurueck ziel="/spiele" text="Zurück zu Spiele" />
         <div className="fehler" role="alert">
           <strong>Dieses Spiel ist nicht abrufbar</strong>
           <span>{fehler}</span>
@@ -151,9 +150,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
 
   return (
     <div className="seite">
-      <Link to="/spiele" className="app-btn app-btn--ghost app-btn--klein" style={{ alignSelf: 'flex-start' }}>
-        <ArrowLeft size={14} /> Spiele
-      </Link>
+      <Zurueck ziel="/spiele" text="Zurück zu Spiele" />
 
       {/* Ergebnis als Held */}
       <header className="held">
