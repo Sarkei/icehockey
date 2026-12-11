@@ -4,6 +4,37 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.10.0] — 11.12.2026
+
+### Behoben
+- **Die Widgets aktualisierten sich oft nur beim Öffnen der App.** Gemessen am 11.12. während
+  laufender Partien: Tims Telefon fragte alle **45 bis 136 Sekunden** nach, obwohl der Code 15 s
+  plante (belegt über `widget_geraete.zuletzt`). Ursache ist Androids Drosselung, nicht der Code:
+  exakte Wecker werden im Doze-Schlaf auf etwa einen pro neun Minuten gestreckt und im
+  App-Standby zusätzlich verschoben.
+- **Die Weckerkette konnte abreißen.** Starb der Prozess mitten im Abruf (Empfänger bekommen nur
+  wenige Sekunden), wurde der nächste Takt nie gestellt. Sagte der zuletzt bekannte Stand „nichts
+  zu tun", endete die Kette ganz — ein einziger fehlgeschlagener Abruf konnte sie für Stunden
+  stilllegen. Jetzt wird der nächste Takt **vor** dem Netzaufruf gestellt, und solange ein Widget
+  liegt, gibt es immer einen Rückfall: 15 Minuten Herzschlag, bei altem Stand jede Minute.
+
+### Neu
+- **Live-Dienst** (`widget/LiveDienst`, Vordergrunddienst vom Typ `specialUse`): hält den
+  15-Sekunden-Takt, solange eine Partie läuft oder eine Stunde davor, und ist von Doze und
+  App-Standby ausgenommen. Er benutzt **dieselbe Dauerbenachrichtigung** wie bisher — es kommt
+  keine zweite in die Leiste. Ist nichts mehr zu zeigen, beendet er sich und gibt an die
+  Weckerkette zurück.
+- **Ein Rechenweg für alle:** `widget/LiveTakt` — Wecker, Dienst und Verteiler holen den Stand und
+  zeichnen mit demselben Code.
+
+### Geprüft
+- Im Emulator gegen eine laufende Partie: Dienst läuft als Vordergrunddienst (`specialUse`, Kennung
+  4212, Livemeldung „3:1 · SBR – DEG · 2. Drittel"), Abrufe im Takt **15,01–15,04 s** über sechs
+  Messungen.
+- Mit **erzwungenem Doze** (`dumpsys deviceidle force-idle`, Bildschirm aus) blieb der Takt bei
+  15 s — genau dort brach die alte Weckerkette ein.
+- Bei „kein Spiel" beendet sich der Dienst selbst, die Weckerkette übernimmt.
+
 ## [2.9.3] — 11.12.2026
 
 ### Behoben

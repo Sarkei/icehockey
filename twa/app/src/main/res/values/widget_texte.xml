@@ -59,6 +59,9 @@
     <string name="live_text_live_ohne_spieltag">%1$s</string>
     <string name="live_ausblenden">Ausblenden</string>
     <string name="live_oeffnen">Spiel öffnen</string>
+    <!-- Vordergrundmeldung, wenn die Partie ausgeblendet ist: der Dienst braucht eine -->
+    <string name="live_dienst_titel">Eishockey · Live</string>
+    <string name="live_dienst_text">Hält Widget und Anzeige aktuell</string>
 
     <!-- Kopplungs-Fenster -->
     <string name="konfig_titel">Eishockey verbinden</string>

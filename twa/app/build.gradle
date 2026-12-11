@@ -57,8 +57,8 @@ android {
         applicationId "com.sarkei.eishockey"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 20902
-        versionName "2.9.2"
+        versionCode 21000
+        versionName "2.10.0"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name

@@ -21,6 +21,7 @@ import android.os.Build;
 import android.os.Bundle;
 
 import com.sarkei.eishockey.update.Aktualisierung;
+import com.sarkei.eishockey.widget.LivePlan;
 import com.sarkei.eishockey.widget.LiveWecker;
 import com.sarkei.eishockey.update.UpdateHinweis;
 
@@ -68,7 +69,13 @@ public class LauncherActivity
          * Live-Meldung auffrischen: ein Weckruf holt den Stand, aktualisiert
          * Meldung und Widgets und plant die Kette neu. Damit stimmt sie auch
          * dann, wenn Android die Wecker nach einem Neustart vergessen hat.
+         *
+         * `plane` zuerst: hier ist der Start des Live-Dienstes immer erlaubt
+         * (die App ist sichtbar), im Hintergrund verweigert Android ihn
+         * manchmal. Läuft eine Partie, übernimmt der Dienst den 15-Sekunden-
+         * Takt, sobald Tim die App einmal offen hatte.
          */
+        LivePlan.plane(this);
         LiveWecker.stosseAn(this);
     }
 }

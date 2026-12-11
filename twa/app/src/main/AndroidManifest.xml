@@ -25,6 +25,16 @@
     -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!--
+        Live-Dienst: hält den 15-Sekunden-Takt, solange eine Partie läuft.
+        Ein Vordergrunddienst ist von Doze und vom App-Standby ausgenommen —
+        eine Weckerkette allein schafft 15 Sekunden im Hintergrund nicht.
+        `specialUse`, weil kein anderer Typ passt: kein Datenabgleich im
+        Hintergrund, kein Medienabspielen, sondern eine laufende Anzeige.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Die App aktualisiert sich aus den eigenen Releases; Android verlangt
          die Erlaubnis, ein Paket übergeben zu bekommen. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -215,6 +225,20 @@
                 <action android:name="com.sarkei.eishockey.LIVE_STUMM" />
             </intent-filter>
         </receiver>
+
+        <!--
+            Der Dienst tickt selbst. Er läuft nur im heißen Fenster: eine
+            Stunde vor dem Anpfiff bis zum Abpfiff, dazu solange in der Liga
+            gespielt wird und das große Tabellen-Widget liegt.
+        -->
+        <service
+            android:name=".widget.LiveDienst"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="live score ticker for the home screen widgets and the ongoing match notification" />
+        </service>
 
         <receiver
             android:name=".widget.StartEmpfaenger"

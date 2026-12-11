@@ -127,3 +127,32 @@ Oberfläche komplett neu, Datenwege unverändert.
 
 Offen: native Stufe (Gradle-Projekt, Widgets, Selbst-Update). `twa/` enthält nur
 das Manifest, die APK entsteht per bubblewrap im CI.
+
+## Live-Takt der Widgets (2.10.0, 11.12.2026)
+
+**Was gemessen wurde.** Während am 11.12. zwei DEL2-Partien liefen, fragte Tims Pixel 10 Pro
+`/api/widget/status` im Abstand von 45 bis 136 Sekunden ab — der Code plante 15 s. Abgelesen an
+`widget_geraete.zuletzt` (alle 5 s abgefragt, acht verschiedene Zeitstempel über sieben Minuten:
+21:12:41, 21:14:57, 21:15:42, 21:16:28, 21:17:13, 21:17:59, 21:18:44, 21:19:30). Der Rückstand
+wuchs, das Widget sah aus wie eingefroren, und ein Öffnen der App stieß die Kette wieder an.
+
+**Warum.** Exakte Wecker (`setExactAndAllowWhileIdle`) sind im Doze-Schlaf auf etwa einen pro neun
+Minuten gedrosselt und werden im App-Standby zusätzlich verschoben. 15 Sekunden sind mit Weckern
+allein nicht haltbar — die Doku sagt das, und die Messung zeigt es.
+
+**Was jetzt läuft.** `widget/LiveDienst` ist ein Vordergrunddienst vom Typ `specialUse` und damit
+von Doze und App-Standby ausgenommen. Er tickt im heißen Fenster (Partie läuft, oder eine Stunde
+davor) alle 15 Sekunden, im Vorfenster jede Minute, und benutzt dieselbe Dauerbenachrichtigung
+(Kennung 4212) wie bisher — keine zweite Meldung. Danach beendet er sich, die Weckerkette bleibt
+als Wächter (alle 5 Minuten) und übernimmt außerhalb des Fensters (15 Minuten Herzschlag, bei altem
+Stand jede Minute).
+
+**Was der Emulator zeigt.** Dienst als Vordergrunddienst mit `types=0x40000000` (specialUse) und der
+Livemeldung „3:1 · SBR – DEG · 2. Drittel"; Abrufe 15,01–15,04 s über sechs Messungen; mit
+`dumpsys deviceidle force-idle` bei ausgeschaltetem Bildschirm unverändert 15 s; bei „kein Spiel"
+beendet sich der Dienst nach dem nächsten Takt selbst.
+
+**Zwei Fallen dabei behoben.** Der nächste Weckruf wird jetzt **vor** dem Netzaufruf gestellt
+(Empfänger bekommen nur wenige Sekunden, ein hängender Abruf tötete sonst die Kette), und die Kette
+endet nicht mehr, wenn der letzte Stand „nichts zu tun" sagt (Rückfallwecker, solange ein Widget
+liegt).

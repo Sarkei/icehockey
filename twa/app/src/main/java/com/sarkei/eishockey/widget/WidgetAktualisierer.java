@@ -41,20 +41,14 @@ final class WidgetAktualisierer {
             @Override
             public void run() {
                 try {
-                    Stand frisch = WidgetNetz.holeStatus(c);
                     /*
-                     * Wappen vor dem Zeichnen bereithalten: RemoteViews kann
-                     * keine URL laden, das Bild muss im Cache liegen. Ohne das
-                     * erschiene die Live-Ansicht beim ersten Takt ohne Wappen.
+                     * Derselbe Weg wie Wecker und Dienst (`LiveTakt`): Wappen
+                     * vorladen, zeichnen. Danach den nächsten Weckruf stellen —
+                     * ohne das blieb ein frisch gekoppeltes Widget beim ersten
+                     * Stand stehen.
                      */
-                    WidgetBilder.vorladen(c, frisch);
-                    zeichne(c, frisch != null ? frisch : Stand.ausJson(WidgetDaten.statusJson(c)));
-                    /*
-                     * Nach jedem Zeichnen den nächsten Weckruf stellen. Ohne das
-                     * blieb ein frisch gekoppeltes Widget beim ersten Stand
-                     * stehen — geplant wurde nur beim Platzieren, und da war
-                     * noch kein Zugang da.
-                     */
+                    Stand stand = LiveTakt.einmal(c);
+                    LiveMeldung.zeigeOderWeg(c, stand);
                     LivePlan.plane(c);
                 } finally {
                     LAEUFT.set(false);

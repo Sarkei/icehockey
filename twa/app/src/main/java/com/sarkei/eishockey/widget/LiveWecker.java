@@ -6,11 +6,13 @@ import android.content.Intent;
 import android.util.Log;
 
 /**
- * Der Weckruf der Live-Meldung: Stand holen, Meldung und Widgets neu zeichnen,
+ * Der Weckruf der Live-Kette: Stand holen, Meldung und Widgets neu zeichnen,
  * nächsten Takt planen.
  *
  * Läuft im Hintergrund weiter (`goAsync`), weil der Netzaufruf den Empfang
  * überlebt — ohne das würde Android den Prozess mitten im Abruf beenden.
+ * Genau deshalb wird der nächste Weckruf **vor** dem Abruf gestellt: ein
+ * abgebrochener Prozess darf die Kette nicht mitnehmen.
  */
 public class LiveWecker extends BroadcastReceiver {
 
@@ -25,20 +27,27 @@ public class LiveWecker extends BroadcastReceiver {
             return;
         }
 
+        /*
+         * Zuerst planen, dann ins Netz. Android beendet Empfänger nach wenigen
+         * Sekunden, ein Abruf mit acht Sekunden Zeitlimit passt da nicht immer
+         * hinein. Starb der Prozess vorher, war die Kette sonst tot, bis jemand
+         * die App öffnete — genau das sah aus wie „aktualisiert nur beim
+         * Öffnen".
+         */
+        LivePlan.plane(c);
+
+        if (LiveDienst.laeuft()) {
+            /* Der Dienst tickt selbst; dieser Weckruf war nur der Wächter. */
+            return;
+        }
+
         final PendingResult ergebnis = goAsync();
         new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    if (WidgetDaten.verbunden(c)) {
-                        Stand frisch = WidgetNetz.holeStatus(c);
-                        Stand stand = frisch != null ? frisch : Stand.ausJson(WidgetDaten.statusJson(c));
-                        WidgetAktualisierer.zeichne(c, stand);
-                        LiveMeldung.zeigeOderWeg(c, stand);
-                    } else {
-                        WidgetAktualisierer.zeichne(c, Stand.leer());
-                        LiveMeldung.zeigeOderWeg(c, Stand.leer());
-                    }
+                    Stand stand = LiveTakt.einmal(c);
+                    LiveMeldung.zeigeOderWeg(c, stand);
                     LivePlan.plane(c);
                 } catch (RuntimeException e) {
                     /*

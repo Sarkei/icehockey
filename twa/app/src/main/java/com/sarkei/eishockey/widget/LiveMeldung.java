@@ -35,7 +35,7 @@ import com.sarkei.eishockey.R;
 final class LiveMeldung {
 
     private static final String KANAL = "live_spiel";
-    private static final int KENNUNG = 4212;
+    static final int KENNUNG = 4212;
     private static final int ANFRAGE_OEFFNEN = 4311;
     private static final int ANFRAGE_STUMM = 4312;
 
@@ -81,9 +81,16 @@ final class LiveMeldung {
     /* ------------------------------------------------------------ Zustände */
 
     private static void zeigeVor(Context c, Stand s, long rest) {
+        Notification n = baueVor(c, s, rest);
+        if (n != null) {
+            zeige(c, n);
+        }
+    }
+
+    static Notification baueVor(Context c, Stand s, long rest) {
         Notification.Builder b = bauer(c, s.liveSpielId);
         if (b == null) {
-            return;
+            return null;
         }
         String eigener = s.vereinKurz.isEmpty() ? s.verein : s.vereinKurz;
         String gegner = s.gegnerKurz.isEmpty() ? s.gegner : s.gegnerKurz;
@@ -106,13 +113,20 @@ final class LiveMeldung {
             b.setTimeoutAfter(rest);
         }
 
-        zeige(c, b.build());
+        return b.build();
     }
 
     private static void zeigeLive(Context c, Stand s, long jetzt) {
+        Notification n = baueLive(c, s, jetzt);
+        if (n != null) {
+            zeige(c, n);
+        }
+    }
+
+    static Notification baueLive(Context c, Stand s, long jetzt) {
         Notification.Builder b = bauer(c, s.liveSpielId);
         if (b == null) {
-            return;
+            return null;
         }
         String drittel = s.liveDrittel > 0
                 ? c.getString(R.string.widget_drittel, s.liveDrittel)
@@ -134,7 +148,49 @@ final class LiveMeldung {
                 .setUsesChronometer(s.liveBeginnMillis > 0)
                 .setChronometerCountDown(false);
 
-        zeige(c, b.build());
+        return b.build();
+    }
+
+    /**
+     * Inhalt der Vordergrundmeldung des Live-Dienstes.
+     *
+     * Immer vorhanden: ein Vordergrunddienst muss eine Meldung zeigen. Ist die
+     * Partie ausgeblendet oder die Benachrichtigungs-Erlaubnis weg, steht dort
+     * eine leise Zeile ohne Spielinhalt statt der Livemeldung.
+     */
+    static Notification dienstMeldung(Context c, Stand s) {
+        long jetzt = System.currentTimeMillis();
+        if (s != null && s.verbunden) {
+            if (s.live && !s.liveSpielId.isEmpty() && s.liveSpielId.equals(stummSpiel(c))) {
+                return neutral(c, s);
+            }
+            if (s.live) {
+                Notification n = baueLive(c, s, jetzt);
+                if (n != null) {
+                    return n;
+                }
+            } else if (s.hatSpiel && s.beginnMillis > 0) {
+                long rest = s.beginnMillis - jetzt;
+                if (rest > -NACHLAUF_START && rest <= LivePlan.FENSTER_VOR) {
+                    Notification n = baueVor(c, s, rest);
+                    if (n != null) {
+                        return n;
+                    }
+                }
+            }
+        }
+        return neutral(c, s);
+    }
+
+    /** Leise Meldung ohne Spielinhalt — Pflicht eines Vordergrunddienstes. */
+    private static Notification neutral(Context c, Stand s) {
+        Notification.Builder b = bauerRoh(c, s == null ? "" : s.liveSpielId);
+        b.setContentTitle(c.getString(R.string.live_dienst_titel))
+                .setContentText(c.getString(R.string.live_dienst_text))
+                .setWhen(System.currentTimeMillis())
+                .setShowWhen(false)
+                .setUsesChronometer(false);
+        return b.build();
     }
 
     /* ------------------------------------------------------------ Bausteine */
@@ -143,6 +199,11 @@ final class LiveMeldung {
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) {
             return null;
         }
+        return bauerRoh(c, spielId);
+    }
+
+    /** Wie `bauer`, aber ohne die Erlaubnis-Prüfung — für den Vordergrunddienst. */
+    private static Notification.Builder bauerRoh(Context c, String spielId) {
         kanal(c);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

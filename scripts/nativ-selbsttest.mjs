@@ -216,7 +216,7 @@ enthaelt(
   'mitSekunden',
 );
 
-enthaelt('Takt: Herzschlag und Liga-Anpfiff', plan, 'TAKT_HERZ', 'ligaAnpfiffMillis', 'grosseTabelleSteht');
+enthaelt('Takt: Herzschlag und Liga-Anpfiff', plan, 'TAKT_HERZ', 'ligaAnpfiffMillis', 'ligaWidgetSteht');
 
 const planteGradle = lies(join(WURZEL, 'twa', 'app'), 'build.gradle');
 enthaelt(
@@ -226,6 +226,55 @@ enthaelt(
 );
 if (planteGradle.includes('fitness.nas-timgreen.com')) {
   fehler.push('Gradle: Fitness-Adresse steckt noch in der Eishockey-App');
+}
+
+/* --------------------------------------------- Vordergrunddienst */
+
+/*
+ * 15 Sekunden im Hintergrund gehen nur mit einem Vordergrunddienst: Android
+ * drosselt exakte Wecker im Doze-Schlaf auf einen pro neun Minuten. Am
+ * 2026-12-11 gemessen: Tims Telefon fragte während laufender Partien alle 45
+ * bis 136 Sekunden ab statt alle 15.
+ */
+const dienst = lies(NATIV, 'java/com/sarkei/eishockey/widget/LiveDienst.java');
+enthaelt(
+  'Dienst: Vordergrund mit eigenem Takt, Wachhalten und Neustart',
+  dienst,
+  'startForeground(',
+  'FOREGROUND_SERVICE_TYPE_SPECIAL_USE',
+  'PARTIAL_WAKE_LOCK',
+  'START_STICKY',
+  'stopForeground(',
+);
+
+enthaelt(
+  'Manifest: Dienst angemeldet, Rechte vorhanden',
+  manifest,
+  'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
+  'android.permission.WAKE_LOCK',
+  '.widget.LiveDienst',
+  'foregroundServiceType="specialUse"',
+);
+
+enthaelt('Takt: Dienst übernimmt im heißen Fenster', plan, 'LiveDienst.starte(c)', 'TAKT_WACHE');
+enthaelt('Takt: Kette reißt nicht ab (Rückfallwecker)', plan, 'nachholZeit', 'widgetSteht');
+enthaelt('Takt: Dienst-Takt live und im Vorfenster', plan, 'static long takt(', 'TAKT_KNAPP');
+
+const taktWeg = lies(NATIV, 'java/com/sarkei/eishockey/widget/LiveTakt.java');
+enthaelt('Ein Weg für Wecker, Dienst und Verteiler', taktWeg, 'static Stand einmal(', 'WidgetBilder.vorladen');
+
+enthaelt('Meldung: Dienstmeldung immer vorhanden', meldung, 'dienstMeldung', 'live_dienst_titel');
+
+/*
+ * Der nächste Weckruf muss VOR dem Netzaufruf stehen: Android beendet
+ * Empfänger nach wenigen Sekunden, ein hängender Abruf tötete sonst die Kette.
+ */
+const planePos = wecker.indexOf('LivePlan.plane(c)');
+const asyncPos = wecker.indexOf('goAsync()');
+if (planePos < 0 || asyncPos < 0 || planePos > asyncPos) {
+  fehler.push('Wecker: nächster Takt erst nach dem Abruf — die Kette kann abreißen');
+} else {
+  geprueft.push('Wecker: nächster Takt vor dem Abruf gestellt');
 }
 
 const texte = lies(NATIV, 'res/values/widget_texte.xml');
