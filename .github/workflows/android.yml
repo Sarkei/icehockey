@@ -61,15 +61,28 @@ jobs:
         run: |
           set -euo pipefail
           cd twa
-          # `yes` beantwortet die Rückfrage "Projekt neu erzeugen?" und die
-          # Lizenzabfragen; ohne das bleibt der Lauf an der Eingabe hängen.
+
+          # Name und Code müssen ausdrücklich mitgegeben werden. Sonst fragt
+          # bubblewrap interaktiv "versionName for the new App version" und ein
+          # `yes` beantwortet das mit dem Buchstaben y — die APK hieße dann so.
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V=$(node -p "require('../package.json').version")
+          fi
+          IFS=. read -r MA MI PA <<< "$V"
+          CODE=$(( MA * 10000 + MI * 100 + PA ))
+          echo "Baue Eishockey $V (versionCode $CODE)"
+
+          # `yes` beantwortet nur noch "Projekt neu erzeugen?".
           yes | bubblewrap build \
             --skipPwaValidation \
             --signingKeyPath "$HOME/keys/app.keystore" \
             --signingKeyAlias sarkei \
             --keystorePassword "$KS_PASS" \
             --keyPassword "$KS_PASS" \
-            --versionName "${GITHUB_REF_NAME#v}" || {
+            --versionName "$V" \
+            --versionCode "$CODE" || {
               echo "Erster Versuch fehlgeschlagen - Log siehe oben"; exit 1; }
 
       - name: APK umbenennen
