@@ -60,6 +60,11 @@ final class Stand {
     String zeit = "";
     long beginnMillis;
     int spieltag;
+    /* Beide Seiten der nächsten Partie für die Paarung im Widget. */
+    String naechstesHeimName = "";
+    String naechstesGastName = "";
+    String naechstesHeimLogo = "";
+    String naechstesGastLogo = "";
 
     /* Letzte Partie */
     String letztesText = "";
@@ -93,6 +98,13 @@ final class Stand {
         int spiele;
         int punkte;
         boolean live;
+        /**
+         * Partie heute, Anpfiff höchstens eine Stunde hin — der Verein trägt
+         * eine Marke mit der Anpfiffzeit, aber noch keinen Stand.
+         */
+        boolean bald;
+        /** Anpfiff der heutigen Partie („19:30"), leer außer bei `bald`. */
+        String anpfiff = "";
         String stand = "";
         /** Punkte, die die laufende Partie gerade bringt (+3 bei Führung, sonst 0). */
         int zuwachs;
@@ -138,6 +150,8 @@ final class Stand {
                 eine.spiele = z.optInt("spiele", 0);
                 eine.punkte = z.optInt("punkte", 0);
                 eine.live = z.optBoolean("live", false);
+                eine.bald = z.optBoolean("bald", false);
+                eine.anpfiff = z.optString("anpfiff", "");
                 eine.stand = z.optString("stand", "");
                 eine.zuwachs = z.optInt("zuwachs", 0);
                 eine.lage = z.optString("lage", "");
@@ -186,6 +200,10 @@ final class Stand {
                 s.zeit = n.optString("zeit", "");
                 s.spieltag = n.optInt("spieltag", 0);
                 s.beginnMillis = zeitAus(n.optString("beginn", ""));
+                s.naechstesHeimName = n.optString("heimName", "");
+                s.naechstesGastName = n.optString("gastName", "");
+                s.naechstesHeimLogo = n.optString("heimLogo", "");
+                s.naechstesGastLogo = n.optString("gastLogo", "");
             }
 
             JSONObject lz = o.optJSONObject("letztes");

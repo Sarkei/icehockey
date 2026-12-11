@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Marke für die Zeit vor dem eigenen Anpfiff: „19:30“ statt „LIVE“.
+
+    Weiche Fläche im Ton der App, nicht Rot — die Partie läuft ja noch nicht.
+    Ab einer Stunde vor dem Anpfiff steht sie am Verein, nach dem Abpfiff ist
+    sie wieder weg.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="4dp" />
+    <solid android:color="@color/widget_glut_weich" />
+</shape>

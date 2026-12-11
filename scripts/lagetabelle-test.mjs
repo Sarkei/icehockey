@@ -101,6 +101,41 @@ pruefe('nur morgen ein Spiel: Fenster zu', spieltagFenster([morgen], jetzt, fals
 
 pruefe('laufende Partie hält das Fenster offen, auch nach Mitternacht', spieltagFenster([], jetzt, true) === true);
 
+/* ------------------------------------------------- Marke je Verein */
+
+/*
+ * Tim: „auch wenn grad kein aktives spiel ist hat trotzdem jedes team ein live
+ * patch drin. Das bitte nur wenn auch ein spieltag ist wo das jeweilige team
+ * spielt." Geprüft wird jede der vier Lagen: kein Spiel, Partie weit weg,
+ * Partie in einer Stunde, Partie läuft, Partie vorbei.
+ */
+const marke = (tag, zeit, live, beendet) =>
+  tabelleMitLage(tabelle, [spiel('AAA', 'BBB', live ? 2 : null, live ? 1 : null, live, beendet, tag, zeit)], jetzt);
+
+const frei = tabelleMitLage(tabelle, [], jetzt);
+pruefe(
+  'Marke: ohne Spieltag trägt kein Verein eine Marke',
+  [...frei.felder.values()].every((f) => f.marke === 'keine' && f.spieltHeute === false),
+);
+
+const weit = marke(tag, '21:30', false, false);
+pruefe('Marke: 90 Minuten vor Anpfiff noch keine Marke', weit.felder.get('AAA').marke === 'keine');
+pruefe('Marke: Verein steht aber im Plan des Tages', weit.felder.get('AAA').spieltHeute === true);
+
+const nah = marke(tag, '20:30', false, false);
+pruefe('Marke: 30 Minuten vor Anpfiff weiche Marke', nah.felder.get('AAA').marke === 'bald');
+pruefe('Marke: Anpfiffzeit liegt an der Marke', nah.felder.get('AAA').anpfiff === '20:30');
+pruefe('Marke: spielfreier Verein bleibt ohne Marke', nah.felder.get('CCC').marke === 'keine');
+
+const laeuft = marke(tag, '19:30', true, false);
+pruefe('Marke: laufende Partie ist live', laeuft.felder.get('AAA').marke === 'live');
+
+const vorbei = marke(tag, '19:30', false, true);
+pruefe('Marke: nach dem Abpfiff wieder keine Marke', vorbei.felder.get('BBB').marke === 'keine');
+
+const gestern = marke('2026-12-10', '19:30', false, true);
+pruefe('Marke: Partie von gestern zählt nicht als heute', gestern.felder.get('AAA').spieltHeute === false);
+
 /* ------------------------------------------------------------------- Zonen */
 
 /*

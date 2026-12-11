@@ -34,6 +34,9 @@ type Zeile = {
   zuwachs: number;
   lage: string | null;
   live: boolean;
+  bald: boolean;
+  anpfiff: string | null;
+  marke: string;
 };
 
 type Antwort = {
@@ -136,6 +139,33 @@ const fertig = (await statusAntwort(
   spieleZu(new Date(Date.now() - 20 * 60_000), true), 'del2', 'Starbulls Rosenheim', 'SBR',
 )) as Antwort;
 pruefe('nach dem Abpfiff: Fenster wieder zu', fertig.ligaFenster === false);
+
+/*
+ * Marke je Verein — Tim: „auch wenn grad kein aktives spiel ist hat trotzdem
+ * jedes team ein live patch drin. Das bitte nur wenn auch ein spieltag ist wo
+ * das jeweilige team spielt."
+ */
+const marke = (a: Antwort, kurz: string) => a.tabelleZeilen.find((z) => z.kurz === kurz);
+
+pruefe(
+  'ohne Spieltag: kein Verein trägt eine Marke',
+  ohneSpiel.tabelleZeilen.every((z) => z.marke === 'keine' && !z.bald),
+);
+
+const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+const knappTag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(in40);
+if (knappTag === heute) {
+  pruefe(
+    '40 Minuten vor Anpfiff: nur die beiden Vereine tragen die Anpfiffzeit',
+    knapp.tabelleZeilen.filter((z) => z.bald).length === 2 &&
+      marke(knapp, 'SBR')?.bald === true &&
+      marke(knapp, 'DRE')?.bald === true &&
+      knapp.tabelleZeilen.filter((z) => z.marke === 'keine').length === 12,
+  );
+  pruefe('Marke nennt die Anpfiffzeit', Boolean(marke(knapp, 'SBR')?.anpfiff));
+} else {
+  console.log('Anpfiff in 40 Minuten fällt auf den nächsten Tag — Marke nicht prüfbar.');
+}
 
 if (fehler > 0) {
   console.error(`\n${fehler} Prüfungen fehlgeschlagen`);

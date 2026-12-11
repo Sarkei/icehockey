@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Nächstes-Spiel-Widget, 4x1: Countdown als Blickfang, darunter Paarung und
-    Termin. Läuft eine Partie, steht dort der Stand.
+    Nächstes-Spiel-Widget, 4x1: die Paarung als Blickfang, daneben der
+    Countdown. Läuft eine Partie, ersetzt `widget_spiel_live.xml` diese Ansicht.
 
-    Aufbau wie im Kit: Farbkante links, zwei Zeilen als Block, keine drei
-    gleichrangigen Zahlen.
+    Tim am 11.12.2026: „den timer kleiner machen bisschen und dafür die teams
+    wieder schöner darstellen." Deshalb stehen die beiden Vereine mit Wappen
+    untereinander und voll ausgeschrieben da; der Countdown ist von 28 sp auf
+    17 sp zurückgegangen und sitzt rechts neben den Namen.
+
+    Aufbau wie im Kit: Farbkante links, zwei Blöcke, keine drei gleichrangigen
+    Zahlen. Höhe so gerechnet, dass alles in eine Zelle passt (rund 58 dp
+    Inhalt) — mehr schneidet der Launcher ab.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_spiel_wurzel"
@@ -29,9 +35,9 @@
         android:gravity="center_vertical"
         android:orientation="vertical"
         android:paddingStart="12dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="10dp">
+        android:paddingTop="4dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="4dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -52,6 +58,10 @@
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
+            <!--
+                Termin und Heimrecht: „SA 19:30 · HEIM". Steht klein oben
+                rechts, damit die Namen darunter den Platz bekommen.
+            -->
             <TextView
                 android:id="@+id/w_spiel_meta"
                 android:layout_width="0dp"
@@ -67,9 +77,8 @@
                 android:textSize="10sp" />
 
             <!--
-                Spielzeit während einer laufenden Partie: zählt ab dem Anpfiff
-                hoch. Sitzt in der oberen Zeile rechts, damit der Stand darunter
-                die große Zahl bleibt und nicht mit der Uhr konkurriert.
+                Spielzeit während einer laufenden Partie. Im Vorbericht aus,
+                die Live-Ansicht hat ein eigenes Layout.
             -->
             <Chronometer
                 android:id="@+id/w_spiel_uhr"
@@ -90,48 +99,110 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:gravity="bottom"
+            android:layout_marginTop="1dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <!--
+                Die Paarung: beide Vereine untereinander, je mit Wappen. Zwei
+                volle Zeilen statt einer gekürzten Zeile — Tim wollte die Teams
+                „wieder schöner".
+            -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/w_spiel_heim_logo"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="6dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/w_spiel_heim_name"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/widget_tinte"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/w_spiel_gast_logo"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="6dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/w_spiel_gast_name"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/widget_zweit"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!--
+                Countdown rechts neben der Paarung: 17 sp statt 28 sp, weil er
+                nicht mehr die Hauptsache ist. Unter einem Tag zählt Android
+                selbst sekundengenau weiter (`Chronometer`).
+            -->
             <Chronometer
                 android:id="@+id/w_spiel_countdown"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:fontFeatureSettings="tnum"
+                android:gravity="end"
                 android:includeFontPadding="false"
-                android:letterSpacing="-0.02"
+                android:letterSpacing="-0.01"
                 android:maxLines="1"
                 android:textColor="@color/widget_tinte"
-                android:textSize="28sp"
+                android:textSize="14.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/w_spiel_gross"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:letterSpacing="-0.02"
-                android:maxLines="1"
-                android:textColor="@color/widget_tinte"
-                android:textSize="28sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/w_spiel_klein"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
                 android:gravity="end"
                 android:includeFontPadding="false"
+                android:letterSpacing="-0.01"
                 android:maxLines="1"
-                android:paddingBottom="4dp"
-                android:textColor="@color/widget_zweit"
-                android:textSize="11sp" />
+                android:textColor="@color/widget_tinte"
+                android:textSize="14.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

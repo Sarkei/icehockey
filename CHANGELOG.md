@@ -4,6 +4,26 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.12.0] — 11.12.2026
+
+### Behoben
+- **Jedes Team hatte ein LIVE.** `tabelleMitLage` legt einen Eintrag für *jeden* Verein an; das
+  Widget prüfte nur, ob ein Eintrag da ist, und zeichnete deshalb auch ohne Spiel eine rote Marke.
+  Jetzt entscheidet `LiveFeld.marke` (`live`, `bald`, `keine`) — und die Marke hängt an der eigenen
+  Partie des Vereins, nicht am Liga-Fenster.
+- **Doppelter LIVE-Begriff:** Die Marke beginnt eine Stunde vor dem eigenen Anpfiff (dort steht die
+  Anpfiffzeit, weiche Fläche im Akzentton) und endet mit dem eigenen Abpfiff.
+
+### Geändert
+- **Tabellen-Widget:** Marke und Zuwachsspalte nur noch in Zeilen von Vereinen, die an diesem
+  Spieltag spielen. Spielfreie Zeilen bleiben leer — statt einer roten Null.
+- **Tabelle in der App:** Der Umschalter erscheint nur am Spieltag (ab einer Stunde vor dem ersten
+  Anpfiff bis zum letzten Abpfiff). Live steht links und ist vorgewählt, die Tabelle von vor dem
+  Spiel rechts. An spielfreien Tagen gibt es nur die normale Tabelle, ohne Umschalter.
+- **Nächstes-Spiel-Widget:** Countdown von 28 sp auf 14,5 sp verkleinert, dafür die Paarung als zwei
+  Zeilen mit Vereinswappen und vollen Namen; Termin und Heimrecht stehen klein oben rechts. Der
+  Status liefert dafür `heimName`, `gastName`, `heimLogo`, `gastLogo` zur nächsten Partie.
+
 ## [2.11.0] — 11.12.2026
 
 ### Neu

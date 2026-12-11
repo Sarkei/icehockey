@@ -17,6 +17,19 @@ export type Lage = 'fuehrt' | 'zurueck' | 'gleich';
 /** Saisonzonen der DEL2 2026/27, wie sie del-2.org im Spielmodus nennt. */
 export type Saisonzone = 'heimrecht' | 'playoffs' | 'pre' | 'playdown';
 
+/**
+ * Marke, die ein Verein in der Tabelle trägt:
+ *  - `live`  — seine Partie läuft gerade
+ *  - `bald`  — er spielt heute, der Anpfiff ist höchstens eine Stunde hin
+ *  - `keine` — spielfrei, Partie vorbei oder noch weit hin
+ *
+ * Tim: „auch wenn grad kein aktives spiel ist hat trotzdem jedes team ein live
+ * patch drin. Das bitte nur wenn auch ein spieltag ist wo das jeweilige team
+ * spielt.“ Deshalb hängt die Marke am Verein und an seiner eigenen Partie,
+ * nicht am Liga-Fenster.
+ */
+export type LiveMarke = 'live' | 'bald' | 'keine';
+
 export type LiveFeld = {
   /** Spielt der Verein gerade? */
   live: boolean;
@@ -25,11 +38,21 @@ export type LiveFeld = {
   lage: Lage;
   /** Punkte, die die laufende Partie gerade einbringt (0 oder 3). */
   zuwachs: number;
+  /** Steht der Verein an diesem Spieltag überhaupt im Plan? */
+  spieltHeute: boolean;
+  /** Marke am Verein — siehe `LiveMarke`. */
+  marke: LiveMarke;
+  /** Uhrzeit des heutigen Anpfiffs („19:30"), leer wenn spielfrei. */
+  anpfiff: string;
 };
 
 export type LageTabelle = {
   zeilen: Array<TabellenZeile & { livePunkte: number; liveRang: number }>;
-  /** Kurzname → Live-Marke. Leer, wenn nirgends gespielt wird. */
+  /**
+   * Kurzname → Feld für **jeden** Verein der Tabelle, auch ohne Partie. Ob eine
+   * Marke gezeigt wird, sagt `LiveFeld.marke` — nicht das Vorhandensein des
+   * Eintrags. Genau daran hing der Fehler „jedes Team hat ein LIVE".
+   */
   felder: Map<string, LiveFeld>;
   /** Wahr, sobald mindestens eine Partie der Liga läuft. */
   ligaLive: boolean;
@@ -84,12 +107,15 @@ export function liveStaende(spiele: Spiel[]): Map<string, { stand: string; lage:
   return karte;
 }
 
+/** Heutiges Datum in Berlin als `YYYY-MM-DD`. */
+function berlinerTag(jetzt: number): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(jetzt));
+}
+
 /** Steht der laufende Spieltag in seinem Live-Fenster? */
 export function spieltagFenster(spiele: Spiel[], jetzt: number, laeuft: boolean): boolean {
   if (laeuft) return true;
-  const heuteBerlin = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(
-    new Date(jetzt),
-  );
+  const heuteBerlin = berlinerTag(jetzt);
   const heuteSpiele = spiele.filter((s) => String(s.datum ?? '').slice(0, 10) === heuteBerlin);
   const offen = heuteSpiele.some((s) => !s.beendet);
   if (!offen) return false;
@@ -108,14 +134,42 @@ export function tabelleMitLage(
 ): LageTabelle {
   const zeilen = rechneLiveTabelle(tabelle, spiele);
   const staende = liveStaende(spiele);
+
+  /*
+   * Heutige Partien je Verein: eine Marke gehört nur dorthin, wo an diesem
+   * Spieltag wirklich gespielt wird. Sie beginnt eine Stunde vor dem eigenen
+   * Anpfiff und endet mit dem Abpfiff der eigenen Partie.
+   */
+  const heute = berlinerTag(jetzt);
+  const heuteSpiele = spiele.filter((s) => String(s.datum ?? '').slice(0, 10) === heute);
+  const heuteJeVerein = new Map<string, Spiel>();
+  for (const s of heuteSpiele) {
+    for (const kurz of [s.heim.kurz, s.gast.kurz]) {
+      /* Läuft eine Partie, hat sie Vorrang vor einer späteren am selben Tag. */
+      const vorher = heuteJeVerein.get(kurz);
+      if (!vorher || (s.live && !vorher.live)) heuteJeVerein.set(kurz, s);
+    }
+  }
+
   const felder = new Map<string, LiveFeld>();
   for (const z of zeilen) {
     const info = staende.get(z.kurz);
+    const eigene = heuteJeVerein.get(z.kurz) ?? null;
+    const beginn = eigene ? beginnAus(eigene.datum, eigene.zeit) : null;
+    const bald =
+      Boolean(eigene) &&
+      !eigene?.live &&
+      !eigene?.beendet &&
+      beginn != null &&
+      jetzt >= beginn.getTime() - 60 * 60_000;
     felder.set(z.kurz, {
       live: Boolean(info),
       stand: info?.stand ?? '',
       lage: info?.lage ?? 'gleich',
       zuwachs: z.livePunkte - z.punkte,
+      spieltHeute: eigene != null,
+      marke: info ? 'live' : bald ? 'bald' : 'keine',
+      anpfiff: eigene?.zeit ?? '',
     });
   }
   return {

@@ -46,9 +46,13 @@ const TAKT_RUHE = 60_000;
 
 export default function TabellePage({ konto }: { konto: Konto }) {
   const [zeilen, setZeilen] = useState<TabellenZeile[]>([]);
-  /* `null` heißt: automatisch — live, sobald irgendwo gespielt wird. */
+  /*
+   * `null` heißt: automatisch. Am Spieltag ist das die Live-Ansicht, sonst die
+   * normale Tabelle — Tim: „wenn ein spieltag ist will ich das links der live
+   * schalter standardmäßig ausgewählt ist und rechts dann der normale
+   * tabellen schalter quasi von vor dem spiel".
+   */
   const [liveWahl, setLiveWahl] = useState<boolean | null>(null);
-  const [ligaLive, setLigaLive] = useState(false);
   const [fenster, setFenster] = useState(false);
   const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -57,7 +61,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
   const [neu, setNeu] = useState(0);
   const [offen, setOffen] = useState<Set<string>>(new Set());
 
-  const live = liveWahl ?? ligaLive;
+  const live = liveWahl ?? fenster;
 
   useEffect(() => {
     let ab = false;
@@ -72,7 +76,6 @@ export default function TabellePage({ konto }: { konto: Konto }) {
         setZeilen(r.zeilen ?? []);
         setStand(r.stand ?? 0);
         setBerechnet(r.berechnet ?? r.stand ?? 0);
-        setLigaLive(Boolean(r.ligaLive));
         setFenster(Boolean(r.ligaFenster));
         setFehler(null);
         return Boolean(r.ligaLive || r.ligaFenster);
@@ -124,7 +127,11 @@ export default function TabellePage({ konto }: { konto: Konto }) {
 
   /* Bei DEL und NHL gelten andere Zonen — Markierungen nur in der DEL2. */
   const mitZonen = konto.liga === 'del2';
-  /* Live-Marken und Zuwachsspalte nur im Spieltag-Fenster, wie im Widget. */
+  /*
+   * Live-Spalten und Umschalter nur am Spieltag: ab einer Stunde vor dem
+   * ersten Anpfiff bis zum letzten Abpfiff. An spielfreien Tagen ist die
+   * Tabelle einfach die Tabelle — ohne Umschalter, wie Tim es will.
+   */
   const mitLiveSpalten = live && fenster;
 
   /* Ohne Live ist der echte Rang die Ordnung — die Live-Antwort sortiert nach Live-Punkten. */
@@ -165,26 +172,35 @@ export default function TabellePage({ konto }: { konto: Konto }) {
         </p>
       </header>
 
-      <div className="reiter" role="tablist" aria-label="Ansicht">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!live}
-          className={`reiter__knopf${!live ? ' is-active' : ''}`}
-          onClick={() => setLiveWahl(false)}
-        >
-          <Table2 size={14} aria-hidden />Tabelle
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={live}
-          className={`reiter__knopf${live ? ' is-active' : ''}`}
-          onClick={() => setLiveWahl(true)}
-        >
-          <Radio size={14} aria-hidden />Live
-        </button>
-      </div>
+      {/*
+       * Umschalter nur am Spieltag: vorher und nach dem letzten Abpfiff gäbe es
+       * nichts zu wählen, weil beide Ansichten gleich wären. Live steht links
+       * und ist vorgewählt, die Tabelle von vor dem Spiel rechts.
+       */}
+      {fenster && (
+        <div className="reiter" role="tablist" aria-label="Ansicht">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={live}
+            className={`reiter__knopf${live ? ' is-active' : ''}`}
+            onClick={() => setLiveWahl(true)}
+          >
+            <Radio size={14} aria-hidden />
+            Live
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!live}
+            className={`reiter__knopf${!live ? ' is-active' : ''}`}
+            onClick={() => setLiveWahl(false)}
+          >
+            <Table2 size={14} aria-hidden />
+            Tabelle
+          </button>
+        </div>
+      )}
 
       {laedt ? (
         <div className="app-list" aria-busy="true" aria-live="polite">
@@ -237,6 +253,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                 ? z.team.slice(0, -z.kurz.length).trim()
                 : z.team;
             const zuwachs = z.zuwachs ?? 0;
+            const marke = mitLiveSpalten ? z.marke ?? 'keine' : 'keine';
             const zuKlasse =
               zuwachs > 0 ? ' is-plus' : z.live && z.lage === 'zurueck' ? ' is-minus' : '';
 
@@ -248,7 +265,9 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                   tabIndex={0}
                   aria-expanded={istOffen}
                   aria-label={`${z.team}, Platz ${rang}, ${punkte} Punkte${
-                    mitLiveSpalten ? `, ${zuwachs > 0 ? '+' : ''}${zuwachs} aus laufender Partie` : ''
+                    marke === 'keine'
+                      ? ''
+                      : `, ${zuwachs > 0 ? '+' : ''}${zuwachs} aus der Partie`
                   } — Details ${istOffen ? 'schließen' : 'öffnen'}`}
                   onClick={() => umschalten(key)}
                   onKeyDown={(e) => {
@@ -275,7 +294,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                       >
                         {name}
                       </Link>
-                      {mitLiveSpalten && z.live && (
+                      {marke === 'live' && (
                         <span
                           className={`tabelle__live${
                             z.lage === 'fuehrt'
@@ -288,13 +307,18 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                           {z.stand ? `LIVE ${z.stand}` : 'LIVE'}
                         </span>
                       )}
+                      {marke === 'bald' && (
+                        <span className="tabelle__live is-bald">
+                          {z.anpfiff ? `Anpfiff ${z.anpfiff}` : 'Heute'}
+                        </span>
+                      )}
                     </span>
                   </span>
                   <span className="tabelle__sp">{z.spiele}</span>
                   <span className="tabelle__p">{punkte}</span>
                   {mitLiveSpalten && (
                     <span className={`tabelle__zu${zuKlasse}`}>
-                      {zuwachs > 0 ? `+${zuwachs}` : zuwachs}
+                      {marke === 'keine' ? '' : zuwachs > 0 ? `+${zuwachs}` : zuwachs}
                     </span>
                   )}
                   <ChevronDown

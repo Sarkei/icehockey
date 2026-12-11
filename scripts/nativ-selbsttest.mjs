@@ -90,6 +90,23 @@ enthaelt(
 
 const layout = lies(NATIV, 'res/layout/widget_spiel.xml');
 enthaelt('Layout: Uhr vorhanden', layout, 'w_spiel_uhr', '<Chronometer');
+enthaelt(
+  'Widget: Paarung mit Wappen, Countdown kleiner (14,5 sp)',
+  layout,
+  'w_spiel_heim_name',
+  'w_spiel_gast_name',
+  'w_spiel_heim_logo',
+  'w_spiel_gast_logo',
+  'android:textSize="14.5sp"',
+);
+enthaelt(
+  'Widget: Vorbericht nutzt die Namen der nächsten Partie',
+  widget,
+  'naechstesHeimName',
+  'naechstesGastName',
+  'naechstesHeimLogo',
+  'naechstesGastLogo',
+);
 
 const liveLayout = lies(NATIV, 'res/layout/widget_spiel_live.xml');
 enthaelt(
@@ -127,6 +144,13 @@ enthaelt(
   'setBackgroundResource',
   'w_z_zu',
   'ligaFenster',
+);
+enthaelt(
+  'Widget: Marke nur am eigenen Spieltag (live oder Anpfiffzeit)',
+  gross,
+  'z.bald',
+  'widget_zeit_marke',
+  'widget_glut_text',
 );
 
 const zeileLayout = lies(NATIV, 'res/layout/widget_zeile_tabelle.xml');
@@ -185,6 +209,14 @@ enthaelt(
 
 const standQuelle = lies(NATIV, 'java/com/sarkei/eishockey/widget/Stand.java');
 enthaelt('Daten: Zone wird gelesen und geprüft', standQuelle, 'zoneName', '"playdown"', 'eine.zone');
+enthaelt(
+  'Daten: Marke vor dem Anpfiff und Paarung der nächsten Partie',
+  standQuelle,
+  'eine.bald',
+  'eine.anpfiff',
+  'naechstesHeimName',
+  'naechstesGastName',
+);
 
 const zoneZeichnungen = [
   'widget_zone_heimrecht.xml',

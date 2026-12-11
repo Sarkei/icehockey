@@ -60,7 +60,14 @@ public class LiveProbe extends Activity {
 
         StringBuilder zeilen = new StringBuilder();
         for (int i = 0; i < teams.length; i++) {
-            boolean spielt = live && (i == 1 || i == 2);
+            /*
+             * Spieltag mit gemischten Zuständen: zwei Partien laufen (i = 2
+             * führt, i = 3 Gleichstand), zwei beginnen in einer Stunde
+             * (i = 4, i = 8), der Rest ist spielfrei. So lässt sich prüfen,
+             * dass nur die spielenden Vereine eine Marke tragen.
+             */
+            boolean spielt = live && (i == 2 || i == 3);
+            boolean bald = live && (i == 4 || i == 8);
             int zuwachs = spielt && i == 2 ? 3 : 0;
             if (i > 0) {
                 zeilen.append(',');
@@ -76,6 +83,8 @@ public class LiveProbe extends Activity {
                     .append(spielt ? (i == 2 ? "\"fuehrt\"" : "\"gleich\"") : "null")
                     .append(',')
                     .append("\"live\":").append(spielt).append(',')
+                    .append("\"bald\":").append(bald).append(',')
+                    .append("\"anpfiff\":").append(bald ? "\"19:30\"" : "null").append(',')
                     .append("\"stand\":")
                     .append(spielt ? (i == 2 ? "\"2:1\"" : "\"1:1\"") : "null")
                     .append(',')
@@ -148,6 +157,9 @@ public class LiveProbe extends Activity {
                   )
                 + "\"naechstes\":{\"spielId\":\"4711\",\"gegner\":\"Dresdner Eislöwen\","
                 + "\"gegnerKurz\":\"DRE\",\"zuhause\":true,\"datum\":\"2026-12-12\",\"zeit\":\"19:30\","
+                + "\"heimName\":\"Starbulls Rosenheim\",\"gastName\":\"Dresdner Eislöwen\","
+                + "\"heimLogo\":\"https://assets.holema.de/core/image/G42TKMC7GEYDAX27MQZDEYTBHA\","
+                + "\"gastLogo\":\"https://assets.holema.de/core/image/GE4DQXZRGAYF6XZTGBTDMYJX\","
                 + "\"spieltag\":22,\"beginn\":\"" + beginn + "\"},"
                 + "\"letztes\":{\"datum\":\"2026-12-05\",\"text\":\"7:2 bei Dresdner Eislöwen\",\"sieg\":true},"
                 + "\"tabelle\":{\"platz\":3,\"teams\":14,\"punkte\":40,\"spitze\":53,"
@@ -203,12 +215,32 @@ public class LiveProbe extends Activity {
             return;
         }
 
-        Stand s = Stand.ausJson(stand(art));
+        final Stand s = Stand.ausJson(stand(art));
 
         LiveMeldung.zeigeOderWeg(this, s);
-
-        RemoteViews widgets = SpielWidget.baue(this, s);
-        wurzel.addView(widgets.apply(this, null));
         setContentView(wurzel);
+
+        /*
+         * Größe wie auf dem Homescreen: 380 dp breit, 61 dp hoch — das ist die
+         * 4x1-Zelle auf Tims Pixel 10 Pro. Mit einem festen Rahmen sieht man
+         * sofort, ob eine Zeile zu viel drin ist und abgeschnitten wird.
+         */
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                WidgetBilder.vorladen(LiveProbe.this, s);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        float dichte = getResources().getDisplayMetrics().density;
+                        wurzel.removeAllViews();
+                        wurzel.addView(
+                                SpielWidget.baue(LiveProbe.this, s).apply(LiveProbe.this, null),
+                                new LinearLayout.LayoutParams(
+                                        (int) (380 * dichte), (int) (61 * dichte)));
+                    }
+                });
+            }
+        }, "probe-wappen").start();
     }
 }

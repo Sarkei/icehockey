@@ -47,13 +47,23 @@ final class WidgetBilder {
         return BitmapFactory.decodeFile(datei.getAbsolutePath());
     }
 
-    /** Beide Wappen der laufenden Partie bereithalten (Hintergrundfaden). */
+    /**
+     * Wappen der laufenden Partie **und** der nächsten bereithalten
+     * (Hintergrundfaden). Das Vorbericht-Widget zeigt beide Vereine mit
+     * Wappen, nicht nur die Live-Ansicht.
+     */
     static void vorladen(Context c, Stand s) {
-        if (s == null || !s.live) {
+        if (s == null) {
             return;
         }
-        lade(c, s.liveHeimLogo);
-        lade(c, s.liveGastLogo);
+        if (s.live) {
+            lade(c, s.liveHeimLogo);
+            lade(c, s.liveGastLogo);
+        }
+        if (s.hatSpiel) {
+            lade(c, s.naechstesHeimLogo);
+            lade(c, s.naechstesGastLogo);
+        }
     }
 
     private static void lade(Context c, String url) {

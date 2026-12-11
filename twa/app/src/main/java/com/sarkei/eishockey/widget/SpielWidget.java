@@ -34,8 +34,10 @@ public class SpielWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.w_spiel_kicker, c.getString(R.string.widget_kicker_spiel));
             v.setTextViewText(R.id.w_spiel_meta, "");
             v.setTextViewText(R.id.w_spiel_gross, c.getString(R.string.widget_nicht_gekoppelt_kurz));
-            v.setTextViewText(R.id.w_spiel_klein, c.getString(R.string.widget_tippen_verbinden));
             v.setViewVisibility(R.id.w_spiel_countdown, android.view.View.GONE);
+            v.setViewVisibility(R.id.w_spiel_gross, android.view.View.VISIBLE);
+            v.setViewVisibility(R.id.w_spiel_heim_logo, android.view.View.GONE);
+            v.setViewVisibility(R.id.w_spiel_gast_logo, android.view.View.GONE);
             return v;
         }
 
@@ -46,21 +48,37 @@ public class SpielWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.w_spiel_uhr, android.view.View.GONE);
 
         v.setTextViewText(R.id.w_spiel_kicker, c.getString(R.string.widget_kicker_spiel));
-        String gegner = s.gegnerKurz.isEmpty() ? s.gegner : s.gegnerKurz;
-        v.setTextViewText(
-                R.id.w_spiel_meta,
-                s.zuhause ? s.vereinKurz + " – " + gegner : gegner + " – " + s.vereinKurz);
 
         if (!s.hatSpiel) {
+            v.setTextViewText(R.id.w_spiel_meta, "");
+            v.setTextViewText(R.id.w_spiel_heim_name, "");
+            v.setTextViewText(R.id.w_spiel_gast_name, "");
+            v.setViewVisibility(R.id.w_spiel_heim_logo, android.view.View.GONE);
+            v.setViewVisibility(R.id.w_spiel_gast_logo, android.view.View.GONE);
             v.setViewVisibility(R.id.w_spiel_countdown, android.view.View.GONE);
             v.setViewVisibility(R.id.w_spiel_gross, android.view.View.VISIBLE);
             v.setTextViewText(R.id.w_spiel_gross, c.getString(R.string.widget_kein_spiel));
-            v.setTextViewText(R.id.w_spiel_klein, "");
             return v;
         }
 
-        v.setViewVisibility(R.id.w_spiel_gross, android.view.View.GONE);
-        v.setTextViewText(R.id.w_spiel_klein, zeile(c, s));
+        /* Paarung: beide Vereine mit Wappen, dazu Termin und Heimrecht oben rechts. */
+        String heimName = !s.naechstesHeimName.isEmpty()
+                ? s.naechstesHeimName
+                : s.zuhause ? s.verein : s.gegner;
+        String gastName = !s.naechstesGastName.isEmpty()
+                ? s.naechstesGastName
+                : s.zuhause ? s.gegner : s.verein;
+        v.setTextViewText(R.id.w_spiel_heim_name, heimName);
+        v.setTextViewText(R.id.w_spiel_gast_name, gastName);
+        v.setViewVisibility(
+                R.id.w_spiel_heim_logo, zeigeBild(v, c, R.id.w_spiel_heim_logo, s.naechstesHeimLogo));
+        v.setViewVisibility(
+                R.id.w_spiel_gast_logo, zeigeBild(v, c, R.id.w_spiel_gast_logo, s.naechstesGastLogo));
+        v.setTextViewText(
+                R.id.w_spiel_meta,
+                terminText(s)
+                        + " · "
+                        + c.getString(s.zuhause ? R.string.widget_heim : R.string.widget_auswaerts));
 
         if (s.beginnMillis > 0) {
             long rest = s.beginnMillis - System.currentTimeMillis();
@@ -88,8 +106,9 @@ public class SpielWidget extends AppWidgetProvider {
                 return v;
             }
         }
-        /* Anpfiff vorbei oder Zeit unklar: kein Countdown, nur Termin. */
+        /* Anpfiff vorbei oder Zeit unklar: kein Countdown, nur die Paarung. */
         v.setViewVisibility(R.id.w_spiel_countdown, android.view.View.GONE);
+        v.setViewVisibility(R.id.w_spiel_gross, android.view.View.GONE);
         return v;
     }
 
@@ -158,14 +177,6 @@ public class SpielWidget extends AppWidgetProvider {
         }
         v.setImageViewBitmap(id, bild);
         return android.view.View.VISIBLE;
-    }
-
-    /** „So 17:00 · Heim" rechts neben dem Countdown. */
-    private static String zeile(Context c, Stand s) {
-        StringBuilder sb = new StringBuilder(terminText(s));
-        sb.append(" · ")
-                .append(s.zuhause ? c.getString(R.string.widget_heim) : c.getString(R.string.widget_auswaerts));
-        return sb.toString();
     }
 
     /** „in 2 T 2 Std" für alles über einem Tag. */

@@ -545,13 +545,23 @@ app.get('/api/:liga/tabelle', (req, res) => {
   const mitWappen = quelle.map((z) => {
     const feld = lage.felder.get(z.kurz);
     const liveRang = (z as { liveRang?: number }).liveRang ?? 0;
+    const marke = feld?.marke ?? 'keine';
     return {
       ...z,
       logo: wappenUrl((z as { team?: string }).team ?? '') ?? (z as { logo?: string }).logo ?? null,
-      live: feld?.live ?? false,
-      stand: feld?.live ? feld.stand : null,
-      lage: feld?.lage ?? null,
+      live: marke === 'live',
+      stand: marke === 'live' ? feld?.stand ?? null : null,
+      lage: marke === 'live' ? feld?.lage ?? null : null,
       zuwachs: feld?.zuwachs ?? 0,
+      /*
+       * Marke je Verein: `live` in der Partie, `bald` ab einer Stunde vor dem
+       * eigenen Anpfiff, sonst `keine`. Ein Verein ohne Spiel an diesem Tag
+       * bleibt ohne Marke und ohne Zuwachsspalte — Tim: „auch wenn grad kein
+       * aktives spiel ist hat trotzdem jedes team ein live patch drin“.
+       */
+      marke,
+      spieltHeute: feld?.spieltHeute ?? false,
+      anpfiff: feld?.anpfiff ?? null,
       /* Saisonzone der DEL2 — dieselbe Regel wie im Widget (`lagetabelle.ts`). */
       zone: zoneFuer(liveRang || z.rang, quelle.length, liga),
     };

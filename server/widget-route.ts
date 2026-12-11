@@ -208,6 +208,15 @@ export async function statusAntwort(
           spieltag: kommend.spieltag,
           beginn: beginnAus(kommend.datum, kommend.zeit)?.toISOString() ?? null,
           wettbewerb: liga.toUpperCase(),
+          /*
+           * Beide Seiten mit Namen und Wappen: das Widget zeigt die Paarung
+           * als zwei Zeilen mit Vereinswappen. Vorher stand dort nur
+           * „SBR – DRE" in Grau, Tim: „die teams wieder schöner darstellen".
+           */
+          heimName: kommend.heim.name,
+          gastName: kommend.gast.name,
+          heimLogo: wappenUrl(kommend.heim.name) ?? kommend.heim.logo ?? null,
+          gastLogo: wappenUrl(kommend.gast.name) ?? kommend.gast.logo ?? null,
         };
       })()
     : null;
@@ -289,6 +298,12 @@ export async function statusAntwort(
       const info = liveStand.get(z.kurz);
       const livePunkte = z.livePunkte ?? z.punkte;
       const rang = z.liveRang || z.rang;
+      /*
+       * `info` existiert für jeden Verein — leer heißt nur „keine Partie".
+       * Die Marke selbst steht in `marke`; `Boolean(info)` war der Fehler, der
+       * jedem Team ein LIVE gab.
+       */
+      const marke = info?.marke ?? 'keine';
       return {
         rang,
         team: ohneKuerzel || z.team,
@@ -297,9 +312,13 @@ export async function statusAntwort(
         punkte: livePunkte,
         /* Zuwachs durch die laufende Partie: +3 bei Führung, sonst 0. */
         zuwachs: livePunkte - z.punkte,
-        lage: info?.lage ?? null,
-        live: Boolean(info),
-        stand: info?.stand ?? null,
+        lage: marke === 'live' ? info?.lage ?? null : null,
+        live: marke === 'live',
+        bald: marke === 'bald',
+        marke,
+        stand: marke === 'live' ? info?.stand ?? null : null,
+        /* Anpfiff der heutigen Partie („19:30") — steht in der Marke vor dem Spiel. */
+        anpfiff: marke === 'bald' ? info?.anpfiff ?? null : null,
         /* Saisonzone für die Markierung am Rang — dieselbe Regel wie in der App. */
         zone: zoneFuer(rang, tabelle.length, liga),
         eigen:

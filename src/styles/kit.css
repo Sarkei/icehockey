@@ -785,6 +785,14 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 .tabelle__live.is-fuehrt { background: var(--success); }
 .tabelle__live.is-zurueck { background: var(--danger); }
 
+/* Vor dem eigenen Anpfiff steht dort die Zeit, nicht „LIVE": weiche Fläche im
+   Akzentton statt Rot, weil ja noch nichts läuft. */
+.tabelle__live.is-bald {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  letter-spacing: 0.02em;
+}
+
 .tabelle__name {
   min-width: 0;
   overflow: hidden;

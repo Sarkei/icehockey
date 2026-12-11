@@ -135,15 +135,26 @@ public class LiveTabelleWidget extends AppWidgetProvider {
                 marke = R.drawable.widget_live_marke_gleich;
             }
             r.setInt(R.id.w_z_live, "setBackgroundResource", marke);
+            r.setInt(R.id.w_z_live, "setTextColor", c.getColor(R.color.widget_live_tinte));
+        } else if (z.bald) {
+            /*
+             * Partie heute, Anpfiff höchstens eine Stunde hin: dort steht die
+             * Anpfiffzeit als weiche Marke, nicht „LIVE". Ein Verein ohne
+             * Spiel an diesem Tag bekommt gar keine Marke.
+             */
+            r.setViewVisibility(R.id.w_z_live, View.VISIBLE);
+            r.setTextViewText(R.id.w_z_live, z.anpfiff);
+            r.setInt(R.id.w_z_live, "setBackgroundResource", R.drawable.widget_zeit_marke);
+            r.setInt(R.id.w_z_live, "setTextColor", c.getColor(R.color.widget_glut_text));
         } else {
             r.setViewVisibility(R.id.w_z_live, View.GONE);
         }
 
-        if (fenster) {
+        if (fenster && (z.live || z.bald)) {
             /*
              * Zuwachs durch die laufende Partie: „+3" bei Führung, „0" sonst.
-             * Rot nur, wenn der Verein gerade hinten liegt — ein Verein ohne
-             * Spiel bekommt keine rote Null.
+             * Rot nur, wenn der Verein gerade hinten liegt — und die Spalte
+             * bleibt leer, wo an diesem Tag gar nicht gespielt wird.
              */
             r.setViewVisibility(R.id.w_z_zu, View.VISIBLE);
             r.setTextViewText(
