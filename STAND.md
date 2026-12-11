@@ -46,6 +46,12 @@ Eishockey-App für DEL2, DEL und NHL. Container `icehockey`, Domain
   2 = kompletter Werdegang von eliteprospects. Der Kopfbereich (`teamHeader`)
   trägt Geburtstag, Geburtsort, Größe, Gewicht und Fanghand als Kacheln.
 - **Drittel über `<small>1.</small>2:0`** — das einzige belastbare Ergebnismuster.
+- **Die Spielzeit ist ab dem 2. Drittel die Gesamtspielzeit.** „2. Drittel (26:43)" heißt 6:43 im
+  zweiten Drittel. `server/drittel.ts` rechnet um; roh weitergereicht ergab das eine negative
+  Restzeit und damit keine Uhr im Widget (behoben in 2.9.0).
+- **Torschüsse stehen live auf der Spielseite**, in der Seitenleiste als
+  `<strong>14</strong><span>Schüsse auf Tor</span><strong>9</strong>`. Die frühere Notiz „erst im
+  Spielbericht nach dem Abpfiff" war falsch (geprüft 11.12.2026 an sieben laufenden Partien).
 - **Es gibt KEINEN Tor-für-Tor-Verlauf mit Minute** im kostenlosen HTML.
   Die Seite zeigt nur „Top 3 Spieler" mit Toren/Assists. Für echte Ticker-Daten
   braucht es SportStatsAPI ab Stufe 3.
