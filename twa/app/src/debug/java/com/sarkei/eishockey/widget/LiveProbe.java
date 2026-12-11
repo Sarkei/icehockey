@@ -30,8 +30,9 @@ public class LiveProbe extends Activity {
 
     /**
      * Erfundene Liga für das große Tabellen-Widget: zwei laufende Partien,
-     * damit die rote Marke und die live gerechneten Punkte sichtbar werden.
-     * Die Namen sind echt, die Zahlen nicht — das steht auch im Bild.
+     * damit die Marken in allen drei Lagen (führt, Gleichstand, hinten) und die
+     * Zuwachs-Spalte sichtbar werden. Die Namen sind echt, die Zahlen nicht —
+     * das steht auch im Bild.
      */
     static String tabelleStand(boolean live) {
         String[] teams = {
