@@ -289,12 +289,20 @@ export const api = {
     anfrage<{ zeilen: TabellenZeile[]; stand: number; liveBerechnet: boolean }>(
       `/api/${liga}/tabelle${live ? '?live=1' : ''}`,
     ),
-  spiele: (liga: Liga, nurLive = false, verein?: string) => {
+  spiele: (liga: Liga, nurLive = false, verein?: string, seit?: number) => {
     const p = new URLSearchParams();
     if (nurLive) p.set('live', '1');
     if (verein) p.set('verein', verein);
+    /*
+     * `seit` ist der zuletzt gesehene Stand. Der Server antwortet dann nur mit
+     * `unveraendert: true`, solange er nichts Neues hat — bei 364 Spielen im
+     * Saisonplan spart das bei jedem Takt den kompletten Datensatz.
+     */
+    if (seit) p.set('seit', String(seit));
     const qs = p.toString();
-    return anfrage<{ spiele: Spiel[]; stand: number }>(`/api/${liga}/spiele${qs ? `?${qs}` : ''}`);
+    return anfrage<{ spiele: Spiel[]; stand: number; unveraendert?: boolean }>(
+      `/api/${liga}/spiele${qs ? `?${qs}` : ''}`,
+    );
   },
   /**
    * Spiel-Detail. `liga` bestimmt die Route: DEL2 hat eine eigene Unterseite mit

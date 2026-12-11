@@ -1,116 +1,153 @@
 /**
- * Spiele: eine Karte je Spieltag, darüber der Spieltag als Überschrift.
+ * Spiele: der komplette Spielplan, nicht nur der nächste Spieltag.
  *
- * Drei Ansichten als Umschalter:
- *   „Nächster Spieltag" — nur der kommende Tag
- *   „Zukünftige"        — alle noch nicht gespielten, der nächste oben
- *   „Vergangene"        — alle gespielten, der neueste oben
+ * Drei Ansichten:
+ *   „Kommend"    — alles, was noch nicht beendet ist, nächster Termin oben
+ *   „Ergebnisse" — alles Gespielte, neuestes oben
+ *   „Saison"     — die ganze Saison in Reihenfolge, beim Öffnen auf heute gesetzt
  *
- * Alle Karten sind aufgeklappt: kein Klicken, um ein Ergebnis zu sehen.
+ * Gruppiert wird nach Datum, nicht nach Spieltag: DEL und NHL liefern keinen
+ * Spieltag, und ein verlegtes Spiel hängt sonst unter dem falschen Tag. Stehen
+ * alle Partien eines Tages unter derselben Spieltagsnummer, wird sie im Kopf
+ * genannt.
+ *
+ * Eine Zeile je Partie statt einer Karte: Zeit, beide Mannschaften, Stand,
+ * Status. Dadurch passen an einem Spieltag sieben Partien auf einen
+ * Handybildschirm statt auf drei.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Radio, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, SlidersHorizontal } from 'lucide-react';
 import { api, LIGA_LABEL, type Konto, type Spiel } from '../lib/api';
+
+type Ansicht = 'kommend' | 'ergebnisse' | 'saison';
 
 export default function SpielePage({ konto }: { konto: Konto }) {
   const [spiele, setSpiele] = useState<Spiel[]>([]);
   const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
   const [filterOffen, setFilterOffen] = useState(false);
-  const [heimFilter, setHeimFilter] = useState('');
-  const [gastFilter, setGastFilter] = useState('');
-  const [ansicht, setAnsicht] = useState<'naechster' | 'zukunft' | 'vergangen'>('naechster');
+  const [vereinFilter, setVereinFilter] = useState('');
+  const [ansicht, setAnsicht] = useState<Ansicht>('kommend');
+  const standRef = useRef(0);
 
   useEffect(() => {
     let ab = false;
     setLaedt(true);
-    api
-      .spiele(konto.liga)
-      .then((r) => {
-        if (ab) return;
+
+    const holen = async (mitStand: boolean) => {
+      const r = await api.spiele(konto.liga, false, undefined, mitStand ? standRef.current : undefined);
+      if (ab) return;
+      if (!r.unveraendert) {
+        standRef.current = r.stand;
         setSpiele(r.spiele ?? []);
-        setFehler(null);
-      })
+      }
+      setFehler(null);
+    };
+
+    holen(false)
       .catch((e: unknown) => {
         if (!ab) setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler');
       })
       .finally(() => {
         if (!ab) setLaedt(false);
       });
-    const t = window.setInterval(() => {
-      void api.spiele(konto.liga).then((r) => { if (!ab) setSpiele(r.spiele ?? []); }).catch(() => {});
-    }, 30_000);
-    return () => { ab = true; window.clearInterval(t); };
+
+    /*
+     * 20 Sekunden sind der Takt der Startseite. Solange der Server nichts
+     * Neues hat, kostet die Abfrage nur zwei Zahlen (`seit`/`stand`) statt des
+     * ganzen Saisonplans.
+     */
+    const takt = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      void holen(true).catch(() => {});
+    }, 20_000);
+
+    /*
+     * Zurück aus dem Hintergrund: sofort nachsehen. In der installierten App
+     * liegt sie oft stundenlang im Hintergrund — dann soll der erste Blick
+     * stimmen und nicht bis zu 20 Sekunden alt sein.
+     */
+    const beiSichtbar = () => {
+      if (document.visibilityState === 'visible') void holen(true).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', beiSichtbar);
+
+    return () => {
+      ab = true;
+      window.clearInterval(takt);
+      document.removeEventListener('visibilitychange', beiSichtbar);
+    };
   }, [konto.liga]);
 
-  const teams = useMemo(() => {
+  const vereine = useMemo(() => {
     const s = new Set<string>();
     for (const x of spiele) { s.add(x.heim.name); s.add(x.gast.name); }
     return [...s].sort((a, b) => a.localeCompare(b, 'de'));
   }, [spiele]);
 
-  const tage = useMemo(() => {
-    const gefiltert = spiele.filter((s) => {
-      if (heimFilter && s.heim.name !== heimFilter) return false;
-      if (gastFilter && s.gast.name !== gastFilter) return false;
-      return true;
-    });
-    const karte = new Map<number, Spiel[]>();
-    for (const s of gefiltert) {
-      if (s.spieltag == null) continue;
-      if (!karte.has(s.spieltag)) karte.set(s.spieltag, []);
-      karte.get(s.spieltag)!.push(s);
-    }
-    return [...karte.entries()]
-      .map(([tag, liste]) => ({
-        tag,
-        liste: liste.sort((a, b) =>
-          String(a.datum).localeCompare(String(b.datum)) || String(a.zeit).localeCompare(String(b.zeit)),
-        ),
-        datum: liste.find((s) => s.datum)?.datum ?? null,
-        proTag: [...new Map(liste.map((s) => [s.datum ?? '', s.datum ?? ''])).entries()]
-          .filter(([k]) => k)
-          .map(([datum]) => ({
-            datum,
-            spiele: liste.filter((s) => s.datum === datum),
-          }))
-          .sort((a, b) => a.datum.localeCompare(b.datum)),
-        gespielt: liste.every((s) => s.beendet),
-      }))
-      .sort((a, b) => a.tag - b.tag);
-  }, [spiele, heimFilter, gastFilter]);
-
-  const naechsterTag = useMemo(
-    () => tage.find((t) => !t.gespielt)?.tag ?? tage[tage.length - 1]?.tag ?? null,
-    [tage],
+  const gefiltert = useMemo(
+    () => (vereinFilter ? spiele.filter((s) => s.heim.name === vereinFilter || s.gast.name === vereinFilter) : spiele),
+    [spiele, vereinFilter],
   );
 
-  const sichtbar = useMemo(() => {
-    if (ansicht === 'naechster') {
-      const t = tage.find((x) => x.tag === naechsterTag);
-      return t ? [t] : [];
-    }
-    if (ansicht === 'zukunft') return tage.filter((t) => !t.gespielt);
-    return tage.filter((t) => t.gespielt).slice().reverse();
-  }, [tage, ansicht, naechsterTag]);
+  const heute = new Date().toLocaleDateString('sv-SE');
 
-  const filterAnzahl = (heimFilter ? 1 : 0) + (gastFilter ? 1 : 0);
+  const tage = useMemo(() => {
+    const karte = new Map<string, Spiel[]>();
+    for (const s of gefiltert) {
+      const tag = s.datum ?? '0000-00-00';
+      if (!karte.has(tag)) karte.set(tag, []);
+      karte.get(tag)!.push(s);
+    }
+    return [...karte.entries()]
+      .map(([datum, liste]) => {
+        const tags = new Set(liste.map((s) => s.spieltag).filter((t): t is number => t != null));
+        return {
+          datum,
+          liste: liste.sort((a, b) => String(a.zeit).localeCompare(String(b.zeit))),
+          spieltag: tags.size === 1 ? [...tags][0] : null,
+          gespielt: liste.every((s) => s.beendet),
+          live: liste.some((s) => s.live),
+        };
+      })
+      .sort((a, b) => a.datum.localeCompare(b.datum));
+  }, [gefiltert]);
+
+  const gezeigt = useMemo(() => {
+    if (ansicht === 'kommend') return tage.filter((t) => !t.gespielt);
+    if (ansicht === 'ergebnisse') return tage.filter((t) => t.gespielt).reverse();
+    return tage;
+  }, [tage, ansicht]);
+
+  const live = useMemo(() => spiele.filter((s) => s.live), [spiele]);
+  const gespielt = useMemo(() => spiele.filter((s) => s.beendet).length, [spiele]);
+
+  /* In der Saisonansicht beim heutigen Tag landen, nicht im September. */
+  useEffect(() => {
+    if (ansicht !== 'saison') return;
+    const ziel = document.querySelector<HTMLElement>(`[data-tag="${heute}"]`)
+      ?? [...document.querySelectorAll<HTMLElement>('[data-tag]')].find((el) => (el.dataset.tag ?? '') > heute);
+    ziel?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [ansicht, heute]);
 
   return (
     <div className="seite">
       <header className="seite__kopf">
         <span className="app-eyebrow">{LIGA_LABEL[konto.liga]}</span>
         <h1 className="app-title">Spiele</h1>
-        <p className="app-lede">Spieltag für Spieltag — filterbar nach Heim- und Auswärtsmannschaft.</p>
+        <p className="app-lede">
+          {laedt ? 'Spielplan wird geladen …' : `${spiele.length} Partien · ${gespielt} gespielt`}
+          {vereinFilter ? ` · nur ${vereinFilter}` : ''}
+        </p>
       </header>
 
       <div className="reiter" role="tablist" aria-label="Ansicht">
         {([
-          ['naechster', 'Nächster Spieltag'],
-          ['zukunft', 'Zukünftige'],
-          ['vergangen', 'Vergangene'],
+          ['kommend', 'Kommend'],
+          ['ergebnisse', 'Ergebnisse'],
+          ['saison', 'Saison'],
         ] as const).map(([wert, label]) => (
           <button
             key={wert}
@@ -125,7 +162,7 @@ export default function SpielePage({ konto }: { konto: Konto }) {
         ))}
       </div>
 
-      <div>
+      <div className="zeile zeile--zwischen">
         <button
           type="button"
           onClick={() => setFilterOffen((x) => !x)}
@@ -133,195 +170,133 @@ export default function SpielePage({ konto }: { konto: Konto }) {
           aria-expanded={filterOffen}
         >
           <SlidersHorizontal size={13} />
-          Filter
-          {filterAnzahl > 0 && <span className="app-badge app-badge--verein">{filterAnzahl}</span>}
+          {vereinFilter || 'Alle Vereine'}
         </button>
-
-        {filterOffen && (
-          <div className="app-card" style={{ marginTop: 10 }}>
-            <div className="app-grid app-grid--2">
-              <label className="app-feld">
-                <span className="app-label">Heimmannschaft</span>
-                <select className="app-select" value={heimFilter} onChange={(e) => setHeimFilter(e.target.value)}>
-                  <option value="">Alle</option>
-                  {teams.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </label>
-              <label className="app-feld">
-                <span className="app-label">Auswärtsmannschaft</span>
-                <select className="app-select" value={gastFilter} onChange={(e) => setGastFilter(e.target.value)}>
-                  <option value="">Alle</option>
-                  {teams.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </label>
-            </div>
-            {filterAnzahl > 0 && (
-              <button
-                type="button"
-                onClick={() => { setHeimFilter(''); setGastFilter(''); }}
-                className="app-btn app-btn--klein"
-                style={{ marginTop: 12 }}
-              >
-                Filter zurücksetzen
-              </button>
-            )}
-          </div>
+        {ansicht === 'saison' && (
+          <button
+            type="button"
+            className="app-btn app-btn--ghost app-btn--klein"
+            onClick={() => document.querySelector<HTMLElement>(`[data-tag="${heute}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
+          >
+            Zu heute
+          </button>
         )}
       </div>
 
+      {filterOffen && (
+        <div className="app-card">
+          <label className="app-feld">
+            <span className="app-label">Verein</span>
+            <select className="app-select" value={vereinFilter} onChange={(e) => setVereinFilter(e.target.value)}>
+              <option value="">Alle Vereine</option>
+              {vereine.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+
+      {live.length > 0 && ansicht !== 'ergebnisse' && (
+        <section className="app-section" aria-label="Laufende Spiele">
+          <div className="live-band">
+            <p className="live-band__label"><span className="punkt" /> Läuft gerade</p>
+            {live.map((s) => <Zeile key={s.id} s={s} heute={heute} />)}
+          </div>
+        </section>
+      )}
+
       {laedt ? (
         <div className="stapel" aria-busy="true" aria-live="polite">
-          <div className="skelett" style={{ height: 220 }} />
-          <div className="skelett" style={{ height: 220 }} />
-          <span className="leise klein">Spiele werden geladen …</span>
+          <div className="skelett" style={{ height: 180 }} />
+          <div className="skelett" style={{ height: 180 }} />
+          <span className="leise klein">Spielplan wird geladen …</span>
         </div>
       ) : fehler ? (
         <div className="fehler" role="alert">
           <strong>Spielplan konnte nicht geladen werden</strong>
           <span>{fehler}</span>
-          <button
-            type="button"
-            className="app-btn app-btn--klein"
-            onClick={() => { setFehler(null); setLaedt(true); window.location.reload(); }}
-          >
+          <button type="button" className="app-btn app-btn--klein" onClick={() => window.location.reload()}>
             Seite neu laden
           </button>
         </div>
-      ) : sichtbar.length === 0 ? (
+      ) : gezeigt.length === 0 ? (
         <div className="leer">
           <strong>Keine Spiele für diese Auswahl</strong>
-          <span>Andere Ansicht wählen oder Filter zurücksetzen.</span>
+          <span>{vereinFilter ? 'Filter zurücksetzen oder andere Ansicht wählen.' : 'Der Spielplan ist für diesen Zeitraum leer.'}</span>
         </div>
       ) : (
-        sichtbar.map(({ tag, liste, datum, proTag }) => {
-          const istNaechster = tag === naechsterTag;
-          return (
-            <section key={tag} className="app-section">
-              <div className="spieltag-kopf">
-                <div style={{ minWidth: 0 }}>
-                  <h2>
-                    {tag}. Spieltag
-                    {istNaechster && <span className="app-badge app-badge--verein">als Nächstes</span>}
-                  </h2>
-                  {proTag.length > 1 ? (
-                    <p>{proTag.map((g) => formatKurz(g.datum)).join(' und ')} · {proTag.length} Termine</p>
-                  ) : (
-                    datum && <p>{formatLang(datum)}</p>
-                  )}
-                </div>
-                <span className="leise klein mono-zahl">
-                  {liste.length} {liste.length === 1 ? 'Spiel' : 'Spiele'}
+        <div className="spiel-liste">
+          {gezeigt.map((t) => (
+            <section key={t.datum} className="spiel-tag" data-tag={t.datum === '0000-00-00' ? undefined : t.datum}>
+              <div className="spiel-tag__kopf">
+                <span className="spiel-tag__datum">
+                  {t.datum === '0000-00-00' ? 'Termin offen' : formatTag(t.datum)}
                 </span>
+                {t.spieltag != null && <span className="spiel-tag__tag">{t.spieltag}. Spieltag</span>}
+                <span className="spiel-tag__zahl">{t.liste.length}</span>
               </div>
-
-              {proTag.length > 1 ? (
-                <div className="stapel">
-                  {proTag.map((g) => (
-                    <div key={g.datum} className="app-list">
-                      <div
-                        className="zeile zeile--zwischen"
-                        style={{ padding: '8px 14px', borderBottom: '1px solid var(--line)', background: 'var(--surface-2)' }}
-                      >
-                        <span className="zeile" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em' }}>
-                          <CalendarDays size={12} style={{ color: 'var(--accent)' }} />
-                          {formatLang(g.datum)}
-                        </span>
-                        <span className="leise mono-zahl" style={{ fontSize: 10.5 }}>
-                          {g.spiele.length} {g.spiele.length === 1 ? 'Spiel' : 'Spiele'}
-                        </span>
-                      </div>
-                      {g.spiele.map((s) => <Zeile key={s.id} s={s} naechsterSpieltag={istNaechster} />)}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="app-list">
-                  {liste.map((s) => <Zeile key={s.id} s={s} naechsterSpieltag={istNaechster} />)}
-                </div>
-              )}
+              {t.liste.map((s) => <Zeile key={s.id} s={s} heute={heute} />)}
             </section>
-          );
-        })
+          ))}
+        </div>
       )}
     </div>
   );
 }
 
 /**
- * Eine Spielzeile.
- * Beendet oder live → Spielbericht. Kommender Spieltag → Duell-Vergleich.
- * Alles Weitere in der Zukunft → keine Verlinkung, nur Vorschau.
+ * Eine Partie als Zeile.
+ *
+ * Verlinkt wird nur, wohin es etwas zu sehen gibt: beendet oder laufend in den
+ * Spielbericht, der nächste Termin in den Duell-Vergleich. Alles Weitere bleibt
+ * Text — ein Link, der auf eine leere Vorschau führt, ist eine Sackgasse.
  */
-function Zeile({ s, naechsterSpieltag }: { s: Spiel; naechsterSpieltag: boolean }) {
+function Zeile({ s, heute }: { s: Spiel; heute: string }) {
   const hatErgebnis = s.heimTore != null && s.gastTore != null;
-  const datum = s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—';
-  const offen = !s.beendet && !s.live;
+  const naechste = !s.beendet && (s.datum ?? '') <= heute;
 
-  const ziel = offen
-    ? naechsterSpieltag
+  const ziel = s.beendet || s.live
+    ? `/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`
+    : naechste
       ? `/duell/${encodeURIComponent(s.heim.name)}/${encodeURIComponent(s.gast.name)}`
-      : null
-    : `/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`;
+      : null;
 
   const inhalt = (
     <>
-      <span className="spiel__fuss">
-        <span>{datum}{s.zeit ? ` · ${s.zeit}` : ''}</span>
-        {s.live ? (
-          <span className="app-badge app-badge--live"><span className="punkt" /> Läuft</span>
-        ) : s.beendet ? (
-          <span>Beendet</span>
-        ) : (
-          <span>Anpfiff {s.zeit ?? 'offen'}</span>
-        )}
+      <span className="spiel-zeile__team spiel-zeile__team--heim">
+        {s.heim.logo && <img src={s.heim.logo} alt="" className="spiel-zeile__wappen" loading="lazy" />}
+        <span className="spiel-zeile__kurz">{s.heim.kurz || s.heim.name}</span>
+        <span className="spiel-zeile__name">{s.heim.name}</span>
       </span>
-
-      <span className="spiel__seite spiel__seite--rechts">
-        <span className="spiel__name">{s.heim.name}</span>
-        {s.heim.logo ? (
-          <img src={s.heim.logo} alt="" className="spiel__wappen" loading="lazy" />
-        ) : (
-          <span className="spiel__wappen" style={{ background: 'var(--surface-2)', borderRadius: 6 }} />
-        )}
+      {/*
+       * Die mittlere Spalte trägt beides: das Ergebnis, sobald es eins gibt,
+       * sonst die Anstoßzeit. Vorher stand die Uhrzeit zweimal in der Zeile und
+       * bei jedem kommenden Spiel ein Platzhalter-„–:–".
+       */}
+      <span className={`spiel-zeile__stand${s.live ? ' is-live' : ''}${hatErgebnis ? '' : ' is-offen'}`}>
+        {hatErgebnis ? `${s.heimTore}:${s.gastTore}` : (s.zeit ?? '–')}
       </span>
-
-      <span
-        className={`spiel__stand${s.live ? ' spiel__stand--live' : hatErgebnis ? '' : ' spiel__stand--offen'}`}
-      >
-        {hatErgebnis ? `${s.heimTore}:${s.gastTore}` : s.zeit ?? '–:–'}
+      <span className="spiel-zeile__team">
+        <span className="spiel-zeile__kurz">{s.gast.kurz || s.gast.name}</span>
+        <span className="spiel-zeile__name">{s.gast.name}</span>
+        {s.gast.logo && <img src={s.gast.logo} alt="" className="spiel-zeile__wappen" loading="lazy" />}
       </span>
-
-      <span className="spiel__seite">
-        {s.gast.logo ? (
-          <img src={s.gast.logo} alt="" className="spiel__wappen" loading="lazy" />
-        ) : (
-          <span className="spiel__wappen" style={{ background: 'var(--surface-2)', borderRadius: 6 }} />
-        )}
-        <span className="spiel__name">{s.gast.name}</span>
+      <span className={`spiel-zeile__status${s.live ? ' is-live' : ''}`}>
+        {s.live ? 'Live' : s.beendet ? 'Ende' : <ArrowRight size={13} />}
       </span>
     </>
   );
 
-  if (!ziel) {
-    return <div className="spiel spiel--stumm">{inhalt}</div>;
-  }
-
-  return (
-    <Link to={ziel} className="spiel" style={{ borderTop: '1px solid var(--line)' }}>
-      {inhalt}
-    </Link>
-  );
+  if (!ziel) return <div className="spiel-zeile spiel-zeile--stumm">{inhalt}</div>;
+  return <Link to={ziel} className="spiel-zeile">{inhalt}</Link>;
 }
 
-/** Datum mit Wochentag: „Samstag, 22. November". */
-function formatLang(iso: string): string {
+/** Datum mit Wochentag: „Samstag, 13. Dezember". */
+function formatTag(iso: string): string {
   const d = new Date(`${iso}T12:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
+  const heute = new Date();
+  const gestern = new Date(Date.now() - 86_400_000);
+  if (d.toDateString() === heute.toDateString()) return 'Heute';
+  if (d.toDateString() === gestern.toDateString()) return 'Gestern';
   return d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long' });
-}
-
-function formatKurz(iso: string): string {
-  const d = new Date(`${iso}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('de-DE', { day: '2-digit', month: 'short' });
 }

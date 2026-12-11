@@ -549,6 +549,15 @@ app.get('/api/:liga/spiele', (req, res) => {
   if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
   const nurLive = String(req.query.live ?? '') === '1';
   const verein = String(req.query.verein ?? '').toLowerCase();
+  /*
+   * Sparabfrage: die App schickt den zuletzt gesehenen Stand mit. Solange der
+   * Cache nicht neuer ist, bleibt die Antwort ein Zweizeiler statt des ganzen
+   * Saisonplans. Der Client behält seine Liste und fragt in 20 s erneut.
+   */
+  const seit = Number(req.query.seit ?? 0);
+  if (seit && CACHE[liga].spiele.length && CACHE[liga].spieleStand <= seit) {
+    return res.json({ spiele: [], stand: CACHE[liga].spieleStand, unveraendert: true });
+  }
   let liste = CACHE[liga].spiele;
   if (nurLive) liste = liste.filter((s) => s.live);
   if (verein) {

@@ -11,7 +11,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Radio, Shield, Users } from 'lucide-react';
 import { Countdown } from '../components/Countdown';
 import {
-  api, LIGA_LABEL, type ClubInfo, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile,
+  api, LIGA_LABEL, type ClubInfo, type Konto, type News, type Spiel, type TabellenZeile,
 } from '../lib/api';
 import { clubIdFuer } from '../lib/api';
 import { letzteSpiele } from '../lib/spiele';
@@ -77,9 +77,18 @@ export default function StartPage({ konto }: { konto: Konto }) {
       });
     }, 20_000);
 
-    return () => { ab = true; window.clearInterval(takt); };
-  }, [konto.liga, verein, laden, versuch]);
+    /* Zurück aus dem Hintergrund sofort nachsehen (installierte App). */
+    const beiSichtbar = () => {
+      if (document.visibilityState === 'visible') void laden().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', beiSichtbar);
 
+    return () => {
+      ab = true;
+      window.clearInterval(takt);
+      document.removeEventListener('visibilitychange', beiSichtbar);
+    };
+  }, [konto.liga, verein, laden, versuch]);
   const heute = new Date().toISOString().slice(0, 10);
   const zeile = tabelle.find((z) => {
     const n = z.team.toLowerCase();
@@ -111,16 +120,12 @@ export default function StartPage({ konto }: { konto: Konto }) {
   }, 0);
 
   const kader = club?.kader;
-  const anzahlSpieler = kader
-    ? kader.torhueter.length + kader.verteidiger.length + kader.stuermer.length
-    : 0;
-  const durchschnittsalter = kader
-    ? (() => {
-        const alle = [...kader.torhueter, ...kader.verteidiger, ...kader.stuermer].filter((s) => s.alter);
-        if (!alle.length) return null;
-        return Math.round((alle.reduce((a, s) => a + (s.alter ?? 0), 0) / alle.length) * 10) / 10;
-      })()
-    : null;
+  const kaderZahl = {
+    torhueter: kader?.torhueter.length ?? 0,
+    verteidiger: kader?.verteidiger.length ?? 0,
+    stuermer: kader?.stuermer.length ?? 0,
+  };
+  const anzahlSpieler = kaderZahl.torhueter + kaderZahl.verteidiger + kaderZahl.stuermer;
 
   if (fehler && !laedt) {
     return (
@@ -181,9 +186,12 @@ export default function StartPage({ konto }: { konto: Konto }) {
         </div>
 
         <div className="held__zahl">
-          <span className="held__zahlwert">{zeile ? zeile.rang : '–'}</span>
+          <span className="held__zahlblock">
+            <span className="held__label">Platz</span>
+            <span className="held__zahlwert">{zeile ? zeile.rang : '–'}</span>
+          </span>
           <span className="held__zahlbei">
-            {zeile ? `von ${tabelle.length} · ${zeile.punkte} Punkte` : 'Platz'}
+            {zeile ? `von ${tabelle.length} Vereinen` : 'Tabellenstand fehlt'}
           </span>
           {form.length > 0 && (
             <span className="form-pillen" style={{ marginLeft: 'auto', paddingBottom: 8 }} aria-label="Form der letzten fünf Spiele">
@@ -269,9 +277,10 @@ export default function StartPage({ konto }: { konto: Konto }) {
         )}
       </section>
 
-      {/* Kennzahlen */}
+      {/* Kennzahlen: drei, nicht vier. Das Durchschnittsalter war eine Zahl
+          ohne Handlung — es sagt nichts über die nächste Partie. */}
       <section className="app-section" aria-label="Kennzahlen">
-        <div className="stat-row">
+        <div className="stat-row stat-row--3">
           <div className="stat">
             <p className="stat__value">{zeile?.punkte ?? '–'}</p>
             <p className="stat__label">Punkte</p>
@@ -295,10 +304,6 @@ export default function StartPage({ konto }: { konto: Konto }) {
           <div className="stat">
             <p className="stat__value">{siege}</p>
             <p className="stat__label">Siege</p>
-          </div>
-          <div className="stat">
-            <p className="stat__value">{durchschnittsalter ?? '–'}</p>
-            <p className="stat__label">Ø Alter Kader</p>
           </div>
         </div>
       </section>
@@ -330,10 +335,14 @@ export default function StartPage({ konto }: { konto: Konto }) {
                     <span className="app-list__title">
                       {heim ? 'gegen' : 'bei'} {heim ? s.gast.name : s.heim.name}
                     </span>
-                    <span className="app-list__hint">{heim ? 'Heimspiel' : 'Auswärts'}</span>
+                    {/* Paarung in Spielrichtung — „2:7" allein sagt nicht,
+                        wer die sieben Tore gemacht hat. */}
+                    <span className="app-list__hint">
+                      {s.heim.kurz} – {s.gast.kurz} · {heim ? 'Heimspiel' : 'Auswärts'}
+                    </span>
                   </span>
-                  <span className="mono-zahl" style={{ fontWeight: 620 }}>
-                    {eigTore}:{gegTore}
+                  <span className="spiel-ergebnis">
+                    <span className="spiel-ergebnis__zahl">{s.heimTore ?? '–'}:{s.gastTore ?? '–'}</span>
                   </span>
                   <span className={gewonnen ? 'app-badge app-badge--ok' : 'app-badge app-badge--danger'}>
                     {gewonnen ? 'S' : 'N'}
@@ -350,17 +359,26 @@ export default function StartPage({ konto }: { konto: Konto }) {
         )}
       </section>
 
-      {/* Kader */}
+      {/* Kader: Zahlen statt 25 Zeilen. Die Startseite ist ein Überblick; wer
+          Namen sucht, geht in den Verein. Vorher standen hier alle Spieler und
+          schoben die Meldungen zwei Bildschirme nach unten. */}
       {kader && anzahlSpieler > 0 && (
         <section className="app-section">
           <div className="app-section__head">
             <h2 className="app-section__title"><Users size={17} /> Kader</h2>
-            <span className="app-section__note">{anzahlSpieler} Spieler</span>
+            <Link
+              to={`/verein/${encodeURIComponent(konto.verein_name)}`}
+              className="app-section__note"
+              style={{ textDecoration: 'none' }}
+            >
+              Kader ansehen →
+            </Link>
           </div>
-          <div className="app-grid app-grid--3">
-            <KaderBlock titel="Torhüter" spieler={kader.torhueter} von="/" />
-            <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} von="/" />
-            <KaderBlock titel="Stürmer" spieler={kader.stuermer} von="/" />
+          <div className="kader-kurz">
+            <span><b>{kaderZahl.torhueter}</b> Torhüter</span>
+            <span><b>{kaderZahl.verteidiger}</b> Verteidiger</span>
+            <span><b>{kaderZahl.stuermer}</b> Stürmer</span>
+            <span><b>{anzahlSpieler}</b> Spieler</span>
           </div>
         </section>
       )}
@@ -404,68 +422,6 @@ export default function StartPage({ konto }: { konto: Konto }) {
           </div>
         )}
       </section>
-    </div>
-  );
-}
-
-/** Eine Kadergruppe als Karte. */
-function KaderBlock({ titel, spieler, von }: { titel: string; spieler: KaderSpieler[]; von: string }) {
-  if (!spieler.length) return null;
-  return (
-    <div className="app-card">
-      <div className="app-card__head" style={{ marginBottom: 8 }}>
-        <span className="app-card__title">{titel}</span>
-        <span className="app-badge" style={{ marginLeft: 'auto' }}>{spieler.length}</span>
-      </div>
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-        {[...spieler].sort((a, b) => Number(a.nummer) - Number(b.nummer)).map((s) => {
-          const inhalt = (
-            <>
-              {s.bild ? (
-                <img
-                  src={s.bild}
-                  alt=""
-                  loading="lazy"
-                  style={{
-                    width: 26, height: 26, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top',
-                    background: 'var(--surface-2)', flex: 'none',
-                  }}
-                />
-              ) : (
-                <span
-                  style={{
-                    display: 'grid', placeItems: 'center', width: 26, height: 26, borderRadius: '50%',
-                    background: 'var(--surface-2)', color: 'var(--muted)', fontSize: 9, fontWeight: 600, flex: 'none',
-                  }}
-                >
-                  {s.name.split(/\s+/).slice(0, 2).map((t) => t[0]).join('')}
-                </span>
-              )}
-              <span className="mono-zahl leise" style={{ width: 18, flex: 'none', fontSize: 12 }}>{s.nummer}</span>
-              <span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>
-                {s.name}
-              </span>
-              {s.alter ? <span className="leise klein mono-zahl">{s.alter}</span> : null}
-            </>
-          );
-
-          return (
-            <li key={`${s.nummer}-${s.name}`} style={{ borderTop: '1px solid var(--line)' }}>
-              {s.slug ? (
-                <Link
-                  to={`/spieler/${s.slug}`}
-                  state={{ von }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', color: 'inherit', textDecoration: 'none' }}
-                >
-                  {inhalt}
-                </Link>
-              ) : (
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0' }}>{inhalt}</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }

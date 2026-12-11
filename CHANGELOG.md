@@ -6,6 +6,24 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.1.0] — 11.12.2026
+
+### Geändert
+- Spielplan vollständig: DEL und NHL liefern die ganze Saison statt eines
+  Monats beziehungsweise zweier Tage (DEL 69 → 364 Partien, NHL 17 → 585).
+- Spiele-Ansicht neu gebaut: Tagesblöcke statt einer Karte je Spieltag, drei
+  Ansichten (Kommend / Ergebnisse / Saison), ein Vereinsfilter statt zwei.
+- Startseite: Tabellenplatz mit Beschriftung, drei statt vier Kennzahlen, Kader
+  als Überblick mit Verweis in den Verein, Ergebnisse in Spielrichtung.
+- Polling mit `?seit=<stand>`: unveränderte Antworten sind ein Zweizeiler statt
+  des ganzen Saisonplans. Zusätzlich wird beim Zurückkehren in die App sofort
+  nachgeladen.
+
+### Behoben
+- Reiterleiste schnitt „Vergangen" ab, der Reiter war nicht antippbar.
+- NHL-Spiele erschienen nie: sie tragen keinen Spieltag, die Ansicht verwarf sie.
+- Uhrzeit stand doppelt in jeder Spielzeile, Teamnamen brachen mitten im Wort.
+
 ## [2.0.3] — 11.12.2026
 
 ### Behoben

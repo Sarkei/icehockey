@@ -532,10 +532,46 @@ export async function delTabelle(): Promise<TabellenZeile[]> {
   return zeilen;
 }
 
-export async function delSpiele(): Promise<Spiel[]> {
-  const html = await holeHtml(`${DEL}/spiele`);
+/**
+ * Ein Monat des DEL-Spielplans als Slugs, in Saison-Reihenfolge.
+ *
+ * penny-del.org zeigt immer nur einen Monat (`/spiele/monat/<slug>`). Vorher
+ * wurde die Startseite gelesen — und die zeigt den laufenden Monat. Deshalb
+ * standen in der App nie mehr als die vier Wochen um heute herum. Jetzt wird
+ * jeder Monat einmal geholt und zwischengespeichert; nur der laufende Monat
+ * verfällt schnell, abgeschlossene Monate ändern sich nicht mehr.
+ */
+const DEL_MONATE = ['august', 'september', 'oktober', 'november', 'dezember', 'januar', 'februar', 'maerz', 'april'];
+const delMonatCache = new Map<string, { zeit: number; spiele: Spiel[] }>();
+
+function delAktuellerMonat(): string {
+  const monate = ['januar', 'februar', 'maerz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
+  return monate[new Date().getMonth()] ?? 'dezember';
+}
+
+/** Spielplan eines Monats. Fehlende Monate (Sommer) liefern eine leere Liste. */
+async function delMonat(slug: string): Promise<Spiel[]> {
+  const jetzt = Date.now();
+  const treffer = delMonatCache.get(slug);
+  /*
+   * Der laufende Monat ändert sich (Ergebnisse, Verlegungen), alte Monate
+   * nicht. Ein leerer Monat wird lange gemerkt, damit die Sommerlücke nicht
+   * bei jedem Takt neu abgefragt wird.
+   */
+  const ttl = slug === delAktuellerMonat() ? 3 * 60_000 : 6 * 60 * 60_000;
+  if (treffer && jetzt - treffer.zeit < ttl) return treffer.spiele;
+
+  let html = '';
+  try {
+    html = await holeHtml(`${DEL}/spiele/monat/${slug}`);
+  } catch {
+    return treffer?.spiele ?? [];
+  }
   const tab = html.match(/<table[^>]*>([\s\S]*?)<\/table>/i);
-  if (!tab) return [];
+  if (!tab) {
+    delMonatCache.set(slug, { zeit: jetzt, spiele: [] });
+    return [];
+  }
 
   const spiele: Spiel[] = [];
   for (const tr of tab[1].match(/<tr[^>]*>([\s\S]*?)<\/tr>/gi) ?? []) {
@@ -574,7 +610,21 @@ export async function delSpiele(): Promise<Spiel[]> {
       drittel: drittel.length === 3 ? drittel : undefined,
     });
   }
+  delMonatCache.set(slug, { zeit: jetzt, spiele });
   return spiele;
+}
+
+/** Ganze DEL-Saison: alle Monate, doppelte Paarungen entfernt, nach Datum sortiert. */
+export async function delSpiele(): Promise<Spiel[]> {
+  const ergebnisse = await Promise.allSettled(DEL_MONATE.map((m) => delMonat(m)));
+  const alle = new Map<string, Spiel>();
+  for (const e of ergebnisse) {
+    if (e.status !== 'fulfilled') continue;
+    for (const s of e.value) if (!alle.has(s.id)) alle.set(s.id, s);
+  }
+  return [...alle.values()].sort(
+    (a, b) => String(a.datum).localeCompare(String(b.datum)) || String(a.zeit).localeCompare(String(b.zeit)),
+  );
 }
 
 export async function delNews(limit = 12): Promise<News[]> {
@@ -684,23 +734,57 @@ export async function nhlTabelle(): Promise<TabellenZeile[]> {
   return zeilen;
 }
 
+/** Acht Wochen zurück, drei voraus — mehr braucht keine Übersicht. */
+const NHL_WOCHEN_ZURUECK = 8;
+const NHL_WOCHEN_VOR = 3;
+
 export async function nhlSpiele(): Promise<Spiel[]> {
-  // Heute und morgen — mehr braucht die Übersicht nicht.
-  const tage = [0, 1].map((i) => {
+  // Siehe nhlWoche() — hier nur noch das Zusammenführen des Fensters.
+  const wochen: string[] = [];
+  for (let i = -NHL_WOCHEN_ZURUECK; i <= NHL_WOCHEN_VOR; i++) {
     const d = new Date();
-    d.setDate(d.getDate() + i);
-    return d.toISOString().slice(0, 10);
-  });
+    d.setUTCDate(d.getUTCDate() + i * 7);
+    wochen.push(d.toISOString().slice(0, 10));
+  }
+
+  const ergebnisse = await Promise.allSettled(wochen.map((w) => nhlWoche(w)));
+  const alle = new Map<string, Spiel>();
+  for (const e of ergebnisse) {
+    if (e.status !== 'fulfilled') continue;
+    for (const s of e.value) if (!alle.has(s.id)) alle.set(s.id, s);
+  }
+  return [...alle.values()].sort(
+    (a, b) => String(a.datum).localeCompare(String(b.datum)) || String(a.zeit).localeCompare(String(b.zeit)),
+  );
+}
+
+const nhlWocheCache = new Map<string, { zeit: number; spiele: Spiel[] }>();
+
+/**
+ * Eine Woche NHL-Spielplan (die Schnittstelle liefert immer sieben Tage ab
+ * `<start>`). Die laufende Woche verfällt nach einer Minute, alte Wochen nach
+ * einer Stunde — abgeschlossene Partien ändern sich nicht mehr.
+ */
+async function nhlWoche(start: string): Promise<Spiel[]> {
+  const jetzt = Date.now();
+  const treffer = nhlWocheCache.get(start);
+  const ende = new Date(`${start}T00:00:00Z`);
+  ende.setUTCDate(ende.getUTCDate() + 6);
+  const heute = new Date().toISOString().slice(0, 10);
+  const laufend = heute >= start && heute <= ende.toISOString().slice(0, 10);
+  const ttl = laufend ? 60_000 : 60 * 60_000;
+  if (treffer && jetzt - treffer.zeit < ttl) return treffer.spiele;
 
   const spiele: Spiel[] = [];
-  for (const tag of tage) {
-    try {
-      const res = await fetch(`${NHL}/v1/score/${tag}`, {
-        headers: { 'User-Agent': UA, Accept: 'application/json' },
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!res.ok) continue;
-      const d = (await res.json()) as {
+  try {
+    const res = await fetch(`${NHL}/v1/schedule/${start}`, {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return treffer?.spiele ?? [];
+    const d = (await res.json()) as {
+      gameWeek?: Array<{
+        date?: string;
         games?: Array<{
           id?: number;
           gameState?: string;
@@ -708,16 +792,17 @@ export async function nhlSpiele(): Promise<Spiel[]> {
           homeTeam?: { abbrev?: string; commonName?: NhlTeam; score?: number };
           awayTeam?: { abbrev?: string; commonName?: NhlTeam; score?: number };
         }>;
-      };
-      for (const g of d.games ?? []) {
+      }>;
+    };
+    for (const tag of d.gameWeek ?? []) {
+      const datum = tag.date ?? start;
+      for (const g of tag.games ?? []) {
         const heimAbk = g.homeTeam?.abbrev ?? '';
         const gastAbk = g.awayTeam?.abbrev ?? '';
         const zustand = String(g.gameState ?? '');
-        const beendet = /OFF|FINAL/i.test(zustand);
-        const live = /LIVE|CRIT/i.test(zustand);
         spiele.push({
-          id: `nhl_${g.id ?? `${tag}_${heimAbk}`}`,
-          datum: tag,
+          id: `nhl_${g.id ?? `${datum}_${heimAbk}`}`,
+          datum,
           zeit: g.startTimeUTC
             ? new Date(g.startTimeUTC).toLocaleTimeString('de-DE', {
                 hour: '2-digit',
@@ -737,15 +822,16 @@ export async function nhlSpiele(): Promise<Spiel[]> {
           },
           heimTore: g.homeTeam?.score ?? null,
           gastTore: g.awayTeam?.score ?? null,
-          live,
-          beendet,
+          live: /LIVE|CRIT/i.test(zustand),
+          beendet: /OFF|FINAL/i.test(zustand),
           spieltag: null,
         });
       }
-    } catch {
-      /* nächster Tag */
     }
+  } catch {
+    return treffer?.spiele ?? [];
   }
+  nhlWocheCache.set(start, { zeit: jetzt, spiele });
   return spiele;
 }
 
