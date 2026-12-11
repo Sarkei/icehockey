@@ -12,6 +12,10 @@ import android.widget.RemoteViews;
  * Grund: Ein echter Live-Stand lässt sich nicht auf Zuruf herstellen — ohne
  * diese Probe könnte man die Meldung erst am Spieltag sehen. Start über
  * `adb shell am start -n com.sarkei.eishockey/.widget.LiveProbe -e art live`.
+ *
+ * Arten: `live` (Widget + Meldung während der Partie), `vor` (Countdown),
+ * `tabelle`, `leer`, `spiel-live` (Live-Ansicht mit Torschüssen),
+ * `spiel-live-ohne` (dasselbe ohne Schüsse, wie bei del-2.org live).
  */
 public class LiveProbe extends Activity {
 
@@ -67,6 +71,41 @@ public class LiveProbe extends Activity {
                 + "}";
     }
 
+    /**
+     * Live-Ansicht des Spiel-Widgets mit erfundenen, aber plausiblen Werten.
+     *
+     * Die Wappen sind echt (Holema-Adressen) — nur so lässt sich prüfen, ob
+     * Bitmap, Namen und Stand nebeneinander passen. `ohne` blendet die
+     * Torschüsse aus, wie es bei del-2.org während der Partie der Fall ist.
+     */
+    static String liveStand(boolean mitSchuessen) {
+        long jetzt = System.currentTimeMillis();
+        return "{"
+                + "\"verbunden\":true,"
+                + "\"verein\":{\"name\":\"Starbulls Rosenheim\",\"kurz\":\"SBR\"},"
+                + "\"liga\":\"del2\","
+                + "\"live\":{"
+                + "\"spielId\":\"8626\","
+                + "\"heim\":\"EPC\",\"gast\":\"SBR\","
+                + "\"heimName\":\"Eispiraten Crimmitschau\",\"gastName\":\"Starbulls Rosenheim\","
+                + "\"heimLogo\":\"https://assets.holema.de/core/image/G42DOMC7GEYDAX27MQ4GEMLGMY\","
+                + "\"gastLogo\":\"https://assets.holema.de/core/image/G42TKMC7GEYDAX27MQZDEYTBHA\","
+                + "\"heimTore\":1,\"gastTore\":2,"
+                + "\"drittel\":2,"
+                + "\"uhrSekunden\":754,"
+                + "\"dauerSekunden\":1200,"
+                + "\"abgerufen\":\"" + iso(jetzt) + "\","
+                + (mitSchuessen
+                    ? "\"schuesseHeim\":18,\"schuesseGast\":14,"
+                    : "\"schuesseHeim\":null,\"schuesseGast\":null,")
+                + "\"beginn\":\"" + iso(jetzt - 38 * 60_000L) + "\","
+                + "\"spieltag\":37,\"zuhause\":false},"
+                + "\"tabelle\":{\"platz\":3,\"teams\":14,\"punkte\":40,\"spitze\":53,"
+                + "\"bilanz\":{\"siege\":14,\"niederlagen\":10,\"gesamt\":24},"
+                + "\"form\":[\"S\",\"S\",\"N\",\"S\",\"N\"]}"
+                + "}";
+    }
+
     static String stand(String art) {
         long jetzt = System.currentTimeMillis();
         String beginn = iso(art.equals("vor") ? jetzt + 43 * 60_000L : jetzt - 38 * 60_000L);
@@ -112,6 +151,26 @@ public class LiveProbe extends Activity {
             wurzel.addView(v, new LinearLayout.LayoutParams(
                     (int) (340 * dichte), (int) (520 * dichte)));
             setContentView(wurzel);
+            return;
+        }
+
+        if (art.startsWith("spiel-live")) {
+            final Stand live = Stand.ausJson(liveStand(!art.endsWith("ohne")));
+            setContentView(wurzel);
+            /* Wappen erst holen, dann zeichnen: RemoteViews kann keine URL laden. */
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    WidgetBilder.vorladen(LiveProbe.this, live);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            wurzel.removeAllViews();
+                            wurzel.addView(SpielWidget.baue(LiveProbe.this, live).apply(LiveProbe.this, null));
+                        }
+                    });
+                }
+            }, "probe-wappen").start();
             return;
         }
 
