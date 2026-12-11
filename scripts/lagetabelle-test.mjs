@@ -5,7 +5,7 @@
  * das Spieltag-Fenster — die vier Dinge, an denen App und Widget
  * auseinanderlaufen könnten.
  */
-import { tabelleMitLage, spieltagFenster } from '../tmp/lagetabelle.mjs';
+import { tabelleMitLage, spieltagFenster, zoneFuer } from '../tmp/lagetabelle.mjs';
 
 let fehler = 0;
 function pruefe(name, ok, zusatz = '') {
@@ -100,6 +100,25 @@ const morgen = spiel('AAA', 'BBB', null, null, false, false, '2026-12-12', '19:3
 pruefe('nur morgen ein Spiel: Fenster zu', spieltagFenster([morgen], jetzt, false) === false);
 
 pruefe('laufende Partie hält das Fenster offen, auch nach Mitternacht', spieltagFenster([], jetzt, true) === true);
+
+/* ------------------------------------------------------------------- Zonen */
+
+/*
+ * Die Einteilung hing bisher nur im Frontend — das Widget hätte sie zweitens
+ * nachbauen müssen. Geprüft wird die Grenze jeder Zone und dass DEL/NHL keine
+ * Markierung bekommen.
+ */
+pruefe('Zone: Platz 1 ist Heimrecht', zoneFuer(1, 14, 'del2') === 'heimrecht');
+pruefe('Zone: Platz 4 ist Heimrecht', zoneFuer(4, 14, 'del2') === 'heimrecht');
+pruefe('Zone: Platz 5 ist Playoffs', zoneFuer(5, 14, 'del2') === 'playoffs');
+pruefe('Zone: Platz 6 ist Playoffs', zoneFuer(6, 14, 'del2') === 'playoffs');
+pruefe('Zone: Platz 7 ist Pre-Playoff', zoneFuer(7, 14, 'del2') === 'pre');
+pruefe('Zone: Platz 10 ist Pre-Playoff', zoneFuer(10, 14, 'del2') === 'pre');
+pruefe('Zone: Platz 11 ist Playdown', zoneFuer(11, 14, 'del2') === 'playdown');
+pruefe('Zone: Platz 14 ist Playdown', zoneFuer(14, 14, 'del2') === 'playdown');
+pruefe('Zone: kein Rang, keine Zone', zoneFuer(0, 14, 'del2') === null);
+pruefe('Zone: DEL bekommt keine Markierung', zoneFuer(3, 14, 'del') === null);
+pruefe('Zone: NHL bekommt keine Markierung', zoneFuer(3, 32, 'nhl') === null);
 
 console.log(fehler === 0 ? '\nAlle Prüfungen grün' : `\n${fehler} Prüfungen fehlgeschlagen`);
 process.exit(fehler === 0 ? 0 : 1);

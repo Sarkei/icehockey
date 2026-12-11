@@ -20,15 +20,22 @@
     android:paddingStart="14dp"
     android:paddingEnd="12dp">
 
+    <!--
+        Rang mit Saisonzone: 1–4 Playoffs mit Heimrecht (gefüllt), 5–6 Playoffs
+        (Ring), 7–10 Pre-Playoffs (bernstein), 11–14 Playdowns (rot). Das
+        Abzeichen sitzt auf dem Rang, damit die Zeile keine Spalte verliert —
+        die App-Tabelle markiert dieselbe Stelle.
+    -->
     <TextView
         android:id="@+id/w_z_rang"
-        android:layout_width="24dp"
-        android:layout_height="wrap_content"
+        android:layout_width="22dp"
+        android:layout_height="18dp"
         android:fontFeatureSettings="tnum"
+        android:gravity="center"
         android:includeFontPadding="false"
         android:maxLines="1"
         android:textColor="@color/widget_leise"
-        android:textSize="12sp" />
+        android:textSize="11sp" />
 
     <LinearLayout
         android:layout_width="0dp"

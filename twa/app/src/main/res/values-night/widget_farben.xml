@@ -34,4 +34,15 @@
     <color name="widget_marke_gleich">#4C6573</color>
     <color name="widget_gruen_text">#5BD69B</color>
     <color name="widget_zeile_eigen">#1F58CBF2</color>
+    <!-- Saisonzonen der DEL2 am Rang — dieselben Rollen wie im hellen Thema. -->
+    <color name="widget_zone_heimrecht">#5CB98D</color>
+    <color name="widget_zone_heimrecht_tinte">#08150F</color>
+    <color name="widget_zone_playoffs_weich">#1F5CB98D</color>
+    <color name="widget_zone_playoffs_text">#8BE0BB</color>
+    <color name="widget_zone_playoffs_rand">#735CB98D</color>
+    <color name="widget_zone_pre_weich">#24F2C36B</color>
+    <color name="widget_zone_pre_text">#F2C36B</color>
+    <color name="widget_zone_pre_rand">#73F2C36B</color>
+    <color name="widget_zone_playdown_weich">#26FF8A7A</color>
+    <color name="widget_zone_playdown_text">#FF9C8E</color>
 </resources>

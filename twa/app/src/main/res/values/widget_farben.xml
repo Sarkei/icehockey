@@ -33,4 +33,20 @@
     <color name="widget_marke_gleich">#4A6373</color>
     <color name="widget_gruen_text">#0B6E3F</color>
     <color name="widget_zeile_eigen">#120B6A8C</color>
+    <!--
+        Saisonzonen der DEL2 am Rang: 1–4 gefüllt (Playoffs mit Heimrecht),
+        5–6 weich mit Ring (Playoffs), 7–10 bernstein (Pre-Playoffs),
+        11–14 rot hinterlegt (Playdowns). Die Töne sind die der App-Tabelle,
+        damit Kontrolle und Widget dieselbe Sprache sprechen.
+    -->
+    <color name="widget_zone_heimrecht">#2F7D5A</color>
+    <color name="widget_zone_heimrecht_tinte">#FFFFFF</color>
+    <color name="widget_zone_playoffs_weich">#E6F1EB</color>
+    <color name="widget_zone_playoffs_text">#276A4C</color>
+    <color name="widget_zone_playoffs_rand">#662F7D5A</color>
+    <color name="widget_zone_pre_weich">#FBF0D9</color>
+    <color name="widget_zone_pre_text">#8A5F0E</color>
+    <color name="widget_zone_pre_rand">#669A6A10</color>
+    <color name="widget_zone_playdown_weich">#FBEAE7</color>
+    <color name="widget_zone_playdown_text">#B23A2A</color>
 </resources>

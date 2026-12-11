@@ -14,6 +14,9 @@ import { beginnAus } from './zeit.js';
 
 export type Lage = 'fuehrt' | 'zurueck' | 'gleich';
 
+/** Saisonzonen der DEL2 2026/27, wie sie del-2.org im Spielmodus nennt. */
+export type Saisonzone = 'heimrecht' | 'playoffs' | 'pre' | 'playdown';
+
 export type LiveFeld = {
   /** Spielt der Verein gerade? */
   live: boolean;
@@ -42,6 +45,26 @@ function lage(eigen: number, gegner: number): Lage {
   if (eigen > gegner) return 'fuehrt';
   if (eigen < gegner) return 'zurueck';
   return 'gleich';
+}
+
+/**
+ * Zone aus dem Tabellenplatz — die Einteilung steht hier einmal, weil App und
+ * Widget dieselben Markierungen tragen. Sie hängt am *angezeigten* Rang, also
+ * im Live-Fenster am live gerechneten Platz, nicht am Tabellenstand von heute
+ * früh.
+ *
+ * DEL2 2026/27: 1–4 Playoffs mit Heimrecht, 5–6 Playoffs, 7–10 Pre-Playoffs,
+ * 11–14 Playdowns. DEL und NHL spielen ein anderes Format — dort bleibt die
+ * Markierung weg, statt eine fremde Zonenlogik zu behaupten.
+ */
+export function zoneFuer(rang: number, gesamt: number, liga: string): Saisonzone | null {
+  if (liga !== 'del2') return null;
+  if (!Number.isFinite(rang) || rang <= 0) return null;
+  if (rang <= 4) return 'heimrecht';
+  if (rang <= 6) return 'playoffs';
+  if (rang <= 10) return 'pre';
+  if (rang <= gesamt) return 'playdown';
+  return null;
 }
 
 /** Stand und Lage je Verein aus den laufenden Partien. */

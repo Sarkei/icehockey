@@ -24,6 +24,8 @@ export type TabellenZeile = {
   lage?: 'fuehrt' | 'zurueck' | 'gleich' | null;
   /** Punkte, die die laufende Partie gerade einbringt (0 oder 3). */
   zuwachs?: number;
+  /** Saisonzone (nur DEL2) — kommt aus derselben Regel wie das Widget. */
+  zone?: 'heimrecht' | 'playoffs' | 'pre' | 'playdown' | null;
 };
 
 export type Spiel = {

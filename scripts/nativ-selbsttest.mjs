@@ -167,6 +167,50 @@ if (wurzelRand && /padding(Start|Left|End|Right)/.test(wurzelRand[0])) {
   geprueft.push('Widget: Wurzel ohne seitlichen Rand');
 }
 
+/*
+ * Saisonzonen am Rang: dieselben vier Zonen wie in der App-Tabelle. Die
+ * Zuordnung Platz → Zone steht serverseitig in `lagetabelle.ts`; hier wird
+ * geprüft, dass das Widget sie überhaupt annimmt und die Zeichnungen sowie
+ * Farben in beiden Themen vorhanden sind.
+ */
+enthaelt(
+  'Widget: Rang trägt die Saisonzone',
+  gross,
+  'zone',
+  'widget_zone_heimrecht',
+  'widget_zone_playoffs',
+  'widget_zone_pre',
+  'widget_zone_playdown',
+);
+
+const standQuelle = lies(NATIV, 'java/com/sarkei/eishockey/widget/Stand.java');
+enthaelt('Daten: Zone wird gelesen und geprüft', standQuelle, 'zoneName', '"playdown"', 'eine.zone');
+
+const zoneZeichnungen = [
+  'widget_zone_heimrecht.xml',
+  'widget_zone_playoffs.xml',
+  'widget_zone_pre.xml',
+  'widget_zone_playdown.xml',
+];
+for (const datei of zoneZeichnungen) {
+  const inhalt = lies(NATIV, 'res/drawable', datei);
+  if (!inhalt.includes('<shape')) fehler.push(`Zone: ${datei} ist keine Zeichnung`);
+  else geprueft.push(`Zone: ${datei} vorhanden`);
+}
+
+for (const thema of ['values', 'values-night']) {
+  enthaelt(
+    `Zone: Farben im Thema ${thema}`,
+    lies(NATIV, 'res', thema, 'widget_farben.xml'),
+    'widget_zone_heimrecht',
+    'widget_zone_playoffs_weich',
+    'widget_zone_pre_weich',
+    'widget_zone_playdown_weich',
+  );
+}
+
+enthaelt('Layout: Rang trägt das Abzeichen zentriert', zeileLayout, 'w_z_rang', 'android:gravity="center"');
+
 const grossInfo = lies(NATIV, 'res/xml/widget_live_tabelle_info.xml');
 enthaelt(
   'Anbieter: senkrecht mitwachsend, mit eigener Vorschau',

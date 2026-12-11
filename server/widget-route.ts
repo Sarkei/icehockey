@@ -18,7 +18,7 @@ import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import { pool, requireKonto, type KontoRequest } from './konten.js';
 import { type Liga, type Spiel, type TabellenZeile } from './ligen.js';
-import { tabelleMitLage } from './lagetabelle.js';
+import { tabelleMitLage, zoneFuer } from './lagetabelle.js';
 import { beginnAus } from './zeit.js';
 import { ladeLiveStand } from './livestand.js';
 import { wappenUrl } from './wappen.js';
@@ -288,8 +288,9 @@ export async function statusAntwort(
         z.kurz && z.team.endsWith(z.kurz) ? z.team.slice(0, -z.kurz.length).trim() : z.team;
       const info = liveStand.get(z.kurz);
       const livePunkte = z.livePunkte ?? z.punkte;
+      const rang = z.liveRang || z.rang;
       return {
-        rang: z.liveRang || z.rang,
+        rang,
         team: ohneKuerzel || z.team,
         kurz: z.kurz,
         spiele: z.spiele,
@@ -299,6 +300,8 @@ export async function statusAntwort(
         lage: info?.lage ?? null,
         live: Boolean(info),
         stand: info?.stand ?? null,
+        /* Saisonzone für die Markierung am Rang — dieselbe Regel wie in der App. */
+        zone: zoneFuer(rang, tabelle.length, liga),
         eigen:
           z.team.toLowerCase().includes(verein.toLowerCase()) ||
           (kurz !== '' && z.kurz.toLowerCase() === kurz.toLowerCase()),

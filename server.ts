@@ -38,7 +38,7 @@ import { kalenderRouter } from './server/kalender-route';
 import { widgetRouter, initWidgets } from './server/widget-route';
 import { ladeLiveStand } from './server/livestand';
 import { minutenBisAnpfiff } from './server/zeit';
-import { tabelleMitLage } from './server/lagetabelle';
+import { tabelleMitLage, zoneFuer } from './server/lagetabelle';
 import { setzeArchivPool, initKalenderArchiv, archiviereSpiele } from './server/kalender-archiv';
 
 /** Versand an ein Konto in der Form, die `benachrichtige` erwartet. */
@@ -544,6 +544,7 @@ app.get('/api/:liga/tabelle', (req, res) => {
    */
   const mitWappen = quelle.map((z) => {
     const feld = lage.felder.get(z.kurz);
+    const liveRang = (z as { liveRang?: number }).liveRang ?? 0;
     return {
       ...z,
       logo: wappenUrl((z as { team?: string }).team ?? '') ?? (z as { logo?: string }).logo ?? null,
@@ -551,6 +552,8 @@ app.get('/api/:liga/tabelle', (req, res) => {
       stand: feld?.live ? feld.stand : null,
       lage: feld?.lage ?? null,
       zuwachs: feld?.zuwachs ?? 0,
+      /* Saisonzone der DEL2 — dieselbe Regel wie im Widget (`lagetabelle.ts`). */
+      zone: zoneFuer(liveRang || z.rang, quelle.length, liga),
     };
   });
 

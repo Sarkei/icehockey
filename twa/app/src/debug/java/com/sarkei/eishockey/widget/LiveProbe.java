@@ -21,6 +21,20 @@ import android.widget.RemoteViews;
  */
 public class LiveProbe extends Activity {
 
+    /** Saisonzone wie sie der Server liefert — 14 Zeilen, also 4/2/4/4. */
+    static String zone(int i) {
+        if (i < 4) {
+            return "heimrecht";
+        }
+        if (i < 6) {
+            return "playoffs";
+        }
+        if (i < 10) {
+            return "pre";
+        }
+        return "playdown";
+    }
+
     static String iso(long millis) {
         java.text.SimpleDateFormat f =
                 new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
@@ -65,6 +79,7 @@ public class LiveProbe extends Activity {
                     .append("\"stand\":")
                     .append(spielt ? (i == 2 ? "\"2:1\"" : "\"1:1\"") : "null")
                     .append(',')
+                    .append("\"zone\":\"").append(zone(i)).append("\",")
                     .append("\"eigen\":").append(i == 2)
                     .append('}');
         }

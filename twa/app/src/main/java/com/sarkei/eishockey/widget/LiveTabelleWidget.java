@@ -34,6 +34,12 @@ public class LiveTabelleWidget extends AppWidgetProvider {
     private static final String LAGE_ZURUECK = "zurueck";
     private static final String LAGE_GLEICH = "gleich";
 
+    /** Saisonzonen der DEL2 — Werte kommen aus `lagetabelle.ts`. */
+    private static final String ZONE_HEIMRECHT = "heimrecht";
+    private static final String ZONE_PLAYOFFS = "playoffs";
+    private static final String ZONE_PRE = "pre";
+    private static final String ZONE_PLAYDOWN = "playdown";
+
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         WidgetAktualisierer.zeichne(context, Stand.ausJson(WidgetDaten.statusJson(context)));
@@ -161,6 +167,32 @@ public class LiveTabelleWidget extends AppWidgetProvider {
             r.setInt(R.id.w_z_wurzel, "setBackgroundColor", c.getColor(R.color.widget_zeile_eigen));
             r.setInt(R.id.w_z_rang, "setTextColor", c.getColor(R.color.widget_glut_text));
             r.setInt(R.id.w_z_name, "setTextColor", c.getColor(R.color.widget_tinte));
+        }
+
+        /*
+         * Saisonzone am Rang — dieselbe Einteilung wie in der App-Tabelle
+         * (Plätze 1–4 gefüllt, 5–6 mit Ring, 7–10 bernstein, 11–14 rot).
+         * Zuletzt gesetzt, damit die Tinte des Abzeichens auch auf der eigenen
+         * Zeile lesbar bleibt.
+         */
+        int abzeichen = 0;
+        int tinte = 0;
+        if (ZONE_HEIMRECHT.equals(z.zone)) {
+            abzeichen = R.drawable.widget_zone_heimrecht;
+            tinte = R.color.widget_zone_heimrecht_tinte;
+        } else if (ZONE_PLAYOFFS.equals(z.zone)) {
+            abzeichen = R.drawable.widget_zone_playoffs;
+            tinte = R.color.widget_zone_playoffs_text;
+        } else if (ZONE_PRE.equals(z.zone)) {
+            abzeichen = R.drawable.widget_zone_pre;
+            tinte = R.color.widget_zone_pre_text;
+        } else if (ZONE_PLAYDOWN.equals(z.zone)) {
+            abzeichen = R.drawable.widget_zone_playdown;
+            tinte = R.color.widget_zone_playdown_text;
+        }
+        if (abzeichen != 0) {
+            r.setInt(R.id.w_z_rang, "setBackgroundResource", abzeichen);
+            r.setInt(R.id.w_z_rang, "setTextColor", c.getColor(tinte));
         }
         return r;
     }

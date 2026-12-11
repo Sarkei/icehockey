@@ -4,6 +4,25 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.11.0] — 11.12.2026
+
+### Neu
+- **Saisonzonen im Tabellen-Widget.** Der Rang trägt jetzt dieselbe Markierung wie in der
+  App-Tabelle: Plätze 1–4 gefüllt (Playoffs mit Heimrecht), 5–6 mit Ring (Playoffs), 7–10
+  bernstein (Pre-Playoffs), 11–14 rot hinterlegt (Playdowns). Die Zone sitzt auf dem Rang, damit
+  die Zeile keine Spalte verliert; hell und dunkel mit den Tönen der App.
+
+### Geändert
+- **Eine Zonenregel für App und Widget.** Die Einteilung stand bisher nur im Frontend
+  (`TabellePage.tsx`); das Widget hätte sie zweitens nachbauen müssen. Jetzt rechnet
+  `server/lagetabelle.ts` (`zoneFuer`) sie einmal, beide Oberflächen lesen `zone` aus der Antwort.
+  DEL und NHL behalten ihre Formate und bekommen keine Markierung.
+
+### Geprüft
+- `npm test` grün (46 native Prüfungen, davon neun neue: vier Zeichnungen, Farben in beiden
+  Themen, Zone im Widget und in den Daten; elf neue im Lage-Test für die Zonengrenzen),
+  `tsc --noEmit` still, Widget im Emulator gerendert (hell und dunkel).
+
 ## [2.10.0] — 11.12.2026
 
 ### Behoben

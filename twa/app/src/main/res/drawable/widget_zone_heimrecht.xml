@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Rang-Abzeichen der Zone „Playoffs mit Heimrecht" (Plätze 1–4): gefüllt.
+    Die vier Zonen unterscheiden sich in Form und Farbe, nicht nur im Farbton —
+    gefüllt, mit Ring, bernstein, rot hinterlegt. So ist die Zone auch bei
+    kleiner Schrift erkennbar.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="5dp" />
+    <solid android:color="@color/widget_zone_heimrecht" />
+</shape>

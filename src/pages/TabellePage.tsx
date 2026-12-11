@@ -31,7 +31,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, Radio, Table2 } from 'lucide-react';
 import { api, LIGA_LABEL, type Konto, type TabellenZeile } from '../lib/api';
 
-type Zone = 'heimrecht' | 'playoffs' | 'pre' | 'playdown';
+type Zone = NonNullable<TabellenZeile['zone']>;
 
 const ZONEN: Record<Zone, { label: string; hinweis: string }> = {
   heimrecht: { label: 'Playoffs mit Heimrecht', hinweis: 'Plätze 1–4' },
@@ -39,16 +39,6 @@ const ZONEN: Record<Zone, { label: string; hinweis: string }> = {
   pre: { label: 'Pre-Playoffs', hinweis: 'Plätze 7–10' },
   playdown: { label: 'Playdowns', hinweis: 'Plätze 11–14' },
 };
-
-/** Zone aus dem Tabellenplatz ableiten. */
-function zoneFuer(rang: number, gesamt: number): Zone | null {
-  if (!Number.isFinite(rang) || rang <= 0) return null;
-  if (rang <= 4) return 'heimrecht';
-  if (rang <= 6) return 'playoffs';
-  if (rang <= 10) return 'pre';
-  if (rang <= gesamt) return 'playdown';
-  return null;
-}
 
 /** Takt: am Spieltag so oft wie die Live-Ansicht, sonst ruhig. */
 const TAKT_LIVE = 15_000;
@@ -131,7 +121,6 @@ export default function TabellePage({ konto }: { konto: Konto }) {
   }, [konto.liga, neu]);
 
   const eigener = konto.verein_name.toLowerCase();
-  const gesamt = zeilen.length;
 
   /* Bei DEL und NHL gelten andere Zonen — Markierungen nur in der DEL2. */
   const mitZonen = konto.liga === 'del2';
@@ -240,7 +229,8 @@ export default function TabellePage({ konto }: { konto: Konto }) {
             const ich = z.team.toLowerCase().includes(eigener);
             const rang = live ? z.liveRang ?? z.rang : z.rang;
             const punkte = live ? z.livePunkte ?? z.punkte : z.punkte;
-            const zone = mitZonen ? zoneFuer(rang, gesamt) : null;
+            /* Zone kommt vom Server — dieselbe Regel trägt das Widget. */
+            const zone = mitZonen ? z.zone ?? null : null;
             const istOffen = offen.has(key);
             const name =
               z.kurz && z.team.endsWith(z.kurz)

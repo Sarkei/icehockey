@@ -98,6 +98,12 @@ final class Stand {
         int zuwachs;
         /** „fuehrt", „zurueck", „gleich" — Farbe der Live-Marke. */
         String lage = "";
+        /**
+         * Saisonzone des Rangs („heimrecht", „playoffs", „pre", „playdown") —
+         * kommt aus derselben Regel wie die Markierung in der App-Tabelle.
+         * Leer bei DEL und NHL, dort gibt es diese Zonen nicht.
+         */
+        String zone = "";
         boolean eigen;
     }
 
@@ -135,6 +141,7 @@ final class Stand {
                 eine.stand = z.optString("stand", "");
                 eine.zuwachs = z.optInt("zuwachs", 0);
                 eine.lage = z.optString("lage", "");
+                eine.zone = zoneName(z);
                 eine.eigen = z.optBoolean("eigen", false);
                 s.zeilen.add(eine);
             }
@@ -212,6 +219,20 @@ final class Stand {
             return Stand.leer();
         }
         return s;
+    }
+
+    /**
+     * Zonenname aus der Antwort — nur die vier bekannten Werte zählen. Ein
+     * fehlendes Feld (DEL, NHL) oder ein JSON-null landet als leerer Text, dann
+     * bleibt der Rang ohne Abzeichen.
+     */
+    static String zoneName(JSONObject z) {
+        String zone = z.optString("zone", "");
+        if ("heimrecht".equals(zone) || "playoffs".equals(zone) || "pre".equals(zone)
+                || "playdown".equals(zone)) {
+            return zone;
+        }
+        return "";
     }
 
     /*
