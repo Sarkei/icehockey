@@ -28,9 +28,13 @@ jobs:
 
       - name: Android SDK bereitstellen
         run: |
-          # Bubblewrap fragt beim ersten Lauf nach dem SDK-Pfad; die Umgebungs-
-          # variable ersetzt die Rückfrage.
-          yes | bubblewrap doctor || true
+          set -euo pipefail
+          # Lizenzen einmal annehmen — sonst verweigert sdkmanager im Build die
+          # Installation von Build-Tools und bubblewrap bricht ab.
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" \
+                     "platforms;android-35" "build-tools;35.0.0" > /dev/null
+        shell: bash
 
       - name: Signaturschlüssel wiederherstellen
         env:
@@ -46,7 +50,9 @@ jobs:
         run: |
           set -euo pipefail
           cd twa
-          bubblewrap build \
+          # `yes` beantwortet die Rückfrage "Projekt neu erzeugen?" und die
+          # Lizenzabfragen; ohne das bleibt der Lauf an der Eingabe hängen.
+          yes | bubblewrap build \
             --skipPwaValidation \
             --signingKeyPath "$HOME/keys/app.keystore" \
             --signingKeyAlias sarkei \

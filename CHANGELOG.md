@@ -6,6 +6,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.0.1] — 11.12.2026
+
+### Behoben
+- Android-Build im CI: SDK-Lizenzen werden vorab angenommen, Bubblewrap läuft
+  ohne Rückfrage durch. 2.0.0 hatte deshalb keine APK am Release.
+- Sicherheitsköpfe (CSP, nosniff, Referrer-Policy) ergänzt, Express-Kennung aus.
+
 ## [2.0.0] — 11.12.2026
 
 Umbau der Oberfläche nach dem Muster des Fitness Trackers. Daten, Endpunkte,
