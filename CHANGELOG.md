@@ -6,6 +6,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.1.1] — 11.12.2026
+
+### Behoben
+- Android-Workflow ohne `permissions: contents: write`: der Build lief durch,
+  das Anhängen der APK ans Release scheiterte mit 403.
+- Android und Windows legen dasselbe Release an; sie laufen jetzt über eine
+  gemeinsame concurrency-Gruppe nacheinander statt parallel.
+
 ## [2.1.0] — 11.12.2026
 
 ### Geändert

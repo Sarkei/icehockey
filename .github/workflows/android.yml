@@ -8,6 +8,18 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+# Ohne diesen Block hat GITHUB_TOKEN nur Leserecht und „Ans Release hängen"
+# scheitert mit 403 — der Build selbst läuft durch, die APK fehlt aber am
+# Release.
+permissions:
+  contents: write
+
+# Android und Windows legen dasselbe Release an. Laufen beide gleichzeitig,
+# verliert einer den Wettlauf (422 already_exists). Deshalb nacheinander.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   apk:
     runs-on: ubuntu-latest

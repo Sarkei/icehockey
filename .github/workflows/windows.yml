@@ -14,6 +14,11 @@ on:
 permissions:
   contents: write
 
+# Android und Windows legen dasselbe Release an — nacheinander statt parallel.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   exe:
     runs-on: windows-latest
