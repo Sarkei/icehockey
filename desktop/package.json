@@ -1,7 +1,7 @@
 {
   "name": "eishockey",
   "productName": "Eishockey",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Eishockey als Windows-Anwendung",
   "main": "main.js",
   "author": {

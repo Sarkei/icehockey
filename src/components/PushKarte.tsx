@@ -46,7 +46,7 @@ const ueberschrift: React.CSSProperties = {
   fontWeight: 700,
   textTransform: 'uppercase',
   letterSpacing: '0.04em',
-  color: 'var(--muted, #55635c)',
+  color: 'var(--muted)',
 };
 
 /** Holt den Auth-Header der jeweiligen App (Token liegt in unterschiedlichen Schlüsseln). */
@@ -121,9 +121,9 @@ const knopfPrimaer: React.CSSProperties = {
   padding: '9px 14px',
   fontSize: 11.5,
   fontWeight: 600,
-  background: 'var(--accent, #2f7d5a)',
-  color: 'var(--on-accent, #ffffff)',
-  border: '1px solid var(--accent, #2f7d5a)',
+  background: 'var(--accent)',
+  color: 'var(--on-accent)',
+  border: '1px solid var(--accent)',
   cursor: 'pointer',
 };
 
@@ -136,8 +136,8 @@ const knopfLeise: React.CSSProperties = {
   fontSize: 11.5,
   fontWeight: 600,
   background: 'transparent',
-  color: 'var(--muted, #55635c)',
-  border: '1px solid var(--line, #dde3df)',
+  color: 'var(--muted)',
+  border: '1px solid var(--line)',
   cursor: 'pointer',
 };
 
@@ -320,8 +320,8 @@ export default function PushKarte({
               fontWeight: 700,
               textTransform: 'none',
               letterSpacing: 0,
-              background: 'var(--accent-soft, #e6f1eb)',
-              color: 'var(--accent-ink, #123a28)',
+              background: 'var(--accent-soft)',
+              color: 'var(--accent-ink)',
             }}
           >
             <Check size={9} /> aktiv
@@ -388,8 +388,8 @@ export default function PushKarte({
             padding: '6px 10px',
             fontSize: 11,
             background:
-              meldung.art === 'ok' ? 'var(--accent-soft, #e6f1eb)' : 'var(--danger-soft, #fbecea)',
-            color: meldung.art === 'ok' ? 'var(--accent-ink, #123a28)' : 'var(--danger, #b4453a)',
+              meldung.art === 'ok' ? 'var(--accent-soft)' : 'var(--danger-soft)',
+            color: meldung.art === 'ok' ? 'var(--accent-ink)' : 'var(--danger)',
           }}
         >
           {meldung.text}
@@ -398,7 +398,7 @@ export default function PushKarte({
 
       {/* ── Was benachrichtigt wird ─────────────────────────────────────── */}
       {kategorien.length > 0 && (
-        <div style={{ marginTop: 16, borderTop: '1px solid var(--line, #dde3df)', paddingTop: 12 }}>
+        <div style={{ marginTop: 16, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
           <p style={ueberschrift}>Was du bekommst</p>
           <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column' }}>
             {kategorien.map((k) => (
@@ -409,7 +409,7 @@ export default function PushKarte({
                   alignItems: 'flex-start',
                   gap: 10,
                   padding: '8px 0',
-                  borderBottom: '1px solid var(--line, #dde3df)',
+                  borderBottom: '1px solid var(--line)',
                   cursor: 'pointer',
                 }}
               >
@@ -422,22 +422,22 @@ export default function PushKarte({
                     width: 16,
                     height: 16,
                     flexShrink: 0,
-                    accentColor: 'var(--accent, #2f7d5a)',
+                    accentColor: 'var(--accent)',
                     cursor: 'pointer',
                   }}
                 />
                 <span style={{ minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink, #16211c)' }}>
+                  <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink)' }}>
                     {k.titel}
                   </span>
-                  <span style={{ display: 'block', fontSize: 10.5, lineHeight: 1.4, color: 'var(--muted, #55635c)' }}>
+                  <span style={{ display: 'block', fontSize: 10.5, lineHeight: 1.4, color: 'var(--muted)' }}>
                     {k.beschreibung}
                   </span>
                 </span>
               </label>
             ))}
           </div>
-          <p style={{ marginTop: 8, fontSize: 10, lineHeight: 1.4, color: 'var(--muted, #55635c)' }}>
+          <p style={{ marginTop: 8, fontSize: 10, lineHeight: 1.4, color: 'var(--muted)' }}>
             Ruhezeit 22–6 Uhr. Höchstens sechs Meldungen je Art und Tag. Dringendes (Tore, Anpfiff,
             Freigaben) geht immer durch.
           </p>
@@ -446,7 +446,7 @@ export default function PushKarte({
 
       {/* ── Was zuletzt rausging ───────────────────────────────────────── */}
       {verlauf.length > 0 && (
-        <div style={{ marginTop: 12, borderTop: '1px solid var(--line, #dde3df)', paddingTop: 12 }}>
+        <div style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
           <button
             type="button"
             onClick={() => setVerlaufOffen((o) => !o)}
@@ -462,7 +462,7 @@ export default function PushKarte({
             }}
           >
             <span style={ueberschrift}>Zuletzt gesendet</span>
-            <span style={{ fontSize: 10.5, color: 'var(--muted, #55635c)' }}>
+            <span style={{ fontSize: 10.5, color: 'var(--muted)' }}>
               {verlaufOffen ? 'ausblenden' : `${verlauf.length} ansehen`}
             </span>
           </button>
@@ -477,19 +477,19 @@ export default function PushKarte({
                     style={{
                       borderRadius: 8,
                       padding: '7px 9px',
-                      background: 'var(--surface-2, #f4f6f5)',
+                      background: 'var(--surface-2)',
                       opacity: angekommen ? 1 : 0.72,
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink, #16211c)' }}>{v.titel}</span>
-                      <span style={{ flexShrink: 0, fontSize: 9.5, color: 'var(--muted, #55635c)' }}>{v.zeit}</span>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink)' }}>{v.titel}</span>
+                      <span style={{ flexShrink: 0, fontSize: 9.5, color: 'var(--muted)' }}>{v.zeit}</span>
                     </div>
-                    <p style={{ margin: '2px 0 0', fontSize: 10.5, lineHeight: 1.4, color: 'var(--muted, #55635c)' }}>
+                    <p style={{ margin: '2px 0 0', fontSize: 10.5, lineHeight: 1.4, color: 'var(--muted)' }}>
                       {v.text}
                     </p>
                     {!angekommen && (
-                      <p style={{ margin: '4px 0 0', fontSize: 9.5, fontWeight: 600, color: 'var(--danger, #b4453a)' }}>
+                      <p style={{ margin: '4px 0 0', fontSize: 9.5, fontWeight: 600, color: 'var(--danger)' }}>
                         nicht zugestellt: {v.grund ? (GRUND_TEXT[v.grund] ?? v.grund) : 'unbekannt'}
                       </p>
                     )}

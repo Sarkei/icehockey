@@ -40,11 +40,12 @@ export default function EinstellungenPage({
   return (
     <div className="seite">
       <header className="seite__kopf">
-        <span className="app-eyebrow">{konto.email}</span>
+        <span className="app-eyebrow">Konto · {LIGA_LABEL[konto.liga]}</span>
         <h1 className="app-title">Profil</h1>
         <p className="app-lede">
           Liga, Lieblingsverein und Benachrichtigungen gelten für dein Konto auf jedem Gerät.
         </p>
+        <p className="leise" style={{ margin: 0, fontSize: 12 }}>{konto.email}</p>
       </header>
 
       <section className="app-card">

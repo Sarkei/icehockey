@@ -5,7 +5,7 @@ import { Eislinien } from './Eislinien';
 /** Kopfzeile für beide Aufstellungs-Arten. */
 export function AufstellungsKopf({ vorlaeufig }: { vorlaeufig: boolean }) {
   return (
-    <h2 className="app-section-title flex items-center gap-2">
+    <h2 className="app-section__title flex items-center gap-2">
       <Shirt size={16} className="text-accent" /> Aufstellung
       {vorlaeufig && (
         <span className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-accent">
