@@ -214,8 +214,57 @@ export default function PushKarte({
     }
   };
 
+  /**
+   * Schlüsselwechsel selbst heilen.
+   *
+   * Wird der VAPID-Schlüssel des Servers neu erzeugt (Container ohne Schlüssel
+   * neu gebaut, Schlüssel verloren), gehört das gespeicherte Abo zu einem
+   * fremden Schlüssel: der Push-Dienst antwortet mit `403 VAPID …` und keine
+   * Meldung kommt je an — obwohl in der App „aktiv" steht. Deshalb beim Öffnen
+   * die Schlüssel vergleichen und bei Abweichung einmal neu anmelden.
+   */
+  const schluesselGleich = (a: ArrayBuffer | null | undefined, b: BufferSource) => {
+    if (!a) return false;
+    const x = new Uint8Array(a);
+    const y = new Uint8Array(b as ArrayBuffer);
+    return x.length === y.length && x.every((v, i) => v === y[i]);
+  };
+
+  const heilen = async () => {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    if (!reg || !sub) return;
+
+    const kr = await fetch(`${basis}/key`, { headers: authHeader() });
+    if (!kr.ok) return;
+    const { publicKey } = (await kr.json()) as { publicKey?: string };
+    if (!publicKey) return;
+
+    const neu = schluesselAlsBytes(publicKey);
+    if (schluesselGleich(sub.options?.applicationServerKey as ArrayBuffer | null, neu)) return;
+
+    await sub.unsubscribe();
+    const frisch = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: neu });
+    const sr = await fetch(`${basis}/subscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
+      body: JSON.stringify({ subscription: frisch.toJSON(), geraet: navigator.userAgent.slice(0, 60) }),
+    });
+    if (!sr.ok) throw new Error('Server hat die Anmeldung abgelehnt.');
+    setDiesesGeraet(true);
+    setMeldung({ art: 'ok', text: 'Dieses Gerät war mit einem alten Schlüssel angemeldet und ist jetzt neu verbunden.' });
+  };
+
   useEffect(() => {
-    void laden();
+    void (async () => {
+      try {
+        await heilen();
+      } catch {
+        /* still — beim nächsten Öffnen erneut versuchen */
+      }
+      await laden();
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [basis]);
 
@@ -330,6 +379,21 @@ export default function PushKarte({
       </p>
 
       <p className="mt-2 text-[12px] leading-relaxed text-muted">{beschreibung}</p>
+
+      {status && status.konfiguriert === false && (
+        <p
+          style={{
+            marginTop: 8,
+            borderRadius: 8,
+            padding: '6px 10px',
+            fontSize: 11,
+            background: 'var(--danger-soft)',
+            color: 'var(--danger)',
+          }}
+        >
+          Der Server hat keine Push-Schlüssel — es kommt nichts an, egal was hier steht.
+        </p>
+      )}
 
       {!f.moeglich ? (
         <p className="mt-3 flex items-start gap-2 rounded-lg bg-surface-2 px-2.5 py-2 text-[11.5px] text-muted">

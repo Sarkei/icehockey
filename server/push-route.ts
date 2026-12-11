@@ -295,8 +295,21 @@ export async function sendeAnAbos(
         letzterFehler = 'Ein Gerät ist nicht mehr erreichbar.';
       } else {
         const t = await res.text().catch(() => '');
-        letzterFehler = `Push-Dienst ${res.status}: ${t.slice(0, 150)}`;
-        await pool.query('UPDATE push_abos SET letzter_fehler = $2 WHERE id = $1', [abo.id, letzterFehler]);
+        /*
+         * 403 mit VAPID-Hinweis: das Abo wurde mit einem anderen Schlüsselpaar
+         * angelegt als dem, das der Server jetzt benutzt (Schlüssel neu
+         * erzeugt, Container ohne Schlüssel neu gebaut). Es ist dauerhaft tot —
+         * weder Wiederholen noch Warten hilft, und es blockiert jedes künftige
+         * „Gerät angemeldet". Deshalb löschen; die App meldet das Gerät beim
+         * nächsten Öffnen selbst wieder an.
+         */
+        if (res.status === 403 && /vapid/i.test(t)) {
+          await pool.query('DELETE FROM push_abos WHERE id = $1', [abo.id]);
+          letzterFehler = 'Ein Gerät hing an einem alten Schlüssel und wurde abgemeldet.';
+        } else {
+          letzterFehler = `Push-Dienst ${res.status}: ${t.slice(0, 150)}`;
+          await pool.query('UPDATE push_abos SET letzter_fehler = $2 WHERE id = $1', [abo.id, letzterFehler]);
+        }
       }
     } catch (e) {
       letzterFehler = e instanceof Error ? e.message : 'Versand fehlgeschlagen.';

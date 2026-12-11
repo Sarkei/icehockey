@@ -6,6 +6,23 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.5.1] — 11.12.2026
+
+### Behoben
+- **Push war komplett tot**: die VAPID-Schlüssel lagen nur im Container
+  (`/app/push-keys.env`) und waren beim nächsten `docker compose up -d` weg.
+  `/api/push/key` antwortete mit 503, die App zeigte „Kein Schlüssel vom
+  Server", und bestehende Geräte wurden vom Push-Dienst mit
+  `403 VAPID credentials do not correspond` abgewiesen. Die Schlüssel stehen
+  jetzt dauerhaft in der Compose-`.env` (env_file) und überleben jeden Neubau.
+- **Tote Abos räumen sich ab**: ein 403 mit VAPID-Hinweis löscht das Abo in
+  `push_abos`, statt es für immer mit `letzter_fehler` zu behalten.
+- **Gerät heilt sich selbst**: die Einstellungskarte vergleicht beim Öffnen den
+  Schlüssel des eigenen Abos mit dem des Servers und meldet das Gerät bei
+  Abweichung einmal neu an — ohne Zutun, ohne Fehlermeldung.
+- **Ehrlicher Hinweis**: fehlen dem Server die Schlüssel, steht das in der
+  Karte, statt still nichts zu senden.
+
 ## [2.5.0] — 11.12.2026
 
 ### Neu

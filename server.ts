@@ -33,7 +33,7 @@ import { zusammenfassen } from './server/zusammenfassung.js';
 import { initKonten, kontoRouter, holeKontoMitFavorit, type Konto } from './server/konten.js';
 import { ladeSpielDetail, spielSlug, holeGrossesFoto } from './server/spieldetail';
 import { wappenUrl } from './server/wappen';
-import { pushRouter, sendePushAnNutzer, sendeEreignis } from './server/push-route';
+import { pushRouter, sendePushAnNutzer, sendeEreignis, vapidSchluessel } from './server/push-route';
 import { benachrichtige, benachrichtigungsRouter } from './server/benachrichtigungen';
 import { kalenderRouter } from './server/kalender-route';
 import { widgetRouter, initWidgets } from './server/widget-route';
@@ -966,6 +966,18 @@ async function start() {
     void aktualisiere(l, 'spiele');
     void aktualisiere(l, 'news');
   }
+  /*
+   * Ohne VAPID-Schlüssel ist jeder Push still tot: `/api/push/key` antwortet
+   * 503, kein Gerät meldet sich an, und in der App sieht es nach einem
+   * Berechtigungsproblem aus. Genau das blieb unbemerkt, bis Tim fragte.
+   * Deshalb steht der Zustand beim Start im Log.
+   */
+  const push = vapidSchluessel();
+  console.log(
+    push
+      ? `[push] VAPID geladen (${push.publicKey.slice(0, 12)}…), Versand bereit`
+      : '[push] VAPID-Schluessel fehlen — Benachrichtigungen bleiben stumm',
+  );
   app.listen(PORT, () => console.log(`[icehockey] laeuft auf Port ${PORT}`));
 }
 
