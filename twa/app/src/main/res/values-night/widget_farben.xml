@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Eiszeit-Palette, dunkel: Graphit mit Blaustich. Die Fläche liegt bewusst
+    über dem Grund (#080B10), damit die Karte auf dunklem Wallpaper als Karte
+    erkennbar bleibt.
+-->
+<resources>
+    <color name="widget_flaeche">#141E26</color>
+    <color name="widget_flaeche_oben">#1B2934</color>
+    <color name="widget_flaeche_unten">#121B22</color>
+    <color name="widget_linie">#1FFFFFFF</color>
+    <color name="widget_tinte">#EAF4F9</color>
+    <color name="widget_zweit">#C2D5DE</color>
+    <color name="widget_leise">#8FA6B1</color>
+    <color name="widget_spur">#33FFFFFF</color>
+    <color name="widget_glut">#58CBF2</color>
+    <color name="widget_glut_hell">#8BDCF7</color>
+    <color name="widget_glut_weich">#2958CBF2</color>
+    <color name="widget_glut_text">#8BDCF7</color>
+    <color name="widget_lagune">#33DFC4</color>
+    <color name="widget_lagune_hell">#8CF0DF</color>
+    <color name="widget_lagune_weich">#2433DFC4</color>
+    <color name="widget_lagune_text">#5CEAD3</color>
+    <color name="widget_akzent">#58CBF2</color>
+    <color name="widget_auf_akzent">#04202B</color>
+    <color name="widget_knopf_leise">#1D2A33</color>
+    <color name="widget_knopf_leise_text">#EAF4F9</color>
+    <color name="widget_konfig_grund">#080B10</color>
+</resources>

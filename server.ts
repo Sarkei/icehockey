@@ -36,6 +36,7 @@ import { wappenUrl } from './server/wappen';
 import { pushRouter, sendePushAnNutzer, sendeEreignis } from './server/push-route';
 import { benachrichtige, benachrichtigungsRouter } from './server/benachrichtigungen';
 import { kalenderRouter } from './server/kalender-route';
+import { widgetRouter, initWidgets } from './server/widget-route';
 import { minutenBisAnpfiff } from './server/zeit';
 import { setzeArchivPool, initKalenderArchiv, archiviereSpiele } from './server/kalender-archiv';
 
@@ -879,6 +880,18 @@ app.use(
 app.use('/api/konto', kontoRouter);
 
 /*
+ * Android-Widgets: Kopplung und Status. Die Zahlen kommen aus demselben
+ * Cache wie die App — ein zweiter Rechenweg wäre eine zweite Wahrheit.
+ */
+app.use(
+  '/api/widget',
+  widgetRouter({
+    tabelle: (liga) => CACHE[liga].tabelle,
+    spiele: (liga) => CACHE[liga].spiele,
+  }),
+);
+
+/*
  * Kalender: Abo-Feed und Einzelspiel-Export.
  *
  * Steht vor dem Catch-all, weil der Feed eine `.ics`-Datei ausliefert und nicht
@@ -946,6 +959,7 @@ async function start() {
   setzeArchivPool(pool);
   await initKonten();
   await initKalenderArchiv();
+  await initWidgets();
   // Erster Abruf, damit die App sofort Daten hat.
   for (const l of ['del2', 'del', 'nhl'] as Liga[]) {
     void aktualisiere(l, 'tabelle');

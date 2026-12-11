@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Farben der Widgets: Schicht „Eiszeit" der App, hell. Eisblau als Handlung,
+    warmes Papier als Fläche. Dunkel steht in values-night.
+-->
+<resources>
+    <color name="widget_flaeche">#FFFFFF</color>
+    <color name="widget_flaeche_oben">#FFFFFF</color>
+    <color name="widget_flaeche_unten">#F2F8FB</color>
+    <color name="widget_linie">#1A0C1A21</color>
+    <color name="widget_tinte">#0C1A21</color>
+    <color name="widget_zweit">#2B3B44</color>
+    <color name="widget_leise">#5A6E79</color>
+    <color name="widget_spur">#1F0C1A21</color>
+    <color name="widget_glut">#0B6A8C</color>
+    <color name="widget_glut_hell">#0E86B0</color>
+    <color name="widget_glut_weich">#1A0B6A8C</color>
+    <color name="widget_glut_text">#0B5A78</color>
+    <color name="widget_lagune">#08776B</color>
+    <color name="widget_lagune_hell">#0F9C8B</color>
+    <color name="widget_lagune_weich">#1A08776B</color>
+    <color name="widget_lagune_text">#056B61</color>
+    <color name="widget_akzent">#0B6A8C</color>
+    <color name="widget_auf_akzent">#FFFFFF</color>
+    <color name="widget_knopf_leise">#F2F8FB</color>
+    <color name="widget_knopf_leise_text">#0C1A21</color>
+    <color name="widget_konfig_grund">#F7FBFD</color>
+</resources>

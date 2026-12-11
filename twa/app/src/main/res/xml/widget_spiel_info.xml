@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nächstes-Spiel-Widget: eine Zelle hoch, vier breit. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.sarkei.eishockey.widget.WidgetKonfigActivity"
+    android:description="@string/widget_spiel_beschreibung"
+    android:initialLayout="@layout/widget_spiel"
+    android:minHeight="60dp"
+    android:minWidth="250dp"
+    android:minResizeWidth="180dp"
+    android:maxResizeWidth="460dp"
+    android:resizeMode="horizontal"
+    android:targetCellHeight="1"
+    android:targetCellWidth="4"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

@@ -8,6 +8,7 @@ import { Check, Globe } from 'lucide-react';
 import { api, LIGA_LABEL, VEREINE, type Konto, type Liga } from '../lib/api';
 import PushKarte from '../components/PushKarte';
 import KalenderKarte from '../components/KalenderKarte';
+import WidgetKarte from '../components/WidgetKarte';
 
 export default function EinstellungenPage({
   konto,
@@ -97,6 +98,8 @@ export default function EinstellungenPage({
           api.ich().then((r) => onKonto(r.konto)).catch(() => {});
         }}
       />
+
+      <WidgetKarte />
 
       <PushKarte beschreibung="Spielenden und Tore aufs Handy, auch wenn die App geschlossen ist." />
 

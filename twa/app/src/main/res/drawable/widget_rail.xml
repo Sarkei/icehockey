@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Farbkante links: eigener Balken im Layout, kein 4-dp-Bild mit 20-dp-Radius
+     (das würde zur Sichel). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="2dp" />
+    <gradient
+        android:angle="270"
+        android:endColor="@color/widget_glut"
+        android:startColor="@color/widget_glut_hell" />
+</shape>

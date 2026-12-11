@@ -381,6 +381,15 @@ export const api = {
   kalender: () => anfrage<{ kalender: KalenderAbo }>('/api/kalender/ich'),
   /** Abo-Adresse erneuern — der alte Link wird damit ungültig. */
   kalenderNeu: () => anfrage<{ url: string; webcal: string }>('/api/kalender/ich/neu', { method: 'POST' }),
+
+  /** Kopplungscode für ein Android-Widget (zehn Minuten gültig). */
+  widgetKopplung: () =>
+    anfrage<{ code: string; gueltigBis: string }>('/api/widget/kopplung', { method: 'POST' }),
+  /** Gekoppelte Geräte — Token selbst sind nicht abrufbar, nur Namen. */
+  widgetGeraete: () =>
+    anfrage<{ geraete: Array<{ id: number; geraet: string; zuletzt: string }> }>('/api/widget/geraete'),
+  widgetTrennen: (id: number) =>
+    anfrage<{ ok: boolean }>(`/api/widget/geraete/${id}`, { method: 'DELETE' }),
 };
 
 /* ---------------------------------------------------------- Liga-Auswahl */

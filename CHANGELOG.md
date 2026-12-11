@@ -6,6 +6,27 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.4.0] — 11.12.2026
+
+### Neu
+- Native Stufe: eingechecktes Gradle-Projekt in `twa/`, gebaut und signiert in
+  der CI (Gradle + apksigner statt bubblewrap).
+- Zwei Android-Widgets, 4 × 1: „Nächstes Spiel" (Gegner, Countdown, Stand bei
+  laufender Partie) und „Tabellenplatz" (Platz, Punkte, Bilanz, Form, Balken
+  zur Spitze). Beide ohne geöffnete App, Kopplung per Sechs-Ziffern-Code.
+- Profil-Karte „Widgets": Code erzeugen, gekoppelte Geräte trennen, installierte
+  APK-Fassung und Update-Knopf.
+- Die App aktualisiert sich selbst über ihre GitHub-Releases (Meldung, Fenster,
+  System-Installer) — dieselbe Fassung wie das Web.
+
+### Geändert
+- `android.yml` baut das Projekt direkt mit Gradle; `jcenter()` ist aus dem
+  Buildscript raus (hing beim Auflösen).
+
+### Behoben
+- `/api/widget/*` nutzt denselben Cache wie die App — Tabelle live gerechnet,
+  kein zweiter Rechenweg.
+
 ## [2.3.0] — 11.12.2026
 
 ### Geändert

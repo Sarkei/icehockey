@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texte der Widgets und des Kopplungs-Fensters. Eigene Datei, damit ein
+     erneutes Erzeugen der bubblewrap-Dateien sie nicht überschreibt. -->
+<resources>
+    <!-- Auswahl im Launcher -->
+    <string name="widget_spiel_name">Nächstes Spiel</string>
+    <string name="widget_spiel_beschreibung">Gegner, Countdown bis zum Anpfiff, Stand bei laufender Partie</string>
+    <string name="widget_tabelle_name">Tabellenplatz</string>
+    <string name="widget_tabelle_beschreibung">Platz, Punkte und Form des Lieblingsvereins</string>
+
+    <!-- Etiketten -->
+    <string name="widget_kicker_spiel">NÄCHSTES SPIEL</string>
+    <string name="widget_kicker_tabelle">TABELLE</string>
+    <string name="widget_kicker_live">LIVE · %1$s</string>
+    <string name="widget_drittel">%1$d. Drittel</string>
+    <string name="widget_drittel_unbekannt">LIVE</string>
+    <string name="widget_spieltag">%1$d. Spieltag</string>
+    <string name="widget_heim">Heim</string>
+    <string name="widget_auswaerts">Auswärts</string>
+    <string name="widget_kein_spiel">Kein Spiel geplant</string>
+    <string name="widget_keine_tabelle">Keine Tabelle</string>
+    <string name="widget_platzhalter">–</string>
+    <string name="widget_platz_von">von %1$d</string>
+    <string name="widget_countdown_format">in %s</string>
+    <string name="widget_countdown_tage">in %1$d T %2$d Std</string>
+    <string name="widget_countdown_stunden">in %1$d Std</string>
+    <!-- Punkte, Bilanz, Form in einer Zeile: „40 Pkt · 14 S / 10 N · S S N N S" -->
+    <string name="widget_tabelle_zeile">%1$d Pkt · %2$d S / %3$d N · %4$s</string>
+    <string name="widget_nicht_gekoppelt_kurz">Nicht gekoppelt</string>
+    <string name="widget_tippen_verbinden">Tippen zum Verbinden</string>
+
+    <!-- Kopplungs-Fenster -->
+    <string name="konfig_titel">Eishockey verbinden</string>
+    <string name="konfig_erklaerung">Die Widgets laufen ohne geöffnete App. Dafür brauchen sie einen Code aus der App: Profil → Widgets → Kopplungscode erzeugen.</string>
+    <string name="konfig_code_etikett">KOPPLUNGSCODE</string>
+    <string name="konfig_code_feld">6 Ziffern</string>
+    <string name="konfig_verbinden">Verbinden</string>
+    <string name="konfig_fertig">Fertig</string>
+    <string name="konfig_trennen">Trennen</string>
+    <string name="konfig_verbunden">Verbunden als %1$s</string>
+    <string name="konfig_code_falsch">Code unbekannt oder abgelaufen. In der App neu erzeugen.</string>
+    <string name="konfig_netz_fehler">Keine Verbindung zum Server.</string>
+</resources>
