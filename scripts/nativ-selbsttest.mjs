@@ -108,7 +108,13 @@ const grossLayout = lies(NATIV, 'res/layout/widget_live_tabelle.xml');
 enthaelt('Layout: Kopf, Zeilenbehälter, Fuß', grossLayout, 'w_lt_zeilen', 'w_lt_leer', 'w_lt_fuss');
 
 const grossInfo = lies(NATIV, 'res/xml/widget_live_tabelle_info.xml');
-enthaelt('Anbieter: senkrecht mitwachsend', grossInfo, 'horizontal|vertical', 'targetCellHeight="6"');
+enthaelt(
+  'Anbieter: senkrecht mitwachsend, mit eigener Vorschau',
+  grossInfo,
+  'horizontal|vertical',
+  'targetCellHeight="5"',
+  'previewLayout="@layout/widget_live_tabelle_vorschau"',
+);
 
 enthaelt(
   'Manifest: Anbieter des großen Widgets',
@@ -118,7 +124,12 @@ enthaelt(
 );
 
 const verteiler = lies(NATIV, 'java/com/sarkei/eishockey/widget/WidgetAktualisierer.java');
-enthaelt('Verteiler zeichnet auch das große Widget', verteiler, 'LiveTabelleWidget.baue');
+enthaelt(
+  'Verteiler zeichnet auch das große Widget und plant den Takt',
+  verteiler,
+  'LiveTabelleWidget.baue',
+  'LivePlan.plane(c)',
+);
 
 enthaelt('Takt: Herzschlag und Liga-Anpfiff', plan, 'TAKT_HERZ', 'ligaAnpfiffMillis', 'grosseTabelleSteht');
 

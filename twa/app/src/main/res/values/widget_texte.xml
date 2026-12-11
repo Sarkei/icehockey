@@ -34,6 +34,7 @@
     <!-- Großes Tabellen-Widget -->
     <string name="widget_lt_kicker">TABELLE · %1$s</string>
     <string name="widget_lt_meta_live">%1$d live</string>
+    <string name="widget_lt_meta_live_vorschau">2 live</string>
     <string name="widget_lt_spalte_verein">VEREIN</string>
     <string name="widget_lt_spalte_sp">SP</string>
     <string name="widget_lt_spalte_p">P</string>

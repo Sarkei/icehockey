@@ -28,6 +28,7 @@ final class WidgetAktualisierer {
         final Context c = context.getApplicationContext();
         if (!WidgetDaten.verbunden(c)) {
             zeichne(c, Stand.leer());
+            LivePlan.plane(c);
             return;
         }
         if (!LAEUFT.compareAndSet(false, true)) {
@@ -39,6 +40,13 @@ final class WidgetAktualisierer {
                 try {
                     Stand frisch = WidgetNetz.holeStatus(c);
                     zeichne(c, frisch != null ? frisch : Stand.ausJson(WidgetDaten.statusJson(c)));
+                    /*
+                     * Nach jedem Zeichnen den nächsten Weckruf stellen. Ohne das
+                     * blieb ein frisch gekoppeltes Widget beim ersten Stand
+                     * stehen — geplant wurde nur beim Platzieren, und da war
+                     * noch kein Zugang da.
+                     */
+                    LivePlan.plane(c);
                 } finally {
                     LAEUFT.set(false);
                 }

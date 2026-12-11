@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Großes Tabellen-Widget: vier Zellen breit, sechs hoch — die ganze Liga.
-    Senkrecht mitwachsend, weil DEL2 14 und die NHL 32 Vereine hat; ab 16
-    Zeilen nennt der Fuß den Rest („Top 16 von 32“).
+    Großes Tabellen-Widget: vier Zellen breit, fünf hoch — die ganze Liga.
+    300 dp Mindestbreite, weil der Pixel-Launcher bei 250 dp nur drei Zellen
+    vergibt; senkrecht mitwachsend, weil DEL2 14 und die NHL 32 Vereine hat.
+    Ab 16 Zeilen nennt der Fuß den Rest („Top 16 von 32“).
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="com.sarkei.eishockey.widget.WidgetKonfigActivity"
     android:description="@string/widget_lt_beschreibung"
     android:initialLayout="@layout/widget_live_tabelle"
-    android:minWidth="250dp"
+    android:previewLayout="@layout/widget_live_tabelle_vorschau"
+    android:minWidth="300dp"
     android:minHeight="300dp"
-    android:minResizeWidth="180dp"
+    android:minResizeWidth="240dp"
     android:maxResizeWidth="640dp"
     android:minResizeHeight="200dp"
     android:maxResizeHeight="760dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
-    android:targetCellHeight="6"
+    android:targetCellHeight="5"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />
