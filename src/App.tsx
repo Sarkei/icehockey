@@ -22,7 +22,7 @@ import SpielerPage from './pages/SpielerPage';
 import VereinPage from './pages/VereinPage';
 import DuellPage from './pages/DuellPage';
 import TrainerPage from './pages/TrainerPage';
-import { api, holeToken, setzeToken, LIGA_LABEL, type Konto } from './lib/api';
+import { api, ApiFehler, holeToken, setzeToken, LIGA_LABEL, type Konto } from './lib/api';
 import { setzeVereinsfarben } from './lib/vereinsfarben';
 
 const NAV = [
@@ -70,6 +70,12 @@ export default function App() {
    * Konto prüfen. Ein Netzwerkfehler darf niemanden abmelden — vorher führte
    * jeder Aussetzer zurück zur Anmeldemaske. Nur eine echte Ablehnung (401)
    * löscht das Token; alles andere zeigt einen Fehler mit „Erneut".
+   *
+   * Die Ablehnung wird am Statuscode erkannt, nicht am Antworttext: der Server
+   * schickt „Bitte anmelden.", und geraten wurde auf „nicht angemeldet",
+   * „abgelaufen", „ungültig". Wer nach einer Passwort- oder Secret-Änderung ein
+   * altes Token hatte, blieb auf dem Fehlerbildschirm hängen statt bei der
+   * Anmeldung zu landen.
    */
   useEffect(() => {
     const token = holeToken();
@@ -81,9 +87,12 @@ export default function App() {
       .ich()
       .then((r) => { setKonto(r.konto); setLadeFehler(null); })
       .catch((e: unknown) => {
-        const text = e instanceof Error ? e.message : '';
-        if (/401|abgelaufen|ungültig|nicht angemeldet/i.test(text)) setzeToken(null);
-        else setLadeFehler(text || 'Server nicht erreichbar');
+        if (e instanceof ApiFehler && e.istAbmeldung) {
+          setzeToken(null);
+          setKonto(null);
+        } else {
+          setLadeFehler(e instanceof Error ? e.message : 'Server nicht erreichbar.');
+        }
       })
       .finally(() => setPruefeKonto(false));
   }, [versuchKonto]);
@@ -126,6 +135,14 @@ export default function App() {
               onClick={() => { setLadeFehler(null); setPruefeKonto(true); setVersuchKonto((v) => v + 1); }}
             >
               Erneut versuchen
+            </button>
+            {/* Ausweg aus dem Fehlerbild: Sitzung verwerfen und neu anmelden. */}
+            <button
+              type="button"
+              className="app-btn app-btn--klein app-btn--ghost"
+              onClick={() => { setzeToken(null); setKonto(null); setLadeFehler(null); }}
+            >
+              Neu anmelden
             </button>
           </div>
         </div>

@@ -256,17 +256,43 @@ export function setzeToken(token: string | null): void {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+/*
+ * Fehler mit Statuscode. Der Status ist die einzige verlässliche Auskunft
+ * darüber, *warum* eine Anfrage scheitert — der Text daneben ist Anzeige.
+ * Vorher riet die App am deutschen Satz ("Bitte anmelden.") herum und hielt
+ * eine abgelehnte Sitzung für einen Serverausfall.
+ */
+export class ApiFehler extends Error {
+  readonly status: number;
+
+  constructor(nachricht: string, status: number) {
+    super(nachricht);
+    this.name = 'ApiFehler';
+    this.status = status;
+  }
+
+  /** Sitzung abgelehnt: Token weg, Anmeldemaske zeigen. */
+  get istAbmeldung(): boolean {
+    return this.status === 401;
+  }
+}
+
 async function anfrage<T>(pfad: string, opts: RequestInit = {}): Promise<T> {
   const token = holeToken();
-  const res = await fetch(pfad, {
-    ...opts,
-    headers: {
-      Accept: 'application/json',
-      ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(opts.headers ?? {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(pfad, {
+      ...opts,
+      headers: {
+        Accept: 'application/json',
+        ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(opts.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new ApiFehler('Server nicht erreichbar. Verbindung prüfen.', 0);
+  }
   const text = await res.text();
   let daten: unknown = null;
   try {
@@ -279,7 +305,7 @@ async function anfrage<T>(pfad: string, opts: RequestInit = {}): Promise<T> {
       daten && typeof daten === 'object' && 'fehler' in daten
         ? String((daten as { fehler: string }).fehler)
         : `HTTP ${res.status}`;
-    throw new Error(fehler);
+    throw new ApiFehler(fehler, res.status);
   }
   return daten as T;
 }

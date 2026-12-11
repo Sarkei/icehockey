@@ -67,6 +67,20 @@ for (const datei of [...tsx, join(WURZEL, 'src/styles/tokens.css'), join(WURZEL,
 if (!tokens.includes("url('/fonts/InterVariable.woff2')")) fehler.push('Inter wird nicht selbst gehostet');
 geprueft.push('Inter selbst gehostet');
 
+// 5. Sitzung wird am Statuscode erkannt, nicht am Antworttext.
+//    Der Server schickt „Bitte anmelden." — wer auf „nicht angemeldet" rät,
+//    lässt den Nutzer auf einem Fehlerbildschirm sitzen.
+for (const datei of tsx) {
+  const text = readFileSync(datei, 'utf8');
+  if (/\/401\|/.test(text) || /abgelaufen\|ungültig/i.test(text)) {
+    fehler.push(`Ablehnung am Text geraten in ${datei.replace(WURZEL, '')}`);
+  }
+}
+const apiQuelle = readFileSync(join(WURZEL, 'src/lib/api.ts'), 'utf8');
+if (!apiQuelle.includes('export class ApiFehler')) fehler.push('ApiFehler fehlt in lib/api.ts');
+if (!apiQuelle.includes('istAbmeldung')) fehler.push('ApiFehler.istAbmeldung fehlt');
+geprueft.push('Sitzung über Statuscode erkannt');
+
 for (const p of geprueft) console.log(`ok  ${p}`);
 if (fehler.length) {
   console.error('\nFehler:');
