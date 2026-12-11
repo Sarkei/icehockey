@@ -1,14 +1,14 @@
 {
   "name": "icehockey",
   "private": true,
-  "version": "2.4.0",
+  "version": "2.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --outfile=server.js --packages=external",
     "start": "node server.js",
-    "test": "node scripts/design-selbsttest.mjs"
+    "test": "node scripts/design-selbsttest.mjs && node scripts/nativ-selbsttest.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

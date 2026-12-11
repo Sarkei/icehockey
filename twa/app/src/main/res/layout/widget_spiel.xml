@@ -65,6 +65,26 @@
                 android:maxLines="1"
                 android:textColor="@color/widget_leise"
                 android:textSize="10sp" />
+
+            <!--
+                Spielzeit während einer laufenden Partie: zählt ab dem Anpfiff
+                hoch. Sitzt in der oberen Zeile rechts, damit der Stand darunter
+                die große Zahl bleibt und nicht mit der Uhr konkurriert.
+            -->
+            <Chronometer
+                android:id="@+id/w_spiel_uhr"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFeatureSettings="tnum"
+                android:gravity="end"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.04"
+                android:maxLines="1"
+                android:textColor="@color/widget_zweit"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout

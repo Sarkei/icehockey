@@ -23,6 +23,7 @@ public class SpielWidget extends AppWidgetProvider {
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         WidgetAktualisierer.zeichne(context, Stand.ausJson(WidgetDaten.statusJson(context)));
         WidgetAktualisierer.alle(context);
+        LivePlan.plane(context);
     }
 
     static RemoteViews baue(Context c, Stand s) {
@@ -42,13 +43,34 @@ public class SpielWidget extends AppWidgetProvider {
             v.setTextViewText(
                     R.id.w_spiel_kicker,
                     c.getString(R.string.widget_kicker_live, drittelText(c, s.liveDrittel)));
-            v.setTextViewText(R.id.w_spiel_meta, s.vereinKurz);
+            v.setTextViewText(R.id.w_spiel_meta, "");
             v.setViewVisibility(R.id.w_spiel_countdown, android.view.View.GONE);
             v.setViewVisibility(R.id.w_spiel_gross, android.view.View.VISIBLE);
             v.setTextViewText(R.id.w_spiel_gross, s.liveHeimTore + ":" + s.liveGastTore);
             v.setTextViewText(R.id.w_spiel_klein, s.liveHeim + " – " + s.liveGast);
+
+            /*
+             * Spielzeit ab Anpfiff, aufwärts. Der Launcher zeichnet den
+             * Chronometer selbst weiter, deshalb tickt die Uhr auch dann, wenn
+             * niemand den Server fragt. Über vier Stunden stimmt etwas nicht —
+             * dann bleibt sie weg statt „5:12:44" anzuzeigen.
+             */
+            long gelaufen = System.currentTimeMillis() - s.liveBeginnMillis;
+            if (s.liveBeginnMillis > 0 && gelaufen > 0 && gelaufen < 4L * 60 * 60 * 1000) {
+                v.setViewVisibility(R.id.w_spiel_uhr, android.view.View.VISIBLE);
+                v.setChronometerCountDown(R.id.w_spiel_uhr, false);
+                v.setChronometer(
+                        R.id.w_spiel_uhr,
+                        SystemClock.elapsedRealtime() - gelaufen,
+                        null,
+                        true);
+            } else {
+                v.setViewVisibility(R.id.w_spiel_uhr, android.view.View.GONE);
+            }
             return v;
         }
+
+        v.setViewVisibility(R.id.w_spiel_uhr, android.view.View.GONE);
 
         v.setTextViewText(R.id.w_spiel_kicker, c.getString(R.string.widget_kicker_spiel));
         String gegner = s.gegnerKurz.isEmpty() ? s.gegner : s.gegnerKurz;

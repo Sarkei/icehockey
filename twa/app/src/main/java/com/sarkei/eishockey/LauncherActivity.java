@@ -21,6 +21,7 @@ import android.os.Build;
 import android.os.Bundle;
 
 import com.sarkei.eishockey.update.Aktualisierung;
+import com.sarkei.eishockey.widget.LiveWecker;
 import com.sarkei.eishockey.update.UpdateHinweis;
 
 public class LauncherActivity
@@ -63,5 +64,11 @@ public class LauncherActivity
         super.onStart();
         /* Einmal still nachsehen, ob auf GitHub eine neuere Fassung liegt. */
         UpdateHinweis.pruefeLeise(this);
+        /*
+         * Live-Meldung auffrischen: ein Weckruf holt den Stand, aktualisiert
+         * Meldung und Widgets und plant die Kette neu. Damit stimmt sie auch
+         * dann, wenn Android die Wecker nach einem Neustart vergessen hat.
+         */
+        LiveWecker.stosseAn(this);
     }
 }

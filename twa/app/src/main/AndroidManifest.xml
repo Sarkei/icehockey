@@ -11,6 +11,20 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!--
+        Live-Meldung: ein Weckruf eine Stunde vor dem Anpfiff, danach alle 45
+        Sekunden. Ungenau wäre genau da falsch, wo es zählt.
+
+        `USE_EXACT_ALARM` gilt ab dem Installieren, ohne dass Tim in den
+        Systemeinstellungen einen Schalter suchen muss — bei Android 14+ ist
+        `SCHEDULE_EXACT_ALARM` sonst standardmäßig aus und der Weckruf landet im
+        Stundenfenster. Google Play vergibt diese Erlaubnis nur an Wecker- und
+        Kalender-Apps; die APK kommt aus den eigenen Releases, damit ist das
+        hier vertretbar. Fällt sie weg, weicht `LivePlan` auf ein Zehn-Minuten-
+        Fenster aus, statt gar nicht zu wecken.
+    -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Die App aktualisiert sich aus den eigenen Releases; Android verlangt
          die Erlaubnis, ein Paket übergeben zu bekommen. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -172,6 +186,20 @@
                 android:resource="@xml/widget_tabelle_info" />
         </receiver>
 
+        <!--
+            Weckerkette der Dauerbenachrichtigung: holt den Spielstand und
+            schreibt ihn in die Meldung. Nicht exportiert — nur die App selbst
+            und der Weckruf kommen hier an.
+        -->
+        <receiver
+            android:name=".widget.LiveWecker"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.sarkei.eishockey.LIVE_TAKT" />
+                <action android:name="com.sarkei.eishockey.LIVE_STUMM" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".widget.StartEmpfaenger"
             android:exported="true">
@@ -190,6 +218,27 @@
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Nur für die Benachrichtigungs-Erlaubnis: unsichtbar, per
+            `icehockey://benachrichtigungen` aus dem Profil erreichbar.
+        -->
+        <activity
+            android:name=".ErlaubnisFenster"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="icehockey"
+                    android:host="benachrichtigungen" />
             </intent-filter>
         </activity>
 

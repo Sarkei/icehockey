@@ -186,6 +186,11 @@ function statusAntwort(quelle: WidgetQuelle, liga: Liga, verein: string, kurz: s
 
   return {
     verbunden: true,
+    /*
+     * `beginn` gehört auch in den Live-Zweig, nicht nur zu `naechstes`: die
+     * Widgets zählen während der Partie die Spielzeit hoch und brauchen dafür
+     * den Anpfiff. Ohne den Wert stünde dort nur der Stand ohne Uhr.
+     */
     live: laufend
       ? {
           spielId: laufend.id,
@@ -194,6 +199,9 @@ function statusAntwort(quelle: WidgetQuelle, liga: Liga, verein: string, kurz: s
           heimTore: laufend.heimTore,
           gastTore: laufend.gastTore,
           drittel: laufend.drittel?.length ?? 0,
+          beginn: beginnAus(laufend.datum, laufend.zeit)?.toISOString() ?? null,
+          spieltag: laufend.spieltag,
+          zuhause: laufend.heim.name.toLowerCase().includes(verein.toLowerCase()),
         }
       : null,
     verein: { name: verein, kurz },

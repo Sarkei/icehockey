@@ -22,5 +22,11 @@ public class StartEmpfaenger extends BroadcastReceiver {
             return;
         }
         WidgetAktualisierer.alle(context);
+        /*
+         * Wecker überleben einen Neustart nicht. Ohne diese Zeile stünde die
+         * Live-Meldung nach einem Reboot bis zum nächsten Öffnen der App still.
+         */
+        LivePlan.plane(context);
+        LiveWecker.stosseAn(context);
     }
 }

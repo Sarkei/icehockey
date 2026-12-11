@@ -23,11 +23,16 @@ final class Stand {
 
     /* Laufende Partie */
     boolean live;
+    String liveSpielId = "";
     String liveHeim = "";
     String liveGast = "";
     int liveHeimTore;
     int liveGastTore;
     int liveDrittel;
+    /* Anpfiff der laufenden Partie — Grundlage für die hochzählende Spielzeit. */
+    long liveBeginnMillis;
+    int liveSpieltag;
+    boolean liveZuhause;
 
     /* Nächste Partie */
     boolean hatSpiel;
@@ -74,11 +79,15 @@ final class Stand {
             JSONObject l = o.optJSONObject("live");
             if (l != null) {
                 s.live = true;
+                s.liveSpielId = l.optString("spielId", "");
                 s.liveHeim = l.optString("heim", "");
                 s.liveGast = l.optString("gast", "");
                 s.liveHeimTore = l.optInt("heimTore", 0);
                 s.liveGastTore = l.optInt("gastTore", 0);
                 s.liveDrittel = l.optInt("drittel", 0);
+                s.liveBeginnMillis = zeitAus(l.optString("beginn", ""));
+                s.liveSpieltag = l.optInt("spieltag", 0);
+                s.liveZuhause = l.optBoolean("zuhause", false);
             }
 
             JSONObject n = o.optJSONObject("naechstes");
@@ -90,17 +99,7 @@ final class Stand {
                 s.datum = n.optString("datum", "");
                 s.zeit = n.optString("zeit", "");
                 s.spieltag = n.optInt("spieltag", 0);
-                String beginn = n.optString("beginn", "");
-                if (!beginn.isEmpty()) {
-                    try {
-                        SimpleDateFormat f = new SimpleDateFormat(
-                                "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
-                        f.setTimeZone(TimeZone.getTimeZone("UTC"));
-                        s.beginnMillis = f.parse(beginn).getTime();
-                    } catch (Exception e) {
-                        s.beginnMillis = 0L;
-                    }
-                }
+                s.beginnMillis = zeitAus(n.optString("beginn", ""));
             }
 
             JSONObject lz = o.optJSONObject("letztes");
@@ -134,5 +133,27 @@ final class Stand {
             return Stand.leer();
         }
         return s;
+    }
+
+    /*
+     * ISO-Zeitstempel der Serverantwort → Millisekunden; 0, wenn nichts Brauchbares kam.
+     * Beide Schreibweisen, weil `toISOString()` immer Millisekunden liefert, ein
+     * von Hand gebauter Wert aber nicht — ein zweites Muster kostet nichts.
+     */
+    static long zeitAus(String iso) {
+        if (iso == null || iso.isEmpty()) {
+            return 0L;
+        }
+        String[] muster = {"yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'"};
+        for (String m : muster) {
+            try {
+                SimpleDateFormat f = new SimpleDateFormat(m, Locale.US);
+                f.setTimeZone(TimeZone.getTimeZone("UTC"));
+                return f.parse(iso).getTime();
+            } catch (Exception e) {
+                /* nächstes Muster */
+            }
+        }
+        return 0L;
     }
 }

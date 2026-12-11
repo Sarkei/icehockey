@@ -6,6 +6,34 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.5.0] — 11.12.2026
+
+### Neu
+- **Dauerbenachrichtigung zum Spiel**: eine Stunde vor dem Anpfiff steht die
+  Partie in der Benachrichtigungsleiste (Paarung, Anpfiffzeit, Spieltag,
+  Heim/Auswärts, Restzeit). Mit dem ersten Bully wechselt dieselbe Meldung auf
+  Spielstand und eine Spielzeit, die ab dem Anpfiff hochzählt. Sie ist nicht
+  wegwischbar (`ongoing`), meldet sich still und verschwindet nach dem Abpfiff
+  von selbst. Ein Knopf „Ausblenden" schaltet sie für diese Partie stumm.
+- Der Takt kommt aus einer Weckerkette statt aus einem Vordergrunddienst: ein
+  exakter Weckruf eine Stunde vorher, danach alle 45 Sekunden. Nach Neustart und
+  beim Öffnen der App wird sie neu gesetzt.
+- Profil-Karte „Live-Meldung" mit Knopf für die Android-Erlaubnis; das native
+  Fenster `icehockey://benachrichtigungen` holt sie einmal ein und führt bei
+  dauerhafter Ablehnung in die App-Einstellungen.
+
+### Geändert
+- **Spiel-Widget** zählt während der Partie die Spielzeit hoch: „LIVE · 2.
+  Drittel" links, Uhr rechts, Stand als große Zahl, Paarung darunter. Vorher
+  war im Live-Fall nur der Stand zu sehen.
+- `/api/widget/status` liefert im Live-Zweig zusätzlich `beginn`, `spieltag`
+  und `zuhause` — ohne Anpfiff kann keine Uhr laufen.
+
+### Behoben
+- Nach dem Anpfiff bleibt die Meldung zehn Minuten stehen, bis der Server das
+  Live-Kennzeichen setzt, statt kurz zu verschwinden und wiederzukommen.
+
+
 ## [2.4.0] — 11.12.2026
 
 ### Neu

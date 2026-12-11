@@ -57,8 +57,8 @@ android {
         applicationId "com.sarkei.eishockey"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 20400
-        versionName "2.4.0"
+        versionCode 20500
+        versionName "2.5.0"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name
@@ -153,6 +153,17 @@ android {
     buildTypes {
         release {
             minifyEnabled true
+        }
+        debug {
+            /*
+             * Eigene Paketkennung für Probe-Bauten: so lässt sich ein Test-APK
+             * neben der installierten App betreiben, ohne deren Kopplung und
+             * Widgets zu verlieren (verschiedene Signatur = kein Update).
+             */
+            applicationIdSuffix ".probe"
+            /* Der FileProvider-Name ist global vergeben — ohne eigenen Namen
+               verweigert Android die Installation neben der echten App. */
+            resValue "string", "providerAuthority", "com.sarkei.eishockey.probe.fileprovider"
         }
     }
     compileOptions {
