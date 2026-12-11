@@ -94,9 +94,10 @@ jobs:
           grep -E 'appVersion|signingKey' twa-manifest.json
 
           # Antworten in Reihenfolge: "Projekt neu erzeugen?" -> y,
-          # "versionName for the new App version" -> $V. Alles weitere
-          # (Passwörter) kommt über die Umgebungsvariablen oben.
-          printf 'y\n%s\n' "$V" | bubblewrap build \
+          # "versionName for the new App version" -> $V. Danach bleibt stdin
+          # offen (sleep), sonst stirbt bubblewrap nach dem letzten Prompt an
+          # EOF. Passwörter kommen über die Umgebungsvariablen oben.
+          ( printf 'y\n%s\n' "$V"; sleep 1800 ) | bubblewrap build \
             --skipPwaValidation \
             --signingKeyPath "$HOME/keys/app.keystore" \
             --signingKeyAlias sarkei || {
