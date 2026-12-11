@@ -103,3 +103,21 @@ so gebaut, dass die Datenquelle austauschbar ist.
 | Build | `vite build` + esbuild für `server.ts` → `server.js` |
 | Deploy | `docker cp server.js` + `docker cp dist/.` → `docker restart` |
 | Rollback | `/tmp/sich` im Container (alter `server.js` + `dist`) |
+
+## 2.0 „Eiszeit" (11.12.2026)
+
+Oberfläche komplett neu, Datenwege unverändert.
+
+- Schicht `src/styles/tokens.css` + `kit.css`; Akzent Eisblau, Vereinsfarbe als
+  zweite Ebene (`--verein*`), Inter selbst gehostet.
+- Rahmen: Schiene ab 1024 px, Glas-Leiste unten, fünf Ziele.
+- Startseite: Tabellenplatz als Held, nächstes Spiel als Duell, Kennzahlen,
+  letzte Spiele, Kader, Meldungen; Lade-/Leer-/Fehlerzustand überall.
+- `npm test` prüft die Gestaltungsregeln (Hex-Verbot, alte Klassen, Tokens).
+- `GET /api/version` liefert Version und Commit; Deploy über `scripts/deploy.sh`
+  mit Rollback-Tag und Healthcheck, Compose unter `/host/compose_files/icehockey`.
+- Sicherheitsköpfe (CSP, nosniff, Referrer-Policy) gesetzt.
+- Screenshot-Prüfung: `scripts/bildpruefung.mjs` im Playwright-Container.
+
+Offen: native Stufe (Gradle-Projekt, Widgets, Selbst-Update). `twa/` enthält nur
+das Manifest, die APK entsteht per bubblewrap im CI.

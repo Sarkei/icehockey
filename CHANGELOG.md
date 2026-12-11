@@ -6,6 +6,12 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.0.3] — 11.12.2026
+
+### Behoben
+- Android-CI: SDK-Lizenzen als Dateien in `~/.bubblewrap/android_sdk/licenses`
+  ablegen. `sdkmanager --licenses` braucht ein TTY und scheitert im Runner.
+
 ## [2.0.2] — 11.12.2026
 
 ### Behoben

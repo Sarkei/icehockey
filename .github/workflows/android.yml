@@ -29,19 +29,22 @@ jobs:
       - name: Android SDK bereitstellen
         run: |
           set -euo pipefail
-          # Bubblewrap legt sein eigenes SDK unter ~/.bubblewrap ab und fragt
-          # beim ersten Lauf nach dem Pfad. `yes` beantwortet das.
+          # Bubblewrap legt sein SDK unter ~/.bubblewrap/android_sdk ab und fragt
+          # beim ersten Lauf nach dem Pfad — `yes` beantwortet das.
           yes | bubblewrap doctor || true
-          # Lizenzen im bubblewrap-SDK annehmen. Ohne das verweigert der
-          # sdkmanager im Build die Build-Tools, und der Lauf endet mit
-          # "Skipping following packages as the license is not accepted".
-          SDKBIN=$(find "$HOME/.bubblewrap" -type f -name sdkmanager 2>/dev/null | head -1 || true)
-          if [ -n "$SDKBIN" ]; then
-            echo "sdkmanager: $SDKBIN"
-            yes | "$SDKBIN" --licenses > /dev/null || true
-          else
-            echo "Kein sdkmanager unter ~/.bubblewrap gefunden."
-          fi
+
+          SDK="$HOME/.bubblewrap/android_sdk"
+          export ANDROID_SDK_ROOT="$SDK"
+          export ANDROID_HOME="$SDK"
+
+          # Lizenzen direkt als Dateien ablegen. Das ist der einzige Weg, der
+          # ohne TTY zuverlässig greift: `sdkmanager --licenses` braucht eine
+          # Eingabe und scheiterte im CI ("Could not create settings").
+          mkdir -p "$SDK/licenses"
+          printf '\nd56f5187479451eabf01fb78af6dfcb131a6481e' > "$SDK/licenses/android-sdk-license"
+          printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee' >> "$SDK/licenses/android-sdk-license"
+          printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > "$SDK/licenses/android-sdk-preview-license"
+          ls -la "$SDK/licenses"
         shell: bash
 
       - name: Signaturschlüssel wiederherstellen
