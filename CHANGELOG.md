@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.9.1] — 11.12.2026
+
+### Behoben
+- **Die Markierung der eigenen Zeile im Tabellen-Widget ging nicht bis zum Rand.** Der seitliche
+  Rand des Widgets (14/12 dp) lag auf der Wurzel, die Zeilen saßen darin — die eingefärbte Fläche
+  endete deshalb vor dem Rand und wirkte an erster und letzter Spalte abgeschnitten. Jetzt trägt
+  die Zeile ihren Rand selbst (`widget_zeile_tabelle.xml`), die Wurzel keinen seitlichen mehr;
+  Kopf, Spaltenzeile, Trennlinie und Fuß behalten ihren Abstand einzeln. Die Markierung läuft von
+  Kante zu Kante.
+- Der Selbsttest der nativen Stufe hält das fest: seitlicher Rand auf der Zeile, keiner auf der
+  Wurzel — sonst schlägt `npm test` fehl.
+
 ## [2.9.0] — 11.12.2026
 
 ### Behoben

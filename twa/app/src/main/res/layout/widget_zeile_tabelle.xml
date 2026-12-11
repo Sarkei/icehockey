@@ -6,13 +6,19 @@
     Spalte; der Verein nimmt den Rest und kürzt sich mit Ellipse. Die Live-Marke
     sitzt hinter dem Namen, nicht davor — sonst rückten bei laufenden Partien
     die Vereinsnamen aus der Spalte.
+
+    Der seitliche Rand sitzt auf dieser Wurzel, nicht auf dem Widget: Dadurch
+    reicht die Fläche der eigenen Zeile (Rang bis Zuwachs) von Rand zu Rand —
+    die Markierung schneidet nicht mehr an der ersten und letzten Spalte ab.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_z_wurzel"
     android:layout_width="match_parent"
     android:layout_height="27dp"
     android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingEnd="12dp">
 
     <TextView
         android:id="@+id/w_z_rang"

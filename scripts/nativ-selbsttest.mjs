@@ -149,6 +149,24 @@ enthaelt(
   'w_lt_kopf_zu',
 );
 
+/*
+ * Die Markierung der eigenen Zeile muss von Rand zu Rand laufen. Das geht nur,
+ * wenn der seitliche Rand auf der Zeile sitzt und nicht auf der Widget-Wurzel —
+ * sonst endet die Fläche eine fingerbreit vor dem Rand und wirkt abgeschnitten.
+ */
+const zeilenRand = /paddingStart="14dp"/.test(zeileLayout) && /paddingEnd="12dp"/.test(zeileLayout);
+if (!zeilenRand) {
+  fehler.push('Zeile: seitlicher Rand fehlt — die Markierung endet vor dem Widget-Rand');
+} else {
+  geprueft.push('Zeile: seitlicher Rand auf der Zeile (Markierung bis zum Rand)');
+}
+const wurzelRand = grossLayout.match(/android:id="@\+id\/w_lt_wurzel"[\s\S]*?>/);
+if (wurzelRand && /padding(Start|Left|End|Right)/.test(wurzelRand[0])) {
+  fehler.push('Widget: seitlicher Rand liegt noch auf der Wurzel — Markierung wird abgeschnitten');
+} else {
+  geprueft.push('Widget: Wurzel ohne seitlichen Rand');
+}
+
 const grossInfo = lies(NATIV, 'res/xml/widget_live_tabelle_info.xml');
 enthaelt(
   'Anbieter: senkrecht mitwachsend, mit eigener Vorschau',

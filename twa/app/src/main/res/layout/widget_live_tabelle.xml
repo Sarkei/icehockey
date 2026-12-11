@@ -6,6 +6,10 @@
     Stand. Die Zeilen setzt `LiveTabelleWidget` zur Laufzeit zusammen, weil
     Anzahl und Live-Marken vom Server kommen; ein festes Layout müsste mit
     Platzhaltern für 14 oder 32 Vereine arbeiten.
+
+    Der seitliche Rand sitzt nicht auf der Wurzel, sondern in jedem Element
+    einzeln: Nur so kann die farbige Markierung der eigenen Zeile von Rand zu
+    Rand laufen, statt an der ersten und letzten Spalte abzuschneiden.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_lt_wurzel"
@@ -13,16 +17,16 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_flaeche"
     android:orientation="vertical"
-    android:paddingStart="14dp"
     android:paddingTop="13dp"
-    android:paddingEnd="12dp"
     android:paddingBottom="11dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="12dp">
 
         <TextView
             android:id="@+id/w_lt_kicker"
@@ -59,6 +63,8 @@
         android:layout_marginTop="9dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="12dp"
         android:paddingBottom="3dp">
 
         <TextView
@@ -126,10 +132,15 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="1dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="12dp"
         android:background="@color/widget_linie"
         android:contentDescription="@null" />
 
-    <!-- Zeilen kommen zur Laufzeit; Höhe 0 mit Gewicht, damit sie den Rest füllen. -->
+    <!-- Zeilen kommen zur Laufzeit; Höhe 0 mit Gewicht, damit sie den Rest füllen.
+         Die Zeilen tragen ihren seitlichen Rand selbst (siehe
+         `widget_zeile_tabelle.xml`), damit die Markierung der eigenen Zeile
+         über die volle Widget-Breite läuft. -->
     <LinearLayout
         android:id="@+id/w_lt_zeilen"
         android:layout_width="match_parent"
@@ -157,6 +168,8 @@
         android:includeFontPadding="false"
         android:letterSpacing="0.02"
         android:maxLines="1"
+        android:paddingStart="14dp"
+        android:paddingEnd="12dp"
         android:textColor="@color/widget_leise"
         android:textSize="10sp" />
 </LinearLayout>
