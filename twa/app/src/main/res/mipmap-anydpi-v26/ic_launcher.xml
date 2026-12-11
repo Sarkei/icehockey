@@ -13,11 +13,13 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
-<!-- Solar-Symbol: Verlauf als Hintergrund, Hantel als Vordergrund, dazu eine
-     einfarbige Fassung für die Themen-Symbole ab Android 13. Alle drei Bilder
-     erzeugt scripts/icons-bauen.py aus derselben Geometrie. -->
+<!-- Alle drei Ebenen entstehen in scripts/icons-bauen.py aus einer Geometrie:
+     Eis-Verlauf als Grund, Schläger mit Puck als Vordergrund, dazu eine
+     einfarbige Fassung für die Themen-Symbole ab Android 13. Der Hintergrund
+     ist eine PNG-Ebene und kein XML-Verlauf, damit Grund und Launcher-Symbol
+     nachweislich dieselben Farben tragen. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/icon_background" />
+    <background android:drawable="@mipmap/ic_background" />
     <foreground android:drawable="@mipmap/ic_foreground" />
     <monochrome android:drawable="@mipmap/ic_monochrome" />
 </adaptive-icon>

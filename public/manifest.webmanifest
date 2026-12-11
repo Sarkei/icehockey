@@ -1,35 +1,42 @@
 {
   "name": "Eishockey",
   "short_name": "Eishockey",
-  "description": "Eishockey — eigene App.",
+  "description": "DEL2, DEL und NHL: Tabelle, Spiele, Live-Ergebnisse und News zum Lieblingsverein.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#0e1211",
-  "theme_color": "#101312",
+  "orientation": "portrait",
+  "background_color": "#080b10",
+  "theme_color": "#080b10",
   "lang": "de",
+  "categories": [
+    "sports",
+    "news"
+  ],
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/icon-192.49675a96.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-512.87f25917.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
+      "src": "/icon-maskable-192.0d035a3e.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png"
+      "src": "/icon-maskable-512.30ba95ab.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

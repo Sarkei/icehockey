@@ -6,6 +6,28 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.5.2] — 11.12.2026
+
+### Behoben
+- **Die installierte App zeigte das Fitness-Symbol.** Im Android-Projekt lag
+  der komplette Symbolsatz des Fitness-Trackers: Hantel im Glut-Verlauf als
+  Launcher- und Adaptive Icon, Fitness-Splash, Fitness-Benachrichtigungssymbol,
+  sogar das Fitness-Manifest als `raw/web_app_manifest.json` im APK. Nur die
+  Web-Symbole waren eigene.
+
+### Geändert
+- **Eigenes Symbol in Eiszeit-Optik**: Eisblau-Verlauf als Grund, Schläger mit
+  Puck in Tinte — dieselbe Form wie die Marke im Kopf der App. Erzeugt für
+  Launcher, Adaptive Icon (mit einfarbiger Fassung für Themen-Symbole), Splash,
+  Benachrichtigung, Web-Favicon, PWA-Manifest, Windows-Symbol und Push-Badge.
+- **Eine Quelle statt vieler Dateien**: `scripts/icons-bauen.py` zeichnet alle
+  Größen aus einer Geometrie und schreibt sie an ihren Platz;
+  `scripts/make-icon.py` (nur Web) ist darin aufgegangen. Der Adaptive-Hintergrund
+  ist jetzt eine PNG-Ebene aus demselben Verlauf statt eines separaten
+  XML-Verlaufs, damit Grund und Launcher-Symbol nachweislich gleich aussehen.
+- Favicons und Manifest-Icons tragen neue Dateinamen (Inhalts-Hash), damit
+  Chrome nicht monatelang das alte Bild aus dem Cache zeigt.
+
 ## [2.5.1] — 11.12.2026
 
 ### Behoben
