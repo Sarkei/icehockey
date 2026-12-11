@@ -30,6 +30,7 @@
         android:id="@+id/w_z_rang"
         android:layout_width="22dp"
         android:layout_height="18dp"
+        android:layout_marginEnd="4dp"
         android:fontFeatureSettings="tnum"
         android:gravity="center"
         android:includeFontPadding="false"
