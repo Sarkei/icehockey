@@ -103,6 +103,24 @@ jobs:
           # hält die Version aus dem Manifest, ohne interaktiv nachzufragen.
           bubblewrap update --skipVersionUpgrade
 
+          # bubblewrap schreibt den versionName beim Vorab-Update nicht ins
+          # generierte Projekt (die APK meldete "versionName=null"). Deshalb
+          # hier ausdrücklich setzen.
+          node -e '
+            const fs = require("fs");
+            const f = "app/build.gradle";
+            let s = fs.readFileSync(f, "utf8");
+            s = s.replace(/versionCode\s+\d+/, "versionCode " + process.argv[2]);
+            if (/versionName\s+\S+/.test(s)) {
+              s = s.replace(/versionName\s+\S+/, "versionName \"" + process.argv[1] + "\"");
+            } else {
+              s = s.replace(/versionCode\s+\d+/, "versionCode " + process.argv[2] +
+                "\n        versionName \"" + process.argv[1] + "\"");
+            }
+            fs.writeFileSync(f, s);
+          ' "$V" "$CODE"
+          grep -nE "version(Name|Code)" app/build.gradle | head -4
+
           # Ab hier direkt Gradle statt `bubblewrap build`: dessen Node-Wrapper
           # sammelt den Gradle-Output in einem 1-MB-Puffer und bricht bei
           # Warnflut mit "stderr maxBuffer length exceeded" ab.
