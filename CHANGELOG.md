@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.12.1] — 11.12.2026
+
+### Behoben
+- **Nach dem letzten Abpfiff blieb die Live-Ansicht stehen**, wenn vorher der Live-Reiter gewählt
+  war: der Umschalter verschwindet mit dem Fenster, die Wahl blieb aber gesetzt. Jetzt gilt
+  außerhalb des Spieltag-Fensters immer die normale Tabelle (`live = fenster ? liveWahl ?? true : false`).
+
 ## [2.12.0] — 11.12.2026
 
 ### Behoben

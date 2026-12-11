@@ -61,7 +61,13 @@ export default function TabellePage({ konto }: { konto: Konto }) {
   const [neu, setNeu] = useState(0);
   const [offen, setOffen] = useState<Set<string>>(new Set());
 
-  const live = liveWahl ?? fenster;
+  /*
+   * Am Spieltag ist die Live-Ansicht vorgewählt; außerhalb des Fensters gibt es
+   * sie nicht, auch wenn vorher jemand auf „Live" getippt hatte. Ohne diese
+   * Bedingung bliebe nach dem letzten Abpfiff eine Live-Sortierung ohne
+   * Umschalter stehen.
+   */
+  const live = fenster ? liveWahl ?? true : false;
 
   useEffect(() => {
     let ab = false;
