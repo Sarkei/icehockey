@@ -1340,20 +1340,17 @@ a.spiel:hover, button.spiel:hover { background: var(--surface-2); }
 /* --- Spielplan: Tageskarten -------------------------------------------- */
 
 /*
- * Jeder Spieltag ist eine Karte, zwei stehen ab 900 px nebeneinander. Die
+ * Jeder Spieltag ist eine Karte über die volle Breite, eine unter der anderen —
+ * auch auf großen Bildschirmen, damit die Partien in Leserichtung bleiben. Die
  * Zeilen sind Parteien mit beiden Mannschaften untereinander — ausgeschriebene
  * Namen statt Kürzel, Tore in einer Spalte, damit das Auge sie runterlesen kann.
  */
 .spiel-raster {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-4);
   align-items: start;
   width: 100%;
-  max-width: 980px;
-}
-
-@media (min-width: 900px) {
-  .spiel-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .tag-karte {
@@ -1493,7 +1490,6 @@ a.partie:hover { background: var(--surface-2); }
 /* „Weitere Spieltage" — volle Breite, gleiche Kante wie das Raster. */
 .mehr-knopf {
   width: 100%;
-  max-width: 980px;
   min-height: 44px;
 }
 
