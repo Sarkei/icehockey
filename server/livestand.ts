@@ -6,9 +6,9 @@
  * gezielt für die eine laufende Partie gelesen — nicht für die ganze Liga.
  *
  * Was die Quellen hergeben (geprüft 11.12.2026 an laufenden Spielen):
- *  - DEL2 (del-2.org): Drittel und verstrichene Zeit als „1. Drittel (07:57)".
- *    Torschüsse veröffentlicht die Quelle erst im Spielbericht nach dem Spiel —
- *    während der Partie gibt es sie dort nicht. Deshalb `null` statt geraten.
+ *  - DEL2 (del-2.org): Drittel und Spielzeit als „2. Drittel (26:43)" — ab dem
+ *    zweiten Drittel die Gesamtspielzeit, `drittel.ts` rechnet um. Torschüsse
+ *    stehen live in der Seitenleiste derselben Spielseite („Schüsse auf Tor").
  *  - NHL (api-web.nhle.com): Drittel, Restzeit und Torschüsse je Team (Summe der
  *    `sog` aller Spieler) — die Schnittstelle liefert alles drei.
  */
@@ -64,14 +64,24 @@ async function del2Stand(spiel: Spiel): Promise<LiveStand | null> {
   const status = html.match(/game-hero-status[^>]*>\s*([^<]*)</i)?.[1] ?? '';
   const gelesen = parseDrittel(status);
 
+  /*
+   * Torschüsse stehen live in der Seitenleiste derselben Seite:
+   *   <strong>14</strong><span>Schüsse auf Tor</span><strong>9</strong>
+   * Das war bisher als „gibt es erst nach dem Spiel" abgehakt — falsch, die
+   * Werte wandern während der Partie. Fehlt der Block, bleibt es bei `null`.
+   */
+  const schuss =
+    html.match(
+      /<strong>(\d{1,3})<\/strong>\s*<span>\s*Sch(?:ü|ue)sse auf Tor\s*<\/span>\s*<strong>(\d{1,3})<\/strong>/i,
+    ) ?? null;
+
   return {
     drittel: gelesen?.drittel ?? null,
     uhrSekunden: gelesen?.sekunden ?? null,
     pause: gelesen?.pause ?? false,
     dauerSekunden: gelesen?.dauer ?? null,
-    /* Torschüsse gibt es bei del-2.org erst nach dem Abpfiff. */
-    schuesseHeim: null,
-    schuesseGast: null,
+    schuesseHeim: schuss ? Number(schuss[1]) : null,
+    schuesseGast: schuss ? Number(schuss[2]) : null,
     abgerufen: new Date().toISOString(),
   };
 }

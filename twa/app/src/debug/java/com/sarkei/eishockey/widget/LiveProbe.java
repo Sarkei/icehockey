@@ -14,8 +14,10 @@ import android.widget.RemoteViews;
  * `adb shell am start -n com.sarkei.eishockey/.widget.LiveProbe -e art live`.
  *
  * Arten: `live` (Widget + Meldung während der Partie), `vor` (Countdown),
- * `tabelle`, `leer`, `spiel-live` (Live-Ansicht mit Torschüssen),
- * `spiel-live-ohne` (dasselbe ohne Schüsse, wie bei del-2.org live).
+ * `tabelle` (Live-Tabelle mit Marken und Zuwachs-Spalte), `tabelle-ruhig`
+ * (normale Tabelle ohne Live-Spalten), `leer`, `spiel-live` (Live-Ansicht mit
+ * Torschüssen), `spiel-live-ohne` (dasselbe ohne Schüsse, falls eine Quelle
+ * sie nicht liefert).
  */
 public class LiveProbe extends Activity {
 
@@ -31,7 +33,7 @@ public class LiveProbe extends Activity {
      * damit die rote Marke und die live gerechneten Punkte sichtbar werden.
      * Die Namen sind echt, die Zahlen nicht — das steht auch im Bild.
      */
-    static String tabelleStand() {
+    static String tabelleStand(boolean live) {
         String[] teams = {
             "Krefeld Pinguine", "Dresdner Eislöwen", "Starbulls Rosenheim", "Kassel Huskies",
             "Eisbären Regensburg", "Lausitzer Füchse", "Ravensburg Towerstars", "EC Bad Nauheim",
@@ -43,7 +45,8 @@ public class LiveProbe extends Activity {
 
         StringBuilder zeilen = new StringBuilder();
         for (int i = 0; i < teams.length; i++) {
-            boolean live = i == 2 || i == 1;
+            boolean spielt = live && (i == 1 || i == 2);
+            int zuwachs = spielt && i == 2 ? 3 : 0;
             if (i > 0) {
                 zeilen.append(',');
             }
@@ -52,9 +55,15 @@ public class LiveProbe extends Activity {
                     .append("\"team\":\"").append(teams[i]).append("\",")
                     .append("\"kurz\":\"\",")
                     .append("\"spiele\":").append(spiele[i]).append(',')
-                    .append("\"punkte\":").append(punkte[i] + (i == 2 ? 3 : 0)).append(',')
-                    .append("\"live\":").append(live).append(',')
-                    .append("\"stand\":").append(live ? "\"2:1\"" : "null").append(',')
+                    .append("\"punkte\":").append(punkte[i] + zuwachs).append(',')
+                    .append("\"zuwachs\":").append(zuwachs).append(',')
+                    .append("\"lage\":")
+                    .append(spielt ? (i == 2 ? "\"fuehrt\"" : "\"gleich\"") : "null")
+                    .append(',')
+                    .append("\"live\":").append(spielt).append(',')
+                    .append("\"stand\":")
+                    .append(spielt ? (i == 2 ? "\"2:1\"" : "\"1:1\"") : "null")
+                    .append(',')
                     .append("\"eigen\":").append(i == 2)
                     .append('}');
         }
@@ -64,7 +73,8 @@ public class LiveProbe extends Activity {
                 + "\"verbunden\":true,"
                 + "\"verein\":{\"name\":\"Starbulls Rosenheim\",\"kurz\":\"SBR\"},"
                 + "\"liga\":\"del2\","
-                + "\"ligaLive\":true,"
+                + "\"ligaLive\":" + live + ","
+                + "\"ligaFenster\":" + live + ","
                 + "\"ligaAnpfiff\":\"" + iso(jetzt + 26 * 60 * 60_000L) + "\","
                 + "\"stand\":" + jetzt + ","
                 + "\"tabelleZeilen\":[" + zeilen + "]"
@@ -143,13 +153,16 @@ public class LiveProbe extends Activity {
         int rand = (int) (12 * getResources().getDisplayMetrics().density);
         wurzel.setPadding(rand, rand * 4, rand, rand);
 
-        if ("tabelle".equals(art) || "leer".equals(art)) {
-            Stand tab = "leer".equals(art) ? Stand.leer() : Stand.ausJson(tabelleStand());
+        if ("tabelle".equals(art) || "tabelle-ruhig".equals(art) || "leer".equals(art)) {
+            Stand tab = "leer".equals(art)
+                    ? Stand.leer()
+                    : Stand.ausJson(tabelleStand(!"tabelle-ruhig".equals(art)));
             RemoteViews gross = LiveTabelleWidget.baue(this, tab);
             android.view.View v = gross.apply(this, null);
             float dichte = getResources().getDisplayMetrics().density;
+            /* 380 dp: so breit ist eine 4er-Zelle auf Tims Pixel 10 Pro. */
             wurzel.addView(v, new LinearLayout.LayoutParams(
-                    (int) (340 * dichte), (int) (520 * dichte)));
+                    (int) (380 * dichte), (int) (520 * dichte)));
             setContentView(wurzel);
             return;
         }

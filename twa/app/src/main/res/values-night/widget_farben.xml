@@ -26,8 +26,12 @@
     <color name="widget_knopf_leise">#1D2A33</color>
     <color name="widget_knopf_leise_text">#EAF4F9</color>
     <color name="widget_konfig_grund">#080B10</color>
-    <!-- Live-Marke und eigene Zeile der großen Tabelle. -->
+    <!-- Live-Marke und eigene Zeile der großen Tabelle. Grün = führt, rot =
+         liegt hinten, neutral = Gleichstand. Dazu die Zuwachs-Spalte. -->
     <color name="widget_live">#E23A4C</color>
     <color name="widget_live_tinte">#FFFFFF</color>
+    <color name="widget_marke_gruen">#17864C</color>
+    <color name="widget_marke_gleich">#4C6573</color>
+    <color name="widget_gruen_text">#5BD69B</color>
     <color name="widget_zeile_eigen">#1F58CBF2</color>
 </resources>

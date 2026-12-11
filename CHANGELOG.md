@@ -4,7 +4,36 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [2.9.0] — 11.12.2026
+
+### Behoben
+- **Die Spieluhr im Live-Widget fehlte ab dem zweiten Drittel.** del-2.org zählt die
+  **Gesamtspielzeit** durch („2. Drittel (26:43)" = 6:43 im zweiten Drittel). Der Parser gab den
+  Wert roh weiter, das Widget rechnete `1200 − 1603` und blendete die Uhr wegen negativer Restzeit
+  aus. `server/drittel.ts` rechnet jetzt auf das laufende Drittel um (auch `3. Drittel (45:12)` →
+  5:12, Nachspielzeit eines Drittels bleibt lesbar, Verlängerung ab 60:00).
+- **Torschüsse fehlten im Widget — die Quelle liefert sie doch.** „Schüsse auf Tor" steht live in
+  der Seitenleiste derselben Spielseite (`<strong>14</strong><span>Schüsse auf Tor</span>…`). Die
+  frühere Annahme „erst nach dem Abpfiff" war falsch; `livestand.ts` liest die Werte jetzt mit.
+  Gilt damit auch in der App (Spielkarte) und im Spiel-Widget.
+
+### Neu
+- **Tabellen-Widget: Live-Marke in grün/rot/neutral.** Führt der Verein in seiner laufenden
+  Partie, ist die Marke grün, liegt er hinten rot, bei Gleichstand neutral. Die Lage kommt vom
+  Server (`lage` je Zeile), damit App und Widget nie auseinanderlaufen.
+- **Neue Spalte „+" (Zuwachs).** Ganz rechts steht, wie viele Punkte die laufende Partie gerade
+  bringt: „+3" grün bei Führung, „0" rot bei Rückstand, sonst leise. Wert ist `livePunkte − punkte`
+  aus derselben Rechnung wie die Tabelle.
+- **Live-Spalten nur am Spieltag.** Ab einer Stunde vor dem ersten Anpfiff trägt die Tabelle
+  Marken und Zuwachs-Spalte, nach dem letzten Abpfiff ist sie wieder die normale Tabelle
+  (`ligaFenster`). Ein Weckruf öffnet das Fenster pünktlich statt erst beim nächsten Herzschlag.
+- Widget-Vorschau zeigt alle drei Lagen samt Zuwachs-Spalte; die Debug-Probe hat dafür
+  `tabelle` (live) und `tabelle-ruhig` (ohne Live-Spalten).
+
+### Prüfungen
+- `scripts/widget-status-test.ts`: Lage je Verein gegen echte laufende Partien, +3 für Führende,
+  Fenster (90 min vorher zu, 40 min vorher offen, nach Abpfiff zu).
+- `npm run test:drittel` um Gesamtspielzeit-Fälle erweitert (12 Fälle), `npm test` grün.
 
 ## [2.8.0] — 11.12.2026
 

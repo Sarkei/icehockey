@@ -29,6 +29,11 @@ public class LiveTabelleWidget extends AppWidgetProvider {
     /** Mehr Zeilen passen auf keinen Homescreen; der Fuß nennt den Rest. */
     static final int MAX_ZEILEN = 16;
 
+    /** Lage aus `/api/widget/status` — bestimmt die Farbe der Live-Marke. */
+    private static final String LAGE_FUEHRT = "fuehrt";
+    private static final String LAGE_ZURUECK = "zurueck";
+    private static final String LAGE_GLEICH = "gleich";
+
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         WidgetAktualisierer.zeichne(context, Stand.ausJson(WidgetDaten.statusJson(context)));
@@ -72,9 +77,16 @@ public class LiveTabelleWidget extends AppWidgetProvider {
         int partien = Math.max(1, beteiligt / 2);
         v.setTextViewText(R.id.w_lt_meta, s.ligaLive ? c.getString(R.string.widget_lt_meta_live, partien) : "");
 
+        /*
+         * Live-Spalten nur am Spieltag: ab einer Stunde vor dem ersten
+         * Anpfiff bis zum letzten Abpfiff. Danach ist es die normale Tabelle —
+         * Tim will an einem spielfreien Abend keine „LIVE 0"-Marken.
+         */
+        v.setViewVisibility(R.id.w_lt_kopf_zu, s.ligaFenster ? View.VISIBLE : View.GONE);
+
         int anzahl = Math.min(s.zeilen.size(), MAX_ZEILEN);
         for (int i = 0; i < anzahl; i++) {
-            v.addView(R.id.w_lt_zeilen, zeile(c, s.zeilen.get(i)));
+            v.addView(R.id.w_lt_zeilen, zeile(c, s.zeilen.get(i), s.ligaFenster));
         }
 
         String zeit = zeitText(s.standMillis);
@@ -88,7 +100,7 @@ public class LiveTabelleWidget extends AppWidgetProvider {
         return v;
     }
 
-    private static RemoteViews zeile(Context c, Stand.Zeile z) {
+    private static RemoteViews zeile(Context c, Stand.Zeile z, boolean fenster) {
         RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.widget_zeile_tabelle);
         r.setTextViewText(R.id.w_z_rang, String.valueOf(z.rang));
         r.setTextViewText(R.id.w_z_name, z.team);
@@ -102,8 +114,39 @@ public class LiveTabelleWidget extends AppWidgetProvider {
                     z.stand.isEmpty()
                             ? c.getString(R.string.widget_live_kurz)
                             : c.getString(R.string.widget_live_stand, z.stand));
+            /* Grün führt, rot liegt hinten, neutral ist Gleichstand. */
+            int marke = R.drawable.widget_live_marke;
+            if (LAGE_FUEHRT.equals(z.lage)) {
+                marke = R.drawable.widget_live_marke_gruen;
+            } else if (LAGE_GLEICH.equals(z.lage)) {
+                marke = R.drawable.widget_live_marke_gleich;
+            }
+            r.setInt(R.id.w_z_live, "setBackgroundResource", marke);
         } else {
             r.setViewVisibility(R.id.w_z_live, View.GONE);
+        }
+
+        if (fenster) {
+            /*
+             * Zuwachs durch die laufende Partie: „+3" bei Führung, „0" sonst.
+             * Rot nur, wenn der Verein gerade hinten liegt — ein Verein ohne
+             * Spiel bekommt keine rote Null.
+             */
+            r.setViewVisibility(R.id.w_z_zu, View.VISIBLE);
+            r.setTextViewText(
+                    R.id.w_z_zu,
+                    z.zuwachs > 0 ? "+" + z.zuwachs : String.valueOf(z.zuwachs));
+            int farbe;
+            if (z.zuwachs > 0) {
+                farbe = R.color.widget_gruen_text;
+            } else if (z.live && LAGE_ZURUECK.equals(z.lage)) {
+                farbe = R.color.widget_live;
+            } else {
+                farbe = R.color.widget_leise;
+            }
+            r.setInt(R.id.w_z_zu, "setTextColor", c.getColor(farbe));
+        } else {
+            r.setViewVisibility(R.id.w_z_zu, View.GONE);
         }
 
         if (z.eigen) {

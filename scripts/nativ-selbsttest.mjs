@@ -119,11 +119,35 @@ enthaelt(
   'widget_lt_fuss',
 );
 
+enthaelt(
+  'Widget: Marke je Lage und Zuwachs-Spalte',
+  gross,
+  'widget_live_marke_gruen',
+  'widget_live_marke_gleich',
+  'setBackgroundResource',
+  'w_z_zu',
+  'ligaFenster',
+);
+
 const zeileLayout = lies(NATIV, 'res/layout/widget_zeile_tabelle.xml');
-enthaelt('Layout: Zeile mit Live-Plakette', zeileLayout, 'w_z_rang', 'w_z_live', 'widget_live_marke');
+enthaelt(
+  'Layout: Zeile mit Live-Plakette und Zuwachs',
+  zeileLayout,
+  'w_z_rang',
+  'w_z_live',
+  'w_z_zu',
+  'widget_live_marke',
+);
 
 const grossLayout = lies(NATIV, 'res/layout/widget_live_tabelle.xml');
-enthaelt('Layout: Kopf, Zeilenbehälter, Fuß', grossLayout, 'w_lt_zeilen', 'w_lt_leer', 'w_lt_fuss');
+enthaelt(
+  'Layout: Kopf, Zuwachs-Spalte, Zeilenbehälter, Fuß',
+  grossLayout,
+  'w_lt_zeilen',
+  'w_lt_leer',
+  'w_lt_fuss',
+  'w_lt_kopf_zu',
+);
 
 const grossInfo = lies(NATIV, 'res/xml/widget_live_tabelle_info.xml');
 enthaelt(
@@ -174,6 +198,22 @@ enthaelt(
   'tabelleZeilen:',
   'ligaLive:',
   'ligaAnpfiff:',
+);
+enthaelt(
+  'Server: Lage, Zuwachs und Zeitfenster der Tabelle',
+  route,
+  'zuwachs:',
+  'lage:',
+  'ligaFenster',
+  "'fuehrt'",
+  "'zurueck'",
+);
+
+const drittel = lies(join(WURZEL, 'server'), 'drittel.ts');
+enthaelt(
+  'Server: Gesamtspielzeit wird auf das Drittel umgerechnet',
+  drittel,
+  'nummer - 1) * dauer',
 );
 
 /* --------------------------------------------------------- Erlaubnis */

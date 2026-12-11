@@ -83,4 +83,22 @@
         android:textColor="@color/widget_tinte"
         android:textSize="13sp"
         android:textStyle="bold" />
+
+    <!--
+        Zuwachs durch die laufende Partie: „+3“ oder „0“. Steht nur da, solange
+        der Spieltag läuft (Fenster ab einer Stunde vor dem ersten Anpfiff) und
+        wird sonst ausgeblendet — dann ist es die normale Tabelle.
+    -->
+    <TextView
+        android:id="@+id/w_z_zu"
+        android:layout_width="32dp"
+        android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_leise"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>

@@ -136,6 +136,15 @@ public final class LivePlan {
         long zeit = eigen <= 0 ? jetzt + TAKT_HERZ : Math.min(eigen, jetzt + TAKT_HERZ);
         if (s.ligaAnpfiffMillis > jetzt) {
             zeit = Math.min(zeit, s.ligaAnpfiffMillis + 60_000L);
+            /*
+             * Das Zeitfenster der Tabelle beginnt eine Stunde vor dem ersten
+             * Anpfiff. Ohne diesen Weckruf erschienen die Live-Spalten erst
+             * beim nächsten Herzschlag — bis zu 15 Minuten zu spät.
+             */
+            long fenster = s.ligaAnpfiffMillis - FENSTER_VOR + 5_000L;
+            if (fenster > jetzt) {
+                zeit = Math.min(zeit, fenster);
+            }
         }
         return zeit;
     }

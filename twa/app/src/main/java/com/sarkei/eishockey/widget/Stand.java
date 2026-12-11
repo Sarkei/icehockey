@@ -78,6 +78,9 @@ final class Stand {
     /* Liga-Tabelle für das große Widget */
     String liga = "";
     boolean ligaLive;
+    /* Live-Spalten der Tabelle: ab einer Stunde vor dem ersten Anpfiff des
+       Tages bis zum letzten Abpfiff. Danach ist sie die normale Tabelle. */
+    boolean ligaFenster;
     long ligaAnpfiffMillis;
     long standMillis;
     final List<Zeile> zeilen = new ArrayList<>();
@@ -91,6 +94,10 @@ final class Stand {
         int punkte;
         boolean live;
         String stand = "";
+        /** Punkte, die die laufende Partie gerade bringt (+3 bei Führung, sonst 0). */
+        int zuwachs;
+        /** „fuehrt", „zurueck", „gleich" — Farbe der Live-Marke. */
+        String lage = "";
         boolean eigen;
     }
 
@@ -109,6 +116,7 @@ final class Stand {
             s.liga = o.optString("liga", "");
             s.standMillis = o.optLong("stand", 0L);
             s.ligaLive = o.optBoolean("ligaLive", false);
+            s.ligaFenster = o.optBoolean("ligaFenster", s.ligaLive);
             s.ligaAnpfiffMillis = zeitAus(o.optString("ligaAnpfiff", ""));
 
             JSONArray zeilen = o.optJSONArray("tabelleZeilen");
@@ -125,6 +133,8 @@ final class Stand {
                 eine.punkte = z.optInt("punkte", 0);
                 eine.live = z.optBoolean("live", false);
                 eine.stand = z.optString("stand", "");
+                eine.zuwachs = z.optInt("zuwachs", 0);
+                eine.lage = z.optString("lage", "");
                 eine.eigen = z.optBoolean("eigen", false);
                 s.zeilen.add(eine);
             }

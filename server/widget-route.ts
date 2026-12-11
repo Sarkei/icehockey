@@ -119,7 +119,7 @@ function beteiligt(spiel: Spiel, verein: string): boolean {
   );
 }
 
-async function statusAntwort(
+export async function statusAntwort(
   quelle: WidgetQuelle,
   liga: Liga,
   verein: string,
@@ -143,18 +143,49 @@ async function statusAntwort(
   const detail = laufend ? await ladeLiveStand(liga, laufend) : null;
 
   /*
-   * Wer spielt gerade in der Liga? Kurzname → Stand. Das große Widget setzt
-   * daraus die rote Live-Marke an die Tabellenzeile und rechnet die Punkte
-   * aus derselben Tabelle wie die App — ein zweiter Rechenweg wäre genau der
-   * Fehler, der beim Fitness-Tracker zu abweichenden Zahlen geführt hat.
+   * Wer spielt gerade in der Liga? Kurzname → Stand und Lage. Das große
+   * Widget setzt daraus die Live-Marke an die Tabellenzeile (grün bei Führung,
+   * rot bei Rückstand) und rechnet die Punkte aus derselben Tabelle wie die
+   * App — ein zweiter Rechenweg wäre genau der Fehler, der beim Fitness-Tracker
+   * zu abweichenden Zahlen geführt hat.
    */
   const ligaSpiele = quelle.spiele(liga);
-  const liveStand = new Map<string, string>();
+  type Lage = 'fuehrt' | 'zurueck' | 'gleich';
+  const liveStand = new Map<string, { stand: string; lage: Lage }>();
+  const lage = (eigen: number, gegner: number): Lage =>
+    eigen > gegner ? 'fuehrt' : eigen < gegner ? 'zurueck' : 'gleich';
   for (const s of ligaSpiele) {
     if (!s.live || s.heimTore == null || s.gastTore == null) continue;
-    liveStand.set(s.heim.kurz, `${s.heimTore}:${s.gastTore}`);
-    liveStand.set(s.gast.kurz, `${s.gastTore}:${s.heimTore}`);
+    liveStand.set(s.heim.kurz, {
+      stand: `${s.heimTore}:${s.gastTore}`,
+      lage: lage(s.heimTore, s.gastTore),
+    });
+    liveStand.set(s.gast.kurz, {
+      stand: `${s.gastTore}:${s.heimTore}`,
+      lage: lage(s.gastTore, s.heimTore),
+    });
   }
+
+  /*
+   * Wann die große Tabelle die Live-Spalten trägt: ab einer Stunde vor dem
+   * ersten Anpfiff des Tages, solange an diesem Spieltag noch etwas offen ist.
+   * Vorher und nach dem letzten Abpfiff ist sie die normale Tabelle — Tim will
+   * keine „LIVE 0"-Marken an einem spielfreien Abend.
+   */
+  const heuteBerlin = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(
+    new Date(jetzt),
+  );
+  const heuteSpiele = ligaSpiele.filter(
+    (s) => String(s.datum ?? '').slice(0, 10) === heuteBerlin,
+  );
+  const ersterAnpfiff = heuteSpiele
+    .map((s) => beginnAus(s.datum, s.zeit))
+    .filter((d): d is Date => d != null)
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+  const spieltagOffen = heuteSpiele.some((s) => !s.beendet);
+  const ligaFenster =
+    liveStand.size > 0 ||
+    (ersterAnpfiff != null && spieltagOffen && jetzt >= ersterAnpfiff.getTime() - 60 * 60_000);
 
   /* Nächster Anpfiff der Liga: damit der Wecker der Widgets pünktlich in den
      Live-Takt springt statt auf den halbstündlichen Launcher-Takt zu warten. */
@@ -283,20 +314,27 @@ async function statusAntwort(
          genau den Teil ab, den man lesen will. */
       const ohneKuerzel =
         z.kurz && z.team.endsWith(z.kurz) ? z.team.slice(0, -z.kurz.length).trim() : z.team;
+      const info = liveStand.get(z.kurz);
+      const livePunkte = z.livePunkte ?? z.punkte;
       return {
         rang: z.liveRang || z.rang,
         team: ohneKuerzel || z.team,
         kurz: z.kurz,
         spiele: z.spiele,
-        punkte: z.livePunkte ?? z.punkte,
-        live: liveStand.has(z.kurz),
-        stand: liveStand.get(z.kurz) ?? null,
+        punkte: livePunkte,
+        /* Zuwachs durch die laufende Partie: +3 bei Führung, sonst 0. */
+        zuwachs: livePunkte - z.punkte,
+        lage: info?.lage ?? null,
+        live: Boolean(info),
+        stand: info?.stand ?? null,
         eigen:
           z.team.toLowerCase().includes(verein.toLowerCase()) ||
           (kurz !== '' && z.kurz.toLowerCase() === kurz.toLowerCase()),
       };
     }),
     ligaLive: liveStand.size > 0,
+    /* Ab einer Stunde vor dem ersten Anpfiff trägt die Tabelle Live-Spalten. */
+    ligaFenster,
     ligaAnpfiff: naechsterAnpfiff?.beginn?.toISOString() ?? null,
     stand: jetzt,
   };

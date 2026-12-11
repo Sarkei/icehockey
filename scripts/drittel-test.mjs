@@ -26,9 +26,26 @@ pruefe(
   'Drittelpause',
   gleich(parseDrittel('1. Drittel beendet'), { drittel: 1, sekunden: 1200, dauer: 1200, pause: true }),
 );
+/*
+ * Ab dem zweiten Drittel zählt del-2.org die Gesamtspielzeit durch. Am
+ * 11.12.2026 an fünf laufenden Partien abgelesen: „2. Drittel (24:15)“ bis
+ * „2. Drittel (30:28)“ — mit Drittelzeit wäre das unmöglich.
+ */
 pruefe(
-  'Nachspielzeit über 20 Minuten',
-  gleich(parseDrittel('2. Drittel (20:58)'), { drittel: 2, sekunden: 1258, dauer: 1200, pause: false }),
+  'Gesamtspielzeit im zweiten Drittel',
+  gleich(parseDrittel('2. Drittel (26:43)'), { drittel: 2, sekunden: 403, dauer: 1200, pause: false }),
+);
+pruefe(
+  'zweites Drittel beginnt',
+  gleich(parseDrittel('2. Drittel (20:00)'), { drittel: 2, sekunden: 0, dauer: 1200, pause: false }),
+);
+pruefe(
+  'Gesamtspielzeit im dritten Drittel',
+  gleich(parseDrittel('3. Drittel (45:12)'), { drittel: 3, sekunden: 312, dauer: 1200, pause: false }),
+);
+pruefe(
+  'Nachspielzeit im ersten Drittel bleibt lesbar',
+  gleich(parseDrittel('1. Drittel (21:12)'), { drittel: 1, sekunden: 1272, dauer: 1200, pause: false }),
 );
 pruefe(
   'Verlängerung',

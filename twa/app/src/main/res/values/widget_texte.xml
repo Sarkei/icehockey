@@ -40,6 +40,7 @@
     <string name="widget_lt_spalte_verein">VEREIN</string>
     <string name="widget_lt_spalte_sp">SP</string>
     <string name="widget_lt_spalte_p">P</string>
+    <string name="widget_lt_spalte_zu">+</string>
     <string name="widget_lt_fuss">Stand %1$s</string>
     <string name="widget_lt_fuss_gekuerzt">Stand %1$s · Top %2$d von %3$d</string>
     <string name="widget_lt_nicht_gekoppelt">Tippen zum Verbinden</string>

@@ -107,6 +107,20 @@
             android:textColor="@color/widget_leise"
             android:textSize="9sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/w_lt_kopf_zu"
+            android:layout_width="32dp"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.08"
+            android:maxLines="1"
+            android:text="@string/widget_lt_spalte_zu"
+            android:textColor="@color/widget_leise"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 
     <TextView
