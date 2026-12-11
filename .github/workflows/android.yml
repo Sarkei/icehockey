@@ -66,6 +66,13 @@ jobs:
           set -euo pipefail
           cd twa
 
+          # Der Runner setzt ANDROID_SDK_ROOT auf sein eigenes SDK, bubblewrap
+          # nutzt sein eigenes. Gradle bricht ab, wenn beide auseinanderlaufen,
+          # also beide auf das bubblewrap-SDK zeigen lassen.
+          export ANDROID_HOME="$HOME/.bubblewrap/android_sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "SDK: $ANDROID_HOME"
+
           # Version aus dem Tag (oder aus package.json bei manuellem Lauf).
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             V="${GITHUB_REF_NAME#v}"
