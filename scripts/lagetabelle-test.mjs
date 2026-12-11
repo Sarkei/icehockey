@@ -1,0 +1,105 @@
+/**
+ * Live-Lage: eine Rechnung für App und Widget.
+ *
+ * Prüft ohne Netz, mit erfundenen Partien: Punkte, Marke (Lage), Zuwachs und
+ * das Spieltag-Fenster — die vier Dinge, an denen App und Widget
+ * auseinanderlaufen könnten.
+ */
+import { tabelleMitLage, spieltagFenster } from '../tmp/lagetabelle.mjs';
+
+let fehler = 0;
+function pruefe(name, ok, zusatz = '') {
+  console.log(`${ok ? 'OK  ' : 'FEHL'} ${name}${zusatz ? ' — ' + zusatz : ''}`);
+  if (!ok) fehler += 1;
+}
+
+function zeile(kurz, team, punkte, diff = 0) {
+  return {
+    rang: 0,
+    team,
+    kurz,
+    spiele: 10,
+    tore: 30,
+    gegentore: 30 - diff,
+    punkte,
+    diff,
+    form: 'SSNSN',
+  };
+}
+
+const tabelle = [
+  zeile('AAA', 'Erster Verein AAA', 20, 8),
+  zeile('BBB', 'Zweiter Verein BBB', 17, 4),
+  zeile('CCC', 'Dritter Verein CCC', 14, 1),
+  zeile('DDD', 'Vierter Verein DDD', 11, -5),
+];
+
+function spiel(heim, gast, heimTore, gastTore, live, beendet, datum, zeit) {
+  return {
+    id: `${heim}-${gast}`,
+    datum,
+    zeit,
+    heim: { name: heim, kurz: heim },
+    gast: { name: gast, kurz: gast },
+    heimTore,
+    gastTore,
+    live,
+    beendet,
+    spieltag: 30,
+  };
+}
+
+const jetzt = new Date('2026-12-11T20:00:00+01:00').getTime();
+const tag = '2026-12-11';
+
+/* ------------------------------------------------------------ ohne Spiel */
+
+const leer = tabelleMitLage(tabelle, [], jetzt);
+pruefe('ohne Partie: keine Live-Marke', leer.ligaLive === false);
+pruefe('ohne Partie: kein Fenster', leer.ligaFenster === false);
+pruefe(
+  'ohne Partie: Zuwachs überall 0',
+  [...leer.felder.values()].every((f) => f.zuwachs === 0 && f.live === false),
+);
+
+/* ---------------------------------------------------------- laufendes Spiel */
+
+const laufend = [
+  spiel('AAA', 'BBB', 2, 1, true, false, tag, '19:30'),
+  spiel('CCC', 'DDD', 1, 3, true, false, tag, '19:30'),
+];
+const mit = tabelleMitLage(tabelle, laufend, jetzt);
+const f = (k) => mit.felder.get(k);
+
+pruefe('live: führendes Team bekommt +3', f('AAA').zuwachs === 3, `${f('AAA').zuwachs}`);
+pruefe('live: zurückliegendes Team bekommt 0', f('BBB').zuwachs === 0);
+pruefe('live: Lage führt', f('AAA').lage === 'fuehrt' && f('BBB').lage === 'zurueck');
+pruefe('live: Stand aus Sicht des Vereins', f('AAA').stand === '2:1' && f('BBB').stand === '1:2');
+pruefe('live: Gastgeber hinten ist rot, Gast führt', f('CCC').lage === 'zurueck' && f('DDD').lage === 'fuehrt');
+pruefe('live: drei Punkte wandern in die Tabelle', mit.zeilen.find((z) => z.kurz === 'AAA').livePunkte === 23);
+pruefe('live: Fenster offen', mit.ligaFenster === true && mit.ligaLive === true);
+
+/* -------------------------------------------------------------- Gleichstand */
+
+const gleich = tabelleMitLage(tabelle, [spiel('AAA', 'BBB', 2, 2, true, false, tag, '19:30')], jetzt);
+pruefe('Gleichstand: keine Punkte für niemanden', gleich.felder.get('AAA').zuwachs === 0 && gleich.felder.get('BBB').zuwachs === 0);
+pruefe('Gleichstand: Lage neutral', gleich.felder.get('AAA').lage === 'gleich');
+
+/* ------------------------------------------------------------------ Fenster */
+
+const spaeter = spiel('AAA', 'BBB', null, null, false, false, tag, '20:30');
+pruefe('30 min vor Anpfiff: Fenster offen', spieltagFenster([spaeter], jetzt, false) === true);
+
+const frueh = spiel('AAA', 'BBB', null, null, false, false, tag, '21:30');
+pruefe('90 min vor Anpfiff: Fenster noch zu', spieltagFenster([frueh], jetzt, false) === false);
+
+const fertig = spiel('AAA', 'BBB', 3, 2, false, true, tag, '19:30');
+pruefe('Spieltag vorbei: Fenster zu', spieltagFenster([fertig], jetzt, false) === false);
+
+const morgen = spiel('AAA', 'BBB', null, null, false, false, '2026-12-12', '19:30');
+pruefe('nur morgen ein Spiel: Fenster zu', spieltagFenster([morgen], jetzt, false) === false);
+
+pruefe('laufende Partie hält das Fenster offen, auch nach Mitternacht', spieltagFenster([], jetzt, true) === true);
+
+console.log(fehler === 0 ? '\nAlle Prüfungen grün' : `\n${fehler} Prüfungen fehlgeschlagen`);
+process.exit(fehler === 0 ? 0 : 1);

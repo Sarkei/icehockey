@@ -1,16 +1,17 @@
 {
   "name": "icehockey",
   "private": true,
-  "version": "2.9.2",
+  "version": "2.9.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --outfile=server.js --packages=external",
     "start": "node server.js",
-    "test": "node scripts/design-selbsttest.mjs && node scripts/nativ-selbsttest.mjs && npm run test:zustand && npm run test:drittel",
+    "test": "node scripts/design-selbsttest.mjs && node scripts/nativ-selbsttest.mjs && npm run test:zustand && npm run test:drittel && npm run test:lage",
     "test:zustand": "esbuild src/lib/spielzustand.ts --bundle --platform=node --format=esm --outfile=tmp/spielzustand.mjs && node scripts/spielzustand-test.mjs",
-    "test:drittel": "esbuild server/drittel.ts --bundle --platform=node --format=esm --outfile=tmp/drittel.mjs && node scripts/drittel-test.mjs"
+    "test:drittel": "esbuild server/drittel.ts --bundle --platform=node --format=esm --outfile=tmp/drittel.mjs && node scripts/drittel-test.mjs",
+    "test:lage": "esbuild server/lagetabelle.ts --bundle --platform=node --format=esm --outfile=tmp/lagetabelle.mjs && node scripts/lagetabelle-test.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

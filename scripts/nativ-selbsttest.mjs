@@ -248,8 +248,16 @@ enthaelt(
   'zuwachs:',
   'lage:',
   'ligaFenster',
+);
+/* Die Rechnung selbst liegt seit 2.9.3 in einer Datei — App und Widget teilen sie. */
+const lagetabelle = lies(join(WURZEL, 'server'), 'lagetabelle.ts');
+enthaelt(
+  'Server: eine Rechnung für App und Widget',
+  lagetabelle,
   "'fuehrt'",
   "'zurueck'",
+  'ligaFenster',
+  'tabelleMitLage',
 );
 
 const drittel = lies(join(WURZEL, 'server'), 'drittel.ts');

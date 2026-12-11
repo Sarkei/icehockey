@@ -21,7 +21,6 @@ import {
   newsFuer,
   ladeArtikel,
   reicheNewsAn,
-  rechneLiveTabelle,
   ladeClubInfo,
   ladeSpielerInfo,
   type Liga,
@@ -39,6 +38,7 @@ import { kalenderRouter } from './server/kalender-route';
 import { widgetRouter, initWidgets } from './server/widget-route';
 import { ladeLiveStand } from './server/livestand';
 import { minutenBisAnpfiff } from './server/zeit';
+import { tabelleMitLage } from './server/lagetabelle';
 import { setzeArchivPool, initKalenderArchiv, archiviereSpiele } from './server/kalender-archiv';
 
 /** Versand an ein Konto in der Form, die `benachrichtige` erwartet. */
@@ -528,21 +528,40 @@ app.get('/api/:liga/tabelle', (req, res) => {
   if (!liga) return res.status(400).json({ fehler: 'Unbekannte Liga.' });
   const live = String(req.query.live ?? '') === '1';
   const c = CACHE[liga];
-  const zeilen = live ? rechneLiveTabelle(c.tabelle, c.spiele) : c.tabelle;
+  const jetzt = Date.now();
+  /*
+   * Die Lage wird immer gerechnet, nicht nur bei `?live=1`: die App zeigt die
+   * normale Tabelle aus derselben Antwort und entscheidet selbst, wann sie auf
+   * Live umschaltet. Ohne diese Felder müsste sie raten, ob gerade gespielt
+   * wird — genau daran hing die Tabelle bis 2.9.2 fest.
+   */
+  const lage = tabelleMitLage(c.tabelle, c.spiele, jetzt);
+  const quelle = live ? lage.zeilen : c.tabelle;
 
   /*
    * Wappen in hoher Auflösung einsetzen. Die Tabelle selbst liefert nur
    * 50×50-Bilder, die auf dem Handy unscharf aussehen.
    */
-  const mitWappen = zeilen.map((z) => ({
-    ...z,
-    logo: wappenUrl((z as { team?: string }).team ?? '') ?? (z as { logo?: string }).logo ?? null,
-  }));
+  const mitWappen = quelle.map((z) => {
+    const feld = lage.felder.get(z.kurz);
+    return {
+      ...z,
+      logo: wappenUrl((z as { team?: string }).team ?? '') ?? (z as { logo?: string }).logo ?? null,
+      live: feld?.live ?? false,
+      stand: feld?.live ? feld.stand : null,
+      lage: feld?.lage ?? null,
+      zuwachs: feld?.zuwachs ?? 0,
+    };
+  });
 
   res.json({
     zeilen: mitWappen,
     stand: c.tabelleStand,
+    /* Zeitpunkt dieser Rechnung — der Fuß der Live-Tabelle zählt damit sichtbar mit. */
+    berechnet: jetzt,
     liveBerechnet: live,
+    ligaLive: lage.ligaLive,
+    ligaFenster: lage.ligaFenster,
   });
 });
 

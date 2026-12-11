@@ -17,7 +17,8 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import { pool, requireKonto, type KontoRequest } from './konten.js';
-import { rechneLiveTabelle, type Liga, type Spiel, type TabellenZeile } from './ligen.js';
+import { type Liga, type Spiel, type TabellenZeile } from './ligen.js';
+import { tabelleMitLage } from './lagetabelle.js';
 import { beginnAus } from './zeit.js';
 import { ladeLiveStand } from './livestand.js';
 import { wappenUrl } from './wappen.js';
@@ -125,9 +126,10 @@ export async function statusAntwort(
   verein: string,
   kurz: string,
 ): Promise<unknown> {
-  const tabelle = rechneLiveTabelle(quelle.tabelle(liga), quelle.spiele(liga));
-  const zeile = tabellenzeile(tabelle, verein);
   const jetzt = Date.now();
+  const lageTabelle = tabelleMitLage(quelle.tabelle(liga), quelle.spiele(liga), jetzt);
+  const tabelle = lageTabelle.zeilen;
+  const zeile = tabellenzeile(tabelle, verein);
   const heute = new Date(jetzt).toISOString().slice(0, 10);
 
   const eigene = quelle
@@ -143,49 +145,19 @@ export async function statusAntwort(
   const detail = laufend ? await ladeLiveStand(liga, laufend) : null;
 
   /*
-   * Wer spielt gerade in der Liga? Kurzname → Stand und Lage. Das große
-   * Widget setzt daraus die Live-Marke an die Tabellenzeile (grün bei Führung,
-   * rot bei Rückstand) und rechnet die Punkte aus derselben Tabelle wie die
-   * App — ein zweiter Rechenweg wäre genau der Fehler, der beim Fitness-Tracker
+   * Wer spielt gerade in der Liga? Kurzname → Stand und Lage. Kommt aus
+   * `lagetabelle.ts`, also aus derselben Rechnung wie die Tabelle der App —
+   * ein zweiter Rechenweg wäre genau der Fehler, der beim Fitness-Tracker
    * zu abweichenden Zahlen geführt hat.
    */
   const ligaSpiele = quelle.spiele(liga);
-  type Lage = 'fuehrt' | 'zurueck' | 'gleich';
-  const liveStand = new Map<string, { stand: string; lage: Lage }>();
-  const lage = (eigen: number, gegner: number): Lage =>
-    eigen > gegner ? 'fuehrt' : eigen < gegner ? 'zurueck' : 'gleich';
-  for (const s of ligaSpiele) {
-    if (!s.live || s.heimTore == null || s.gastTore == null) continue;
-    liveStand.set(s.heim.kurz, {
-      stand: `${s.heimTore}:${s.gastTore}`,
-      lage: lage(s.heimTore, s.gastTore),
-    });
-    liveStand.set(s.gast.kurz, {
-      stand: `${s.gastTore}:${s.heimTore}`,
-      lage: lage(s.gastTore, s.heimTore),
-    });
-  }
-
+  const liveStand = lageTabelle.felder;
   /*
-   * Wann die große Tabelle die Live-Spalten trägt: ab einer Stunde vor dem
-   * ersten Anpfiff des Tages, solange an diesem Spieltag noch etwas offen ist.
-   * Vorher und nach dem letzten Abpfiff ist sie die normale Tabelle — Tim will
-   * keine „LIVE 0"-Marken an einem spielfreien Abend.
+   * Wann die große Tabelle die Live-Spalten trägt (ab einer Stunde vor dem
+   * ersten Anpfiff bis zum letzten Abpfiff), steht in `lagetabelle.ts` —
+   * dieselbe Regel für App und Widget.
    */
-  const heuteBerlin = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(
-    new Date(jetzt),
-  );
-  const heuteSpiele = ligaSpiele.filter(
-    (s) => String(s.datum ?? '').slice(0, 10) === heuteBerlin,
-  );
-  const ersterAnpfiff = heuteSpiele
-    .map((s) => beginnAus(s.datum, s.zeit))
-    .filter((d): d is Date => d != null)
-    .sort((a, b) => a.getTime() - b.getTime())[0];
-  const spieltagOffen = heuteSpiele.some((s) => !s.beendet);
-  const ligaFenster =
-    liveStand.size > 0 ||
-    (ersterAnpfiff != null && spieltagOffen && jetzt >= ersterAnpfiff.getTime() - 60 * 60_000);
+  const ligaFenster = lageTabelle.ligaFenster;
 
   /* Nächster Anpfiff der Liga: damit der Wecker der Widgets pünktlich in den
      Live-Takt springt statt auf den halbstündlichen Launcher-Takt zu warten. */

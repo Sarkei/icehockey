@@ -754,6 +754,37 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 .tabelle__verein { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tabelle__wappen { width: 24px; height: 24px; object-fit: contain; flex: none; }
 
+/* Name und Live-Marke stehen untereinander: nebeneinander hätte die Marke dem
+   Vereinsnamen bei 360 px die Hälfte der Breite genommen. Der Name füllt die
+   Spalte (kein `align-items: flex-start`), sonst kürzt er nicht mit Ellipse,
+   sondern läuft in die Spalte für die Spiele. */
+.tabelle__namen { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+/*
+ * Live-Marke am Verein: grün führt, rot liegt hinten, neutral ist Gleichstand.
+ * Textfarbe ist die Fläche — im dunklen Thema liegt sie hell auf dunkler
+ * Schrift und umgekehrt, ohne dass eine der beiden Varianten unlesbar wird.
+ */
+.tabelle__live {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  height: 13px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--muted);
+  color: var(--surface);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabelle__live.is-fuehrt { background: var(--success); }
+.tabelle__live.is-zurueck { background: var(--danger); }
+
 .tabelle__name {
   min-width: 0;
   overflow: hidden;
@@ -784,6 +815,34 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 
 .tabelle__pfeil { justify-self: end; color: var(--muted); }
 
+/*
+ * Zuwachs durch die laufende Partie: „+3" grün bei Führung, „0" rot, wenn der
+ * Verein gerade hinten liegt. Vereine ohne Spiel bleiben leise — dieselbe
+ * Regel wie im großen Widget.
+ */
+.tabelle__zu {
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabelle__zu.is-plus { color: var(--success); }
+.tabelle__zu.is-minus { color: var(--danger); }
+
+/* Im Spieltag-Fenster trägt die Tabelle die Zuwachsspalte. Der Platz dafür
+   kommt aus den Zahlenspalten, nicht vom Vereinsnamen — sonst kürzen bei
+   360–390 px die langen Namen, die seit 2.6.1 vollständig dastehen. */
+.tabelle--fenster .tabelle__kopf,
+.tabelle--fenster .tabelle__zeile {
+  grid-template-columns: 24px minmax(0, 1fr) 18px 28px 24px 12px;
+  column-gap: 5px;
+  padding: 0 8px;
+}
+
+.tabelle--fenster .tabelle__kopf > :nth-child(5) { text-align: right; }
+
 .tabelle__details {
   padding: 10px 12px 12px;
   background: var(--surface-2);
@@ -800,13 +859,28 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
     padding: 0 10px;
   }
   .tabelle__name { font-size: 13px; }
+  .tabelle__wappen { width: 22px; height: 22px; }
   .tabelle__pfeil { width: 13px; height: 13px; }
+  /*
+   * Die Zuwachsspalte darf den Vereinsnamen nicht kürzen, sonst passen bei
+   * 360 px nicht mehr alle vierzehn Namen (Vorgabe aus 2.6.1). Der Platz kommt
+   * deshalb aus Rang, Spielen, Punkten, Pfeil und Rand — die tragen alle nur
+   * zwei Zeichen.
+   */
+  .tabelle--fenster .tabelle__kopf,
+  .tabelle--fenster .tabelle__zeile {
+    grid-template-columns: 22px minmax(0, 1fr) 16px 26px 22px 10px;
+    column-gap: 4px;
+    padding: 0 6px;
+  }
 }
 
 @media (min-width: 768px) {
   .tabelle__kopf,
   .tabelle__zeile { grid-template-columns: 32px minmax(0, 1fr) 36px 52px 18px; }
   .tabelle__name { font-size: 14px; }
+  .tabelle--fenster .tabelle__kopf,
+  .tabelle--fenster .tabelle__zeile { grid-template-columns: 32px minmax(0, 1fr) 34px 48px 40px 18px; }
 }
 
 /* --- Reiter ----------------------------------------------------------- */

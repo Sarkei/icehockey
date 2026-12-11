@@ -4,6 +4,29 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.9.3] — 11.12.2026
+
+### Behoben
+- **Die Tabelle in der App lud nicht nach.** Der 15-Sekunden-Takt hing am Live-Reiter, und der
+  wurde nur beim Öffnen der Seite einmal bestimmt: Wer die Tabelle vor dem Anpfiff aufrief, behielt
+  den Stand von vor dem Spiel, und der Fuß zeigte den Zeitstempel der Basistabelle (zehn Minuten
+  alt). Jetzt holt die Seite einen Datenstrom — die live gerechnete Tabelle — im Spieltag-Fenster
+  alle 15 s, sonst alle 60 s, pausiert im Hintergrund und lädt beim Zurückkehren sofort. Sie
+  schaltet selbst auf Live, sobald irgendwo gespielt wird, und nach dem letzten Abpfiff zurück.
+- **Der Stand im Fuß zählt jetzt Sekunden** („Stand 21:58:12 · live gerechnet") und kommt vom
+  Server-Zeitpunkt der Rechnung, nicht mehr vom Zeitstempel der Basistabelle.
+
+### Neu
+- **Live-Marken in der Tabelle der App**, wie im Widget: „LIVE 2:1" unter dem Vereinsnamen, grün
+  bei Führung, rot bei Rückstand, neutral bei Gleichstand; rechts die Spalte **+** mit dem Zuwachs
+  durch die laufende Partie (grün, wenn es zählt; rot, wenn der Verein hinten liegt). Beide
+  erscheinen ab einer Stunde vor dem ersten Anpfiff und verschwinden nach dem letzten Abpfiff.
+- **Eine Rechnung für App und Widget:** `server/lagetabelle.ts` liefert Rang, Punkte, Marke,
+  Zuwachs und Zeitfenster an beide Oberflächen. Zwei getrennte Wege hatten schon einmal
+  abweichende Zahlen erzeugt.
+- Prüfungen: `npm run test:lage` (16 Fälle, ohne Netz) und ein Eintrag im nativen Selbsttest, der
+  die gemeinsame Quelle festhält.
+
 ## [2.9.2] — 11.12.2026
 
 ### Behoben

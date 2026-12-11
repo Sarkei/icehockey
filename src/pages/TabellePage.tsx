@@ -14,6 +14,16 @@
  *
  * Die Zone wird über Form und Farbe unterschieden, nicht nur über den Farbton:
  * Platz 1–4 gefüllt, 5–6 mit Rahmen, 7–10 gestrichelt, 11–14 rot hinterlegt.
+ *
+ * **Nachladen (2.9.3):** Die Seite holt *einen* Datenstrom — die live
+ * gerechnete Tabelle — und zeigt daraus wahlweise die normale Tabelle oder die
+ * Live-Ansicht. Vorher hing der 15-Sekunden-Takt am Live-Reiter, der nur beim
+ * Öffnen einmal bestimmt wurde: wer die Tabelle vor dem Anpfiff öffnete, behielt
+ * den Stand von vor dem Spiel, und der Fuß zeigte weiter den Zeitstempel der
+ * Basistabelle. Tim: „Die live tabelle in der app aktualisiert sich auch nicht
+ * automatisch." Jetzt läuft der Takt immer (15 s im Spieltag-Fenster, sonst
+ * 60 s), schaltet selbst auf Live und zurück und schreibt den Rechenzeitpunkt
+ * sekundengenau in den Fuß.
  */
 
 import { Fragment, useEffect, useState } from 'react';
@@ -40,94 +50,119 @@ function zoneFuer(rang: number, gesamt: number): Zone | null {
   return null;
 }
 
+/** Takt: am Spieltag so oft wie die Live-Ansicht, sonst ruhig. */
+const TAKT_LIVE = 15_000;
+const TAKT_RUHE = 60_000;
+
 export default function TabellePage({ konto }: { konto: Konto }) {
   const [zeilen, setZeilen] = useState<TabellenZeile[]>([]);
-  const [live, setLive] = useState(false);
+  /* `null` heißt: automatisch — live, sobald irgendwo gespielt wird. */
+  const [liveWahl, setLiveWahl] = useState<boolean | null>(null);
+  const [ligaLive, setLigaLive] = useState(false);
+  const [fenster, setFenster] = useState(false);
   const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
   const [stand, setStand] = useState(0);
+  const [berechnet, setBerechnet] = useState(0);
+  const [neu, setNeu] = useState(0);
   const [offen, setOffen] = useState<Set<string>>(new Set());
 
+  const live = liveWahl ?? ligaLive;
+
   useEffect(() => {
     let ab = false;
-    setLaedt(true);
-    api
-      .tabelle(konto.liga, live)
-      .then((r) => {
-        if (!ab) {
-          setZeilen(r.zeilen ?? []);
-          setStand(r.stand ?? 0);
-          setFehler(null);
-        }
-      })
-      .catch((e: unknown) => {
+    let timer = 0;
+    let laeuft = false;
+    let schnell = false;
+
+    const holen = async (): Promise<boolean> => {
+      try {
+        const r = await api.tabelle(konto.liga, true);
+        if (ab) return schnell;
+        setZeilen(r.zeilen ?? []);
+        setStand(r.stand ?? 0);
+        setBerechnet(r.berechnet ?? r.stand ?? 0);
+        setLigaLive(Boolean(r.ligaLive));
+        setFenster(Boolean(r.ligaFenster));
+        setFehler(null);
+        return Boolean(r.ligaLive || r.ligaFenster);
+      } catch (e: unknown) {
         if (!ab) setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler');
-      })
-      .finally(() => {
+        return schnell;
+      } finally {
         if (!ab) setLaedt(false);
-      });
+      }
+    };
+
+    const weiter = () => {
+      window.clearTimeout(timer);
+      if (ab || document.visibilityState === 'hidden') return;
+      timer = window.setTimeout(lauf, schnell ? TAKT_LIVE : TAKT_RUHE);
+    };
+
+    const lauf = async () => {
+      if (ab || laeuft) return;
+      laeuft = true;
+      try {
+        schnell = await holen();
+      } finally {
+        laeuft = false;
+      }
+      weiter();
+    };
+
+    /*
+     * Im Hintergrund pausieren und beim Zurückkehren sofort nachladen — sonst
+     * zeigt die App nach dem Aufwachen den Stand von vorhin, bis der nächste
+     * Takt fällig wäre.
+     */
+    const beiSicht = () => {
+      if (document.visibilityState === 'visible') void lauf();
+      else window.clearTimeout(timer);
+    };
+
+    void lauf();
+    document.addEventListener('visibilitychange', beiSicht);
     return () => {
       ab = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', beiSicht);
     };
-  }, [live, konto.liga]);
-
-  /*
-   * Live ist der Standard, solange irgendwo gespielt wird. Ohne diese Prüfung
-   * blieb die Tabelle auf dem Stand von vor dem Anpfiff stehen, während das
-   * Widget die Marken schon wandern ließ — Tim: „die live tabelle in der app
-   * aktualisiert sich auch nicht automatisch". Wer die reine Tabelle sehen
-   * will, schaltet sie um; der 15-Sekunden-Takt unten hängt am Reiter.
-   */
-  useEffect(() => {
-    let ab = false;
-    api
-      .spiele(konto.liga, true)
-      .then((r) => {
-        if (!ab && (r.spiele ?? []).some((s) => s.live)) setLive(true);
-      })
-      .catch(() => {});
-    return () => {
-      ab = true;
-    };
-  }, [konto.liga]);
-
-  useEffect(() => {
-    if (!live) return;
-    const t = window.setInterval(() => {
-      void api
-        .tabelle(konto.liga, true)
-        .then((r) => setZeilen(r.zeilen ?? []))
-        .catch(() => {});
-    }, 15_000);
-    return () => window.clearInterval(t);
-  }, [live, konto.liga]);
+  }, [konto.liga, neu]);
 
   const eigener = konto.verein_name.toLowerCase();
   const gesamt = zeilen.length;
 
   /* Bei DEL und NHL gelten andere Zonen — Markierungen nur in der DEL2. */
   const mitZonen = konto.liga === 'del2';
+  /* Live-Marken und Zuwachsspalte nur im Spieltag-Fenster, wie im Widget. */
+  const mitLiveSpalten = live && fenster;
+
+  /* Ohne Live ist der echte Rang die Ordnung — die Live-Antwort sortiert nach Live-Punkten. */
+  const angezeigt = live ? zeilen : [...zeilen].sort((a, b) => a.rang - b.rang);
 
   const umschalten = (key: string) =>
     setOffen((alt) => {
-      const neu = new Set(alt);
-      if (neu.has(key)) neu.delete(key);
-      else neu.add(key);
-      return neu;
+      const anzahl = new Set(alt);
+      if (anzahl.has(key)) anzahl.delete(key);
+      else anzahl.add(key);
+      return anzahl;
     });
 
   const neuLaden = () => {
     setFehler(null);
     setLaedt(true);
-    void api
-      .tabelle(konto.liga, live)
-      .then((r) => {
-        setZeilen(r.zeilen ?? []);
-        setStand(r.stand ?? 0);
-      })
-      .catch((e: unknown) => setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler'))
-      .finally(() => setLaedt(false));
+    setNeu((n) => n + 1);
   };
+
+  const zeit = (millis: number, mitSekunden: boolean) =>
+    new Date(millis).toLocaleString('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      ...(mitSekunden ? { second: '2-digit' } : {}),
+    });
 
   return (
     <div className="seite">
@@ -147,7 +182,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
           role="tab"
           aria-selected={!live}
           className={`reiter__knopf${!live ? ' is-active' : ''}`}
-          onClick={() => setLive(false)}
+          onClick={() => setLiveWahl(false)}
         >
           <Table2 size={14} aria-hidden />Tabelle
         </button>
@@ -156,7 +191,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
           role="tab"
           aria-selected={live}
           className={`reiter__knopf${live ? ' is-active' : ''}`}
-          onClick={() => setLive(true)}
+          onClick={() => setLiveWahl(true)}
         >
           <Radio size={14} aria-hidden />Live
         </button>
@@ -176,33 +211,44 @@ export default function TabellePage({ konto }: { konto: Konto }) {
             Erneut versuchen
           </button>
         </div>
-      ) : zeilen.length === 0 ? (
+      ) : angezeigt.length === 0 ? (
         <div className="leer">
           <strong>Noch keine Tabelle</strong>
           <span>Die Liga hat für diese Saison keine Daten geliefert.</span>
         </div>
       ) : (
-        <div className="tabelle" role="table" aria-label="Tabelle">
+        <div
+          className={`tabelle${mitLiveSpalten ? ' tabelle--fenster' : ''}`}
+          role="table"
+          aria-label="Tabelle"
+        >
           <div className="tabelle__kopf" role="row">
             <span role="columnheader">#</span>
             <span role="columnheader">Verein</span>
             <span role="columnheader" title="Spiele">Sp</span>
             <span role="columnheader" title="Punkte">P</span>
+            {mitLiveSpalten && (
+              <span role="columnheader" title="Punkte aus der laufenden Partie">
+                +
+              </span>
+            )}
             <span aria-hidden="true" />
           </div>
 
-          {zeilen.map((z) => {
+          {angezeigt.map((z) => {
             const key = z.kurz || z.team;
             const ich = z.team.toLowerCase().includes(eigener);
             const rang = live ? z.liveRang ?? z.rang : z.rang;
             const punkte = live ? z.livePunkte ?? z.punkte : z.punkte;
-            const delta = live ? (z.livePunkte ?? z.punkte) - z.punkte : 0;
             const zone = mitZonen ? zoneFuer(rang, gesamt) : null;
             const istOffen = offen.has(key);
             const name =
               z.kurz && z.team.endsWith(z.kurz)
                 ? z.team.slice(0, -z.kurz.length).trim()
                 : z.team;
+            const zuwachs = z.zuwachs ?? 0;
+            const zuKlasse =
+              zuwachs > 0 ? ' is-plus' : z.live && z.lage === 'zurueck' ? ' is-minus' : '';
 
             return (
               <Fragment key={key}>
@@ -211,7 +257,9 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                   role="row"
                   tabIndex={0}
                   aria-expanded={istOffen}
-                  aria-label={`${z.team}, Platz ${rang}, ${punkte} Punkte — Details ${istOffen ? 'schließen' : 'öffnen'}`}
+                  aria-label={`${z.team}, Platz ${rang}, ${punkte} Punkte${
+                    mitLiveSpalten ? `, ${zuwachs > 0 ? '+' : ''}${zuwachs} aus laufender Partie` : ''
+                  } — Details ${istOffen ? 'schließen' : 'öffnen'}`}
                   onClick={() => umschalten(key)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -229,27 +277,36 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                   </span>
                   <span className="tabelle__verein">
                     {z.logo && <img className="tabelle__wappen" src={z.logo} alt="" loading="lazy" />}
-                    <Link
-                      className="tabelle__name"
-                      to={`/verein/${encodeURIComponent(z.team)}`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {name}
-                    </Link>
+                    <span className="tabelle__namen">
+                      <Link
+                        className="tabelle__name"
+                        to={`/verein/${encodeURIComponent(z.team)}`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {name}
+                      </Link>
+                      {mitLiveSpalten && z.live && (
+                        <span
+                          className={`tabelle__live${
+                            z.lage === 'fuehrt'
+                              ? ' is-fuehrt'
+                              : z.lage === 'zurueck'
+                                ? ' is-zurueck'
+                                : ''
+                          }`}
+                        >
+                          {z.stand ? `LIVE ${z.stand}` : 'LIVE'}
+                        </span>
+                      )}
+                    </span>
                   </span>
                   <span className="tabelle__sp">{z.spiele}</span>
-                  <span className="tabelle__p">
-                    {punkte}
-                    {delta !== 0 && (
-                      <span
-                        className="klein"
-                        style={{ color: delta > 0 ? 'var(--success)' : 'var(--danger)' }}
-                      >
-                        {delta > 0 ? '+' : ''}
-                        {delta}
-                      </span>
-                    )}
-                  </span>
+                  <span className="tabelle__p">{punkte}</span>
+                  {mitLiveSpalten && (
+                    <span className={`tabelle__zu${zuKlasse}`}>
+                      {zuwachs > 0 ? `+${zuwachs}` : zuwachs}
+                    </span>
+                  )}
                   <ChevronDown
                     className="tabelle__pfeil"
                     size={15}
@@ -320,10 +377,22 @@ export default function TabellePage({ konto }: { konto: Konto }) {
         </section>
       )}
 
-      {stand > 0 && (
+      {/*
+       * Der Fuß muss zeigen, dass nachgeführt wird. Im Spieltag-Fenster zählt er
+       * Sekunden („Stand 21:58:12") — vorher stand hier der Zeitstempel der
+       * Basistabelle, der sich zehn Minuten nicht rührt und die Tabelle tot
+       * aussehen ließ.
+       */}
+      {live && berechnet > 0 ? (
         <p className="leise" style={{ fontSize: 11 }}>
-          Stand: {new Date(stand).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+          Stand: {zeit(berechnet, mitLiveSpalten)} · live gerechnet
         </p>
+      ) : (
+        stand > 0 && (
+          <p className="leise" style={{ fontSize: 11 }}>
+            Stand: {zeit(stand, false)}
+          </p>
+        )
       )}
     </div>
   );

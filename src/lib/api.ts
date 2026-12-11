@@ -17,6 +17,13 @@ export type TabellenZeile = {
   form: string;
   livePunkte?: number;
   liveRang?: number;
+  /** Spielt der Verein gerade? Marke und Zuwachs kommen aus derselben Rechnung wie im Widget. */
+  live?: boolean;
+  /** Stand aus Sicht des Vereins, z. B. „2:1“. */
+  stand?: string | null;
+  lage?: 'fuehrt' | 'zurueck' | 'gleich' | null;
+  /** Punkte, die die laufende Partie gerade einbringt (0 oder 3). */
+  zuwachs?: number;
 };
 
 export type Spiel = {
@@ -330,9 +337,15 @@ async function anfrage<T>(pfad: string, opts: RequestInit = {}): Promise<T> {
 
 export const api = {
   tabelle: (liga: Liga, live = false) =>
-    anfrage<{ zeilen: TabellenZeile[]; stand: number; liveBerechnet: boolean }>(
-      `/api/${liga}/tabelle${live ? '?live=1' : ''}`,
-    ),
+    anfrage<{
+      zeilen: TabellenZeile[];
+      stand: number;
+      /** Zeitpunkt dieser Rechnung (Serverzeit) — der Live-Fuß zählt damit sichtbar mit. */
+      berechnet?: number;
+      liveBerechnet: boolean;
+      ligaLive?: boolean;
+      ligaFenster?: boolean;
+    }>(`/api/${liga}/tabelle${live ? '?live=1' : ''}`),
   spiele: (liga: Liga, nurLive = false, verein?: string, seit?: number) => {
     const p = new URLSearchParams();
     if (nurLive) p.set('live', '1');
