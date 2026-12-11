@@ -58,6 +58,10 @@ jobs:
       - name: APK bauen
         env:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          # Ohne diese beiden fragt bubblewrap interaktiv nach den Passwörtern
+          # und stirbt an fehlendem TTY.
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
           cd twa
@@ -72,29 +76,33 @@ jobs:
           CODE=$(( MA * 10000 + MI * 100 + PA ))
           echo "Baue Eishockey $V (versionCode $CODE)"
 
-          # Manifest auf die Zielversion setzen, BEVOR bubblewrap läuft. Sonst
-          # findet es einen Versionsunterschied und fragt interaktiv nach
-          # versionName/versionCode — und `yes` beantwortet das mit „y".
+          # Manifest vorbereiten. Zwei Dinge sind hier wichtig:
+          # 1. versionCode um eins kleiner als das Ziel, weil bubblewrap beim
+          #    Projekt-Update selbst +1 rechnet. `build` reicht --versionName
+          #    nicht weiter, deshalb kommt die Version aus dem Manifest.
+          # 2. signingKey muss gesetzt sein. Fehlt er, läuft bubblewrap nach
+          #    dem Update in einen undefined-Zugriff ("reading 'path'").
           node -e '
             const fs = require("fs");
             const datei = "twa-manifest.json";
             const m = JSON.parse(fs.readFileSync(datei, "utf8"));
             m.appVersionName = process.argv[1];
-            m.appVersionCode = Number(process.argv[2]);
+            m.appVersionCode = Number(process.argv[2]) - 1;
+            m.signingKey = { path: process.env.HOME + "/keys/app.keystore", alias: "sarkei" };
             fs.writeFileSync(datei, JSON.stringify(m, null, 2) + "\n");
           ' "$V" "$CODE"
-          grep -E 'appVersion' twa-manifest.json
+          grep -E 'appVersion|signingKey' twa-manifest.json
 
-          # `yes` beantwortet nur noch "Projekt neu erzeugen?".
-          yes | bubblewrap build \
+          # Antworten in Reihenfolge: "Projekt neu erzeugen?" -> y,
+          # "versionName for the new App version" -> $V. Alles weitere
+          # (Passwörter) kommt über die Umgebungsvariablen oben.
+          printf 'y\n%s\n' "$V" | bubblewrap build \
             --skipPwaValidation \
             --signingKeyPath "$HOME/keys/app.keystore" \
-            --signingKeyAlias sarkei \
-            --keystorePassword "$KS_PASS" \
-            --keyPassword "$KS_PASS" \
-            --versionName "$V" \
-            --versionCode "$CODE" || {
-              echo "Erster Versuch fehlgeschlagen - Log siehe oben"; exit 1; }
+            --signingKeyAlias sarkei || {
+              echo "Build fehlgeschlagen - Log siehe oben"; exit 1; }
+
+          grep -E '"appVersion' twa-manifest.json
 
       - name: APK umbenennen
         id: benennen
