@@ -326,7 +326,12 @@ export async function statusAntwort(
           (kurz !== '' && z.kurz.toLowerCase() === kurz.toLowerCase()),
       };
     }),
-    ligaLive: liveStand.size > 0,
+    /*
+     * `liveStand` ist `lageTabelle.felder` und enthält jeden Verein — `size > 0`
+     * war deshalb immer wahr und das Widget schrieb „1 live", auch wenn längst
+     * niemand mehr spielte. Ob wirklich gespielt wird, sagt die Rechnung.
+     */
+    ligaLive: lageTabelle.ligaLive,
     /* Ab einer Stunde vor dem ersten Anpfiff trägt die Tabelle Live-Spalten. */
     ligaFenster,
     ligaAnpfiff: naechsterAnpfiff?.beginn?.toISOString() ?? null,

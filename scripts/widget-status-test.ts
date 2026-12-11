@@ -116,6 +116,8 @@ const leer: WidgetQuelle = { tabelle: () => tabelle, spiele: () => [] };
 
 const ohneSpiel = (await statusAntwort(leer, 'del2', 'Starbulls Rosenheim', 'SBR')) as Antwort;
 pruefe('ohne Spieltag: Fenster zu', ohneSpiel.ligaFenster === false);
+/* `felder` enthält jeden Verein — „live" darf daraus nicht abgeleitet werden. */
+pruefe('ohne Spieltag: kein „live" im Kopf', ohneSpiel.ligaLive === false);
 
 const spieleZu = (beginn: Date, beendet: boolean): WidgetQuelle => ({
   tabelle: () => tabelle,
@@ -124,6 +126,10 @@ const spieleZu = (beginn: Date, beendet: boolean): WidgetQuelle => ({
 
 const in90 = new Date(Date.now() + 90 * 60_000);
 const in40 = new Date(Date.now() + 40 * 60_000);
+const heuteTag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+const in40Tag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(in40);
+/* Kurz vor Mitternacht fällt „in 40 Minuten" auf den nächsten Tag — dann tut es eine Partie, die vor fünf Minuten angestoßen wurde. */
+const knappStart = in40Tag === heuteTag ? in40 : new Date(Date.now() - 5 * 60_000);
 
 const frueh = (await statusAntwort(
   spieleZu(in90, false), 'del2', 'Starbulls Rosenheim', 'SBR',
@@ -131,9 +137,9 @@ const frueh = (await statusAntwort(
 pruefe('90 Minuten vor dem Anpfiff: Fenster noch zu', frueh.ligaFenster === false);
 
 const knapp = (await statusAntwort(
-  spieleZu(in40, false), 'del2', 'Starbulls Rosenheim', 'SBR',
+  spieleZu(knappStart, false), 'del2', 'Starbulls Rosenheim', 'SBR',
 )) as Antwort;
-pruefe('40 Minuten vor dem Anpfiff: Fenster offen', knapp.ligaFenster === true);
+pruefe('kurz vor oder nach dem Anpfiff: Fenster offen', knapp.ligaFenster === true);
 
 const fertig = (await statusAntwort(
   spieleZu(new Date(Date.now() - 20 * 60_000), true), 'del2', 'Starbulls Rosenheim', 'SBR',
@@ -152,20 +158,14 @@ pruefe(
   ohneSpiel.tabelleZeilen.every((z) => z.marke === 'keine' && !z.bald),
 );
 
-const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
-const knappTag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(in40);
-if (knappTag === heute) {
-  pruefe(
-    '40 Minuten vor Anpfiff: nur die beiden Vereine tragen die Anpfiffzeit',
-    knapp.tabelleZeilen.filter((z) => z.bald).length === 2 &&
-      marke(knapp, 'SBR')?.bald === true &&
-      marke(knapp, 'DRE')?.bald === true &&
-      knapp.tabelleZeilen.filter((z) => z.marke === 'keine').length === 12,
-  );
-  pruefe('Marke nennt die Anpfiffzeit', Boolean(marke(knapp, 'SBR')?.anpfiff));
-} else {
-  console.log('Anpfiff in 40 Minuten fällt auf den nächsten Tag — Marke nicht prüfbar.');
-}
+pruefe(
+  'kurz vor dem Anpfiff: nur die beiden Vereine tragen die Anpfiffzeit',
+  knapp.tabelleZeilen.filter((z) => z.bald).length === 2 &&
+    marke(knapp, 'SBR')?.bald === true &&
+    marke(knapp, 'DRE')?.bald === true &&
+    knapp.tabelleZeilen.filter((z) => z.marke === 'keine').length === 12,
+);
+pruefe('Marke nennt die Anpfiffzeit', Boolean(marke(knapp, 'SBR')?.anpfiff));
 
 if (fehler > 0) {
   console.error(`\n${fehler} Prüfungen fehlgeschlagen`);

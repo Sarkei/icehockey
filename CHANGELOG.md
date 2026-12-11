@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.12.2] — 11.12.2026
+
+### Behoben
+- **„1 live" im Widget, auch ohne laufende Partie.** Der Status leitete `ligaLive` aus der Zahl der
+  Tabelleneinträge ab (`felder.size > 0`) — die ist immer 14. Jetzt zählt die Rechnung
+  (`lageTabelle.ligaLive`), und der Widget-Kopf bleibt leer, wenn niemand spielt. Beim Prüfen des
+  echten Status-Endpunkts aufgefallen, nicht geraten.
+
 ## [2.12.1] — 11.12.2026
 
 ### Behoben
