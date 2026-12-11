@@ -13,9 +13,9 @@ import java.util.Locale;
 /**
  * Nächstes-Spiel-Widget: Gegner, Countdown bis zum Anpfiff, Anstoßzeit.
  *
- * Läuft eine Partie, zeigt dasselbe Widget den Stand statt des Countdowns.
- * Eine Zahl, die Tim ohne Öffnen der App wissen will — deshalb keine drei
- * gleichrangigen Werte.
+ * Läuft eine Partie, wechselt dasselbe Widget in die Live-Ansicht
+ * (`widget_spiel_live.xml`): Wappen außen, Namen innen, Stand in der Mitte,
+ * darunter die Torschüsse je Team und Drittel mit ablaufender Uhr.
  */
 public class SpielWidget extends AppWidgetProvider {
 
@@ -40,32 +40,10 @@ public class SpielWidget extends AppWidgetProvider {
         }
 
         if (s.live) {
-            v.setTextViewText(
-                    R.id.w_spiel_kicker,
-                    c.getString(R.string.widget_kicker_live, drittelText(c, s.liveDrittel)));
-            v.setTextViewText(R.id.w_spiel_meta, "");
-            v.setViewVisibility(R.id.w_spiel_countdown, android.view.View.GONE);
-            v.setViewVisibility(R.id.w_spiel_gross, android.view.View.VISIBLE);
-            v.setTextViewText(R.id.w_spiel_gross, s.liveHeimTore + ":" + s.liveGastTore);
-            v.setTextViewText(R.id.w_spiel_klein, s.liveHeim + " – " + s.liveGast);
+            return baueLive(c, s);
+        }
 
-            /*
-             * Spielzeit ab Anpfiff, aufwärts. Der Launcher zeichnet den
-             * Chronometer selbst weiter, deshalb tickt die Uhr auch dann, wenn
-             * niemand den Server fragt. Über vier Stunden stimmt etwas nicht —
-             * dann bleibt sie weg statt „5:12:44" anzuzeigen.
-             */
-            long gelaufen = System.currentTimeMillis() - s.liveBeginnMillis;
-            if (s.liveBeginnMillis > 0 && gelaufen > 0 && gelaufen < 4L * 60 * 60 * 1000) {
-                v.setViewVisibility(R.id.w_spiel_uhr, android.view.View.VISIBLE);
-                v.setChronometerCountDown(R.id.w_spiel_uhr, false);
-                v.setChronometer(
-                        R.id.w_spiel_uhr,
-                        SystemClock.elapsedRealtime() - gelaufen,
-                        null,
-                        true);
-            } else {
-                v.setViewVisibility(R.id.w_spiel_uhr, android.view.View.GONE);
+        v.setViewVisibility(R.id.w_spiel_uhr, android.view.View.GONE);
             }
             return v;
         }
@@ -118,6 +96,73 @@ public class SpielWidget extends AppWidgetProvider {
         /* Anpfiff vorbei oder Zeit unklar: kein Countdown, nur Termin. */
         v.setViewVisibility(R.id.w_spiel_countdown, android.view.View.GONE);
         return v;
+    }
+
+    /**
+     * Laufende Partie: Wappen außen, Namen innen, Stand in der Mitte, darunter
+     * je Team die Torschüsse und unten Drittel mit ablaufender Zeit.
+     *
+     * Ein eigenes Layout, weil RemoteViews keine Ansichten tauschen kann. Die
+     * Uhr ist ein Chronometer mit countDown, das Android selbst jede Sekunde
+     * weiterzählt; nachgeführt wird sie mit jedem Abruf (45 s). Liefert die
+     * Quelle keine Schüsse (DEL2 während der Partie), bleibt die Zeile weg —
+     * erfunden wird nichts.
+     */
+    private static RemoteViews baueLive(Context c, Stand s) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_spiel_live);
+        v.setOnClickPendingIntent(R.id.w_sl_wurzel, WidgetAktualisierer.appIntent(c));
+
+        String heimName = s.liveHeimName.isEmpty() ? s.liveHeim : s.liveHeimName;
+        String gastName = s.liveGastName.isEmpty() ? s.liveGast : s.liveGastName;
+        v.setTextViewText(R.id.w_sl_heim_name, heimName);
+        v.setTextViewText(R.id.w_sl_gast_name, gastName);
+        v.setTextViewText(R.id.w_sl_stand, s.liveHeimTore + ":" + s.liveGastTore);
+
+        v.setViewVisibility(R.id.w_sl_heim_logo, zeigeBild(v, c, R.id.w_sl_heim_logo, s.liveHeimLogo));
+        v.setViewVisibility(R.id.w_sl_gast_logo, zeigeBild(v, c, R.id.w_sl_gast_logo, s.liveGastLogo));
+
+        if (s.hatSchuesse) {
+            v.setViewVisibility(R.id.w_sl_heim_schuss, android.view.View.VISIBLE);
+            v.setViewVisibility(R.id.w_sl_gast_schuss, android.view.View.VISIBLE);
+            v.setTextViewText(R.id.w_sl_heim_schuss, c.getString(R.string.widget_schuss, s.liveSchuesseHeim));
+            v.setTextViewText(R.id.w_sl_gast_schuss, c.getString(R.string.widget_schuss, s.liveSchuesseGast));
+        } else {
+            v.setViewVisibility(R.id.w_sl_heim_schuss, android.view.View.GONE);
+            v.setViewVisibility(R.id.w_sl_gast_schuss, android.view.View.GONE);
+        }
+
+        v.setTextViewText(R.id.w_sl_drittel, drittelText(c, s.liveDrittel));
+
+        /*
+         * Restzeit im Drittel: Dauer minus verstrichene Zeit, abzüglich der
+         * Zeit, die seit dem Abruf vergangen ist. Damit stimmt die Uhr auch
+         * dann, wenn der Serverwert 20 s alt ist.
+         */
+        long rest = 0;
+        if (s.liveUhrSekunden >= 0 && s.liveDauerSekunden > 0) {
+            long vergangen = s.liveAbgerufenMillis > 0
+                    ? Math.max(0, System.currentTimeMillis() - s.liveAbgerufenMillis)
+                    : 0;
+            rest = s.liveDauerSekunden * 1000L - s.liveUhrSekunden * 1000L - vergangen;
+        }
+        if (rest > 0) {
+            v.setViewVisibility(R.id.w_sl_uhr, android.view.View.VISIBLE);
+            v.setChronometerCountDown(R.id.w_sl_uhr, true);
+            v.setChronometer(R.id.w_sl_uhr, SystemClock.elapsedRealtime() + rest, null, true);
+        } else {
+            v.setViewVisibility(R.id.w_sl_uhr, android.view.View.GONE);
+        }
+        return v;
+    }
+
+    /** Setzt das Wappen, wenn es im Cache liegt. Gibt die Sichtbarkeit zurück. */
+    private static int zeigeBild(RemoteViews v, Context c, int id, String url) {
+        android.graphics.Bitmap bild = WidgetBilder.bild(c, url);
+        if (bild == null) {
+            return android.view.View.GONE;
+        }
+        v.setImageViewBitmap(id, bild);
+        return android.view.View.VISIBLE;
     }
 
     /** „So 17:00 · Heim" rechts neben dem Countdown. */

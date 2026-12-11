@@ -6,6 +6,34 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.7.0] — 11.12.2026
+
+### Neu
+- **Live-Ansicht im Spiel-Widget.** Läuft die Partie, wechselt das Widget auf ein eigenes Layout:
+  links das Wappen des Heimteams, rechts das des Auswärtsteams, daneben innen die Vereinsnamen,
+  in der Mitte der Stand, darunter je Team die Torschüsse und unten Drittel plus ablaufende Zeit.
+  Tims Vorgabe vom 11.12.2026 („links Heim, rechts Auswärts, ganz außen die Logos").
+- **Die Uhr zählt sekundengenau herunter.** Sie läuft als Chronometer im Launcher weiter und wird
+  bei jedem Abruf (45 s während der Partie) nachgestellt; der Server schickt dafür Drittel,
+  verstrichene Sekunden und den Zeitpunkt des Abrufs (`server/livestand.ts`).
+- Wappen kommen aus dem 100-px-Satz (`wappenUrl`) statt aus den 50-px-Logos des Spielplans und
+  liegen nach dem ersten Abruf im Cache der App — RemoteViews kann keine URL laden
+  (`WidgetBilder.java`).
+- NHL: Torschüsse je Team aus der offiziellen Schnittstelle (Summe der `sog`), Dauer 20 min,
+  in Verlängerung 5 min.
+
+### Geändert
+- `live.drittel` im Widget-Status ist jetzt das laufende Drittel von der Spielseite; vorher war es
+  die Anzahl vorhandener Drittel-Ergebnisse.
+- Selbsttest `scripts/live-stand-test.ts` prüft den Live-Parser gegen die echte Spielplan-Seite
+  (Drittel plausibel, Uhr im Bereich, Abrufzeit frisch).
+
+### Grenze der Quelle
+- **del-2.org veröffentlicht Torschüsse erst im Spielbericht nach dem Abpfiff.** Während der
+  Partie zeigt das Widget deshalb keine Schusszahlen — lieber nichts als geraten. Sobald die
+  Quelle sie live liefert, füllt derselbe Pfad sie ohne weitere Änderung.
+
+
 ## [2.5.2] — 11.12.2026
 
 ### Behoben

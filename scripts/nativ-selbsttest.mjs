@@ -79,15 +79,33 @@ enthaelt('Wecker: Netz, Zeichnen, Nachplanen', wecker, 'goAsync()', 'LiveMeldung
 
 const widget = lies(NATIV, 'java/com/sarkei/eishockey/widget/SpielWidget.java');
 enthaelt(
-  'Widget: Live zeigt Stand und hochzählende Uhr',
+  'Widget: Live-Ansicht mit Wappen, Schüssen und Dritteluhr',
   widget,
-  'w_spiel_uhr',
-  'liveBeginnMillis',
-  'setChronometerCountDown(R.id.w_spiel_uhr, false)',
+  'baueLive',
+  'widget_spiel_live',
+  'w_sl_stand',
+  'WidgetBilder.bild',
+  'setChronometerCountDown(R.id.w_sl_uhr, true)',
 );
 
 const layout = lies(NATIV, 'res/layout/widget_spiel.xml');
 enthaelt('Layout: Uhr vorhanden', layout, 'w_spiel_uhr', '<Chronometer');
+
+const liveLayout = lies(NATIV, 'res/layout/widget_spiel_live.xml');
+enthaelt(
+  'Live-Layout: Wappen außen, Namen innen, Stand mittig, Schüsse und Uhr',
+  liveLayout,
+  'w_sl_heim_logo',
+  'w_sl_heim_name',
+  'w_sl_stand',
+  'w_sl_gast_name',
+  'w_sl_gast_schuss',
+  'w_sl_uhr',
+  '<Chronometer',
+);
+
+const bilder = lies(NATIV, 'java/com/sarkei/eishockey/widget/WidgetBilder.java');
+enthaelt('Wappen: Cache und Vorladen', bilder, 'getCacheDir', 'vorladen', 'svg');
 
 /* ------------------------------------------- Großes Tabellen-Widget */
 

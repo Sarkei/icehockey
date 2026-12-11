@@ -36,6 +36,21 @@ final class Stand {
     int liveSpieltag;
     boolean liveZuhause;
 
+    /* Live-Details von der Spielseite: volle Namen, Wappen, Drittel, Uhr, Schüsse. */
+    String liveHeimName = "";
+    String liveGastName = "";
+    String liveHeimLogo = "";
+    String liveGastLogo = "";
+    /** Verstrichene Sekunden im laufenden Drittel, -1 wenn die Quelle nichts liefert. */
+    int liveUhrSekunden = -1;
+    /** Länge des laufenden Drittels in Sekunden (0 = unbekannt). */
+    int liveDauerSekunden;
+    /** Wann der Server den Wert gelesen hat — Grundlage für die mitlaufende Uhr. */
+    long liveAbgerufenMillis;
+    boolean hatSchuesse;
+    int liveSchuesseHeim;
+    int liveSchuesseGast;
+
     /* Nächste Partie */
     boolean hatSpiel;
     String gegner = "";
@@ -132,6 +147,16 @@ final class Stand {
                 s.liveBeginnMillis = zeitAus(l.optString("beginn", ""));
                 s.liveSpieltag = l.optInt("spieltag", 0);
                 s.liveZuhause = l.optBoolean("zuhause", false);
+                s.liveHeimName = l.optString("heimName", "");
+                s.liveGastName = l.optString("gastName", "");
+                s.liveHeimLogo = l.optString("heimLogo", "");
+                s.liveGastLogo = l.optString("gastLogo", "");
+                s.liveUhrSekunden = l.isNull("uhrSekunden") ? -1 : l.optInt("uhrSekunden", -1);
+                s.liveDauerSekunden = l.optInt("dauerSekunden", 0);
+                s.liveAbgerufenMillis = zeitAus(l.optString("abgerufen", ""));
+                s.hatSchuesse = !l.isNull("schuesseHeim") && !l.isNull("schuesseGast");
+                s.liveSchuesseHeim = l.optInt("schuesseHeim", 0);
+                s.liveSchuesseGast = l.optInt("schuesseGast", 0);
             }
 
             JSONObject n = o.optJSONObject("naechstes");

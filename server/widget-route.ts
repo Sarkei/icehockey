@@ -19,6 +19,8 @@ import type { Request, Response, NextFunction } from 'express';
 import { pool, requireKonto, type KontoRequest } from './konten.js';
 import { rechneLiveTabelle, type Liga, type Spiel, type TabellenZeile } from './ligen.js';
 import { beginnAus } from './zeit.js';
+import { ladeLiveStand } from './livestand.js';
+import { wappenUrl } from './wappen.js';
 
 /** Was der Router aus dem Server braucht — bewusst nur lesend. */
 export type WidgetQuelle = {
@@ -117,7 +119,12 @@ function beteiligt(spiel: Spiel, verein: string): boolean {
   );
 }
 
-function statusAntwort(quelle: WidgetQuelle, liga: Liga, verein: string, kurz: string) {
+async function statusAntwort(
+  quelle: WidgetQuelle,
+  liga: Liga,
+  verein: string,
+  kurz: string,
+): Promise<unknown> {
   const tabelle = rechneLiveTabelle(quelle.tabelle(liga), quelle.spiele(liga));
   const zeile = tabellenzeile(tabelle, verein);
   const jetzt = Date.now();
@@ -128,6 +135,12 @@ function statusAntwort(quelle: WidgetQuelle, liga: Liga, verein: string, kurz: s
     .filter((s) => beteiligt(s, verein) || (kurz !== '' && beteiligt(s, kurz)));
 
   const laufend = eigene.find((s) => s.live && s.heimTore != null && s.gastTore != null) ?? null;
+  /*
+   * Drittel, Spieluhr und Torschüsse stehen nicht im Spielplan — dafür wird die
+   * Spielseite der laufenden Partie einmal gelesen (in `livestand.ts` 20 s
+   * zwischengespeichert).
+   */
+  const detail = laufend ? await ladeLiveStand(liga, laufend) : null;
 
   /*
    * Wer spielt gerade in der Liga? Kurzname → Stand. Das große Widget setzt
@@ -218,9 +231,24 @@ function statusAntwort(quelle: WidgetQuelle, liga: Liga, verein: string, kurz: s
           spielId: laufend.id,
           heim: laufend.heim.kurz,
           gast: laufend.gast.kurz,
+          heimName: laufend.heim.name,
+          gastName: laufend.gast.name,
+          /*
+           * Wappen fürs Widget: die Spielplan-Logos sind 50 px groß und im
+           * Widget unscharf. `wappenUrl` liefert die 100-px-Fassung, fallend
+           * auf das Logo der Quelle.
+           */
+          heimLogo: wappenUrl(laufend.heim.name) ?? laufend.heim.logo ?? null,
+          gastLogo: wappenUrl(laufend.gast.name) ?? laufend.gast.logo ?? null,
           heimTore: laufend.heimTore,
           gastTore: laufend.gastTore,
-          drittel: laufend.drittel?.length ?? 0,
+          /* Drittel aus der Spielseite, sonst die Anzahl der Drittel-Ergebnisse. */
+          drittel: detail?.drittel ?? laufend.drittel?.length ?? 0,
+          uhrSekunden: detail?.uhrSekunden ?? null,
+          dauerSekunden: detail?.dauerSekunden ?? null,
+          abgerufen: detail?.abgerufen ?? null,
+          schuesseHeim: detail?.schuesseHeim ?? null,
+          schuesseGast: detail?.schuesseGast ?? null,
           beginn: beginnAus(laufend.datum, laufend.zeit)?.toISOString() ?? null,
           spieltag: laufend.spieltag,
           zuhause: laufend.heim.name.toLowerCase().includes(verein.toLowerCase()),
@@ -326,7 +354,7 @@ export function widgetRouter(quelle: WidgetQuelle): Router {
       .split(' ')
       .filter((w) => w.length > 2)
       .slice(-1)[0] ?? '';
-    res.json(statusAntwort(quelle, konto.liga, konto.verein_name, kurz));
+    res.json(await statusAntwort(quelle, konto.liga, konto.verein_name, kurz));
   });
 
   /** Profil: gekoppelte Geräte anzeigen und trennen. */

@@ -39,6 +39,12 @@ final class WidgetAktualisierer {
             public void run() {
                 try {
                     Stand frisch = WidgetNetz.holeStatus(c);
+                    /*
+                     * Wappen vor dem Zeichnen bereithalten: RemoteViews kann
+                     * keine URL laden, das Bild muss im Cache liegen. Ohne das
+                     * erschiene die Live-Ansicht beim ersten Takt ohne Wappen.
+                     */
+                    WidgetBilder.vorladen(c, frisch);
                     zeichne(c, frisch != null ? frisch : Stand.ausJson(WidgetDaten.statusJson(c)));
                     /*
                      * Nach jedem Zeichnen den nächsten Weckruf stellen. Ohne das

@@ -5,7 +5,7 @@
 <resources>
     <!-- Auswahl im Launcher -->
     <string name="widget_spiel_name">Nächstes Spiel</string>
-    <string name="widget_spiel_beschreibung">Countdown bis zum Anpfiff, während der Partie Stand und Spielzeit</string>
+    <string name="widget_spiel_beschreibung">Countdown bis zum Anpfiff; während der Partie Wappen, Stand, Torschüsse und Drittel mit ablaufender Uhr</string>
     <string name="widget_tabelle_name">Tabellenplatz</string>
     <string name="widget_tabelle_beschreibung">Platz, Punkte und Form des Lieblingsvereins</string>
     <string name="widget_lt_name">Live-Tabelle</string>
@@ -30,6 +30,8 @@
     <!-- Punkte, Bilanz, Form in einer Zeile: „40 Pkt · 14 S / 10 N · S S N N S" -->
     <string name="widget_tabelle_zeile">%1$d Pkt · %2$d S / %3$d N · %4$s</string>
     <string name="widget_nicht_gekoppelt_kurz">Nicht gekoppelt</string>
+    <!-- Live-Ansicht des Spiel-Widgets -->
+    <string name="widget_schuss">%1$d Schüsse</string>
 
     <!-- Großes Tabellen-Widget -->
     <string name="widget_lt_kicker">TABELLE · %1$s</string>
