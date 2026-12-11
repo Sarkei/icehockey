@@ -62,9 +62,7 @@ jobs:
           set -euo pipefail
           cd twa
 
-          # Name und Code müssen ausdrücklich mitgegeben werden. Sonst fragt
-          # bubblewrap interaktiv "versionName for the new App version" und ein
-          # `yes` beantwortet das mit dem Buchstaben y — die APK hieße dann so.
+          # Version aus dem Tag (oder aus package.json bei manuellem Lauf).
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             V="${GITHUB_REF_NAME#v}"
           else
@@ -73,6 +71,19 @@ jobs:
           IFS=. read -r MA MI PA <<< "$V"
           CODE=$(( MA * 10000 + MI * 100 + PA ))
           echo "Baue Eishockey $V (versionCode $CODE)"
+
+          # Manifest auf die Zielversion setzen, BEVOR bubblewrap läuft. Sonst
+          # findet es einen Versionsunterschied und fragt interaktiv nach
+          # versionName/versionCode — und `yes` beantwortet das mit „y".
+          node -e '
+            const fs = require("fs");
+            const datei = "twa-manifest.json";
+            const m = JSON.parse(fs.readFileSync(datei, "utf8"));
+            m.appVersionName = process.argv[1];
+            m.appVersionCode = Number(process.argv[2]);
+            fs.writeFileSync(datei, JSON.stringify(m, null, 2) + "\n");
+          ' "$V" "$CODE"
+          grep -E 'appVersion' twa-manifest.json
 
           # `yes` beantwortet nur noch "Projekt neu erzeugen?".
           yes | bubblewrap build \
