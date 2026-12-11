@@ -60,6 +60,11 @@ final class WidgetAktualisierer {
         for (int id : tabelle) {
             manager.updateAppWidget(id, TabelleWidget.baue(c, stand));
         }
+
+        int[] liga = manager.getAppWidgetIds(new ComponentName(c, LiveTabelleWidget.class));
+        for (int id : liga) {
+            manager.updateAppWidget(id, LiveTabelleWidget.baue(c, stand));
+        }
     }
 
     /** Tipp auf das Widget: App öffnen. */

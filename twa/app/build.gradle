@@ -76,12 +76,12 @@ android {
             // The URL the Web Manifest for the Progressive Web App that the TWA points to. This
             // is used by Chrome OS and Meta Quest to open the Web version of the PWA instead of
             // the TWA, as it will probably give a better user experience for non-mobile devices.
-            resValue "string", "webManifestUrl", 'https://fitness.nas-timgreen.com/manifest.webmanifest'
+            resValue "string", "webManifestUrl", 'https://eishockey.nas-timgreen.com/manifest.webmanifest'
         
 
         
             // This is used by Meta Quest.
-            resValue "string", "fullScopeUrl", 'https://fitness.nas-timgreen.com/'
+            resValue "string", "fullScopeUrl", 'https://eishockey.nas-timgreen.com/'
         
 
         

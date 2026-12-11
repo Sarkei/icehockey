@@ -8,6 +8,8 @@
     <string name="widget_spiel_beschreibung">Countdown bis zum Anpfiff, während der Partie Stand und Spielzeit</string>
     <string name="widget_tabelle_name">Tabellenplatz</string>
     <string name="widget_tabelle_beschreibung">Platz, Punkte und Form des Lieblingsvereins</string>
+    <string name="widget_lt_name">Live-Tabelle</string>
+    <string name="widget_lt_beschreibung">Die ganze Liga, live gerechnet — Vereine mit laufender Partie tragen eine rote Live-Marke</string>
 
     <!-- Etiketten -->
     <string name="widget_kicker_spiel">NÄCHSTES SPIEL</string>
@@ -28,6 +30,18 @@
     <!-- Punkte, Bilanz, Form in einer Zeile: „40 Pkt · 14 S / 10 N · S S N N S" -->
     <string name="widget_tabelle_zeile">%1$d Pkt · %2$d S / %3$d N · %4$s</string>
     <string name="widget_nicht_gekoppelt_kurz">Nicht gekoppelt</string>
+
+    <!-- Großes Tabellen-Widget -->
+    <string name="widget_lt_kicker">TABELLE · %1$s</string>
+    <string name="widget_lt_meta_live">%1$d live</string>
+    <string name="widget_lt_spalte_verein">VEREIN</string>
+    <string name="widget_lt_spalte_sp">SP</string>
+    <string name="widget_lt_spalte_p">P</string>
+    <string name="widget_lt_fuss">Stand %1$s</string>
+    <string name="widget_lt_fuss_gekuerzt">Stand %1$s · Top %2$d von %3$d</string>
+    <string name="widget_lt_nicht_gekoppelt">Tippen zum Verbinden</string>
+    <string name="widget_live_kurz">LIVE</string>
+    <string name="widget_live_stand">LIVE %1$s</string>
     <string name="widget_tippen_verbinden">Tippen zum Verbinden</string>
 
     <!-- Dauerbenachrichtigung: ab einer Stunde vor dem Anpfiff bis nach dem Abpfiff -->

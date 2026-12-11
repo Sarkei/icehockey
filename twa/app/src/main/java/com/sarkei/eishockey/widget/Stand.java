@@ -1,6 +1,8 @@
 package com.sarkei.eishockey.widget;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -58,6 +60,25 @@ final class Stand {
     int gesamt;
     String form = "";
 
+    /* Liga-Tabelle für das große Widget */
+    String liga = "";
+    boolean ligaLive;
+    long ligaAnpfiffMillis;
+    long standMillis;
+    final List<Zeile> zeilen = new ArrayList<>();
+
+    /** Eine Zeile der Liga-Tabelle, schon in Anzeigeform. */
+    static final class Zeile {
+        int rang;
+        String team = "";
+        String kurz = "";
+        int spiele;
+        int punkte;
+        boolean live;
+        String stand = "";
+        boolean eigen;
+    }
+
     static Stand leer() {
         return new Stand();
     }
@@ -69,6 +90,29 @@ final class Stand {
         }
         try {
             JSONObject o = new JSONObject(json);
+
+            s.liga = o.optString("liga", "");
+            s.standMillis = o.optLong("stand", 0L);
+            s.ligaLive = o.optBoolean("ligaLive", false);
+            s.ligaAnpfiffMillis = zeitAus(o.optString("ligaAnpfiff", ""));
+
+            JSONArray zeilen = o.optJSONArray("tabelleZeilen");
+            for (int i = 0; zeilen != null && i < zeilen.length(); i++) {
+                JSONObject z = zeilen.optJSONObject(i);
+                if (z == null) {
+                    continue;
+                }
+                Zeile eine = new Zeile();
+                eine.rang = z.optInt("rang", 0);
+                eine.team = z.optString("team", "");
+                eine.kurz = z.optString("kurz", "");
+                eine.spiele = z.optInt("spiele", 0);
+                eine.punkte = z.optInt("punkte", 0);
+                eine.live = z.optBoolean("live", false);
+                eine.stand = z.optString("stand", "");
+                eine.eigen = z.optBoolean("eigen", false);
+                s.zeilen.add(eine);
+            }
 
             JSONObject v = o.optJSONObject("verein");
             if (v != null) {

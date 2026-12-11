@@ -129,7 +129,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
           className={`reiter__knopf${!live ? ' is-active' : ''}`}
           onClick={() => setLive(false)}
         >
-          <Table2 size={13} style={{ marginRight: 6, verticalAlign: '-2px' }} /> Tabelle
+          <Table2 size={14} aria-hidden />Tabelle
         </button>
         <button
           type="button"
@@ -138,7 +138,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
           className={`reiter__knopf${live ? ' is-active' : ''}`}
           onClick={() => setLive(true)}
         >
-          <Radio size={13} style={{ marginRight: 6, verticalAlign: '-2px' }} /> Live
+          <Radio size={14} aria-hidden />Live
         </button>
       </div>
 
@@ -162,129 +162,120 @@ export default function TabellePage({ konto }: { konto: Konto }) {
           <span>Die Liga hat für diese Saison keine Daten geliefert.</span>
         </div>
       ) : (
-        <div className="app-list" style={{ overflowX: 'auto' }}>
-          <table className="app-tabelle">
-            <thead>
-              <tr>
-                <th style={{ width: 44 }}>#</th>
-                <th>Verein</th>
-                <th style={{ width: 44 }} title="Spiele">Sp</th>
-                <th style={{ width: 44 }} title="Punkte">P</th>
-                <th style={{ width: 32 }} aria-label="Details" />
-              </tr>
-            </thead>
-            <tbody>
-              {zeilen.map((z) => {
-                const key = z.kurz || z.team;
-                const ich = z.team.toLowerCase().includes(eigener);
-                const rang = live ? z.liveRang ?? z.rang : z.rang;
-                const punkte = live ? z.livePunkte ?? z.punkte : z.punkte;
-                const delta = live ? (z.livePunkte ?? z.punkte) - z.punkte : 0;
-                const zone = mitZonen ? zoneFuer(rang, gesamt) : null;
-                const istOffen = offen.has(key);
-                const name =
-                  z.kurz && z.team.endsWith(z.kurz)
-                    ? z.team.slice(0, -z.kurz.length).trim()
-                    : z.team;
+        <div className="tabelle" role="table" aria-label="Tabelle">
+          <div className="tabelle__kopf" role="row">
+            <span role="columnheader">#</span>
+            <span role="columnheader">Verein</span>
+            <span role="columnheader" title="Spiele">Sp</span>
+            <span role="columnheader" title="Punkte">P</span>
+            <span aria-hidden="true" />
+          </div>
 
-                return (
-                  <Fragment key={key}>
-                    <tr
-                      className={ich ? 'is-eigen' : undefined}
-                      onClick={() => umschalten(key)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          umschalten(key);
-                        }
-                      }}
-                      tabIndex={0}
-                      role="button"
-                      aria-expanded={istOffen}
-                      aria-label={`${z.team}, Platz ${rang}, ${punkte} Punkte — Details ${istOffen ? 'schließen' : 'öffnen'}`}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      <td>
-                        {zone ? (
-                          <span className={`rang-chip rang-chip--${zone}`}>{rang}</span>
-                        ) : (
-                          <span className="mono-zahl leise">{rang}</span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'left', fontWeight: ich ? 640 : 450 }}>
-                        <Link
-                          to={`/verein/${encodeURIComponent(z.team)}`}
-                          onClick={(e) => e.stopPropagation()}
-                          style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'inherit', textDecoration: 'none' }}
-                        >
-                          {z.logo && (
-                            <img src={z.logo} alt="" loading="lazy" style={{ width: 26, height: 26, objectFit: 'contain', flex: 'none' }} />
-                          )}
-                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {name}
-                          </span>
-                        </Link>
-                      </td>
-                      <td className="leise">{z.spiele}</td>
-                      <td style={{ fontWeight: 620 }}>
-                        {punkte}
-                        {delta !== 0 && (
-                          <span className="klein" style={{ marginLeft: 4, color: delta > 0 ? 'var(--success)' : 'var(--danger)' }}>
-                            {delta > 0 ? '+' : ''}{delta}
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ color: 'var(--muted)' }}>
-                        <ChevronDown
-                          size={15}
-                          style={{ transform: istOffen ? 'rotate(180deg)' : 'none', transition: 'transform 160ms ease' }}
-                        />
-                      </td>
-                    </tr>
-                    {istOffen && (
-                      <tr>
-                        <td colSpan={5} style={{ textAlign: 'left', background: 'var(--surface-2)', padding: '12px 14px' }}>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 26px', fontSize: 12 }}>
-                            <span>
-                              <span className="app-label" style={{ marginBottom: 4 }}>Form</span>
-                              {z.form ? (
-                                <span className="form-pillen">
-                                  {[...z.form].slice(0, 5).map((b, i) => (
-                                    <span key={i} className={b === 'S' ? 'fk fk--s' : b === 'N' ? 'fk fk--n' : 'fk fk--u'}>{b}</span>
-                                  ))}
-                                </span>
-                              ) : (
-                                <span className="leise">–</span>
-                              )}
-                            </span>
-                            <span>
-                              <span className="app-label" style={{ marginBottom: 4 }}>Tore</span>
-                              <span className="mono-zahl">{z.tore || '–'}:{z.gegentore || '–'}</span>
-                            </span>
-                            <span>
-                              <span className="app-label" style={{ marginBottom: 4 }}>Differenz</span>
-                              <span
-                                className="mono-zahl"
-                                style={{ fontWeight: 600, color: z.diff > 0 ? 'var(--success)' : z.diff < 0 ? 'var(--danger)' : 'inherit' }}
-                              >
-                                {z.diff > 0 ? '+' : ''}{z.diff}
-                              </span>
-                            </span>
-                            {zone && (
-                              <span>
-                                <span className="app-label" style={{ marginBottom: 4 }}>Zone</span>
-                                <span>{ZONEN[zone].label}</span>
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+          {zeilen.map((z) => {
+            const key = z.kurz || z.team;
+            const ich = z.team.toLowerCase().includes(eigener);
+            const rang = live ? z.liveRang ?? z.rang : z.rang;
+            const punkte = live ? z.livePunkte ?? z.punkte : z.punkte;
+            const delta = live ? (z.livePunkte ?? z.punkte) - z.punkte : 0;
+            const zone = mitZonen ? zoneFuer(rang, gesamt) : null;
+            const istOffen = offen.has(key);
+            const name =
+              z.kurz && z.team.endsWith(z.kurz)
+                ? z.team.slice(0, -z.kurz.length).trim()
+                : z.team;
+
+            return (
+              <Fragment key={key}>
+                <div
+                  className={`tabelle__zeile${ich ? ' is-eigen' : ''}`}
+                  role="row"
+                  tabIndex={0}
+                  aria-expanded={istOffen}
+                  aria-label={`${z.team}, Platz ${rang}, ${punkte} Punkte — Details ${istOffen ? 'schließen' : 'öffnen'}`}
+                  onClick={() => umschalten(key)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      umschalten(key);
+                    }
+                  }}
+                >
+                  <span className="tabelle__rang">
+                    {zone ? (
+                      <span className={`rang-chip rang-chip--${zone}`}>{rang}</span>
+                    ) : (
+                      <span className="mono-zahl leise">{rang}</span>
                     )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+                  </span>
+                  <span className="tabelle__verein">
+                    {z.logo && <img className="tabelle__wappen" src={z.logo} alt="" loading="lazy" />}
+                    <Link
+                      className="tabelle__name"
+                      to={`/verein/${encodeURIComponent(z.team)}`}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {name}
+                    </Link>
+                  </span>
+                  <span className="tabelle__sp">{z.spiele}</span>
+                  <span className="tabelle__p">
+                    {punkte}
+                    {delta !== 0 && (
+                      <span
+                        className="klein"
+                        style={{ color: delta > 0 ? 'var(--success)' : 'var(--danger)' }}
+                      >
+                        {delta > 0 ? '+' : ''}
+                        {delta}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronDown
+                    className="tabelle__pfeil"
+                    size={15}
+                    style={{ transform: istOffen ? 'rotate(180deg)' : 'none', transition: 'transform 160ms ease' }}
+                  />
+                </div>
+                {istOffen && (
+                  <div className="tabelle__details">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 26px', fontSize: 12 }}>
+                      <span>
+                        <span className="app-label" style={{ marginBottom: 4 }}>Form</span>
+                        {z.form ? (
+                          <span className="form-pillen">
+                            {[...z.form].slice(0, 5).map((b, i) => (
+                              <span key={i} className={b === 'S' ? 'fk fk--s' : b === 'N' ? 'fk fk--n' : 'fk fk--u'}>{b}</span>
+                            ))}
+                          </span>
+                        ) : (
+                          <span className="leise">–</span>
+                        )}
+                      </span>
+                      <span>
+                        <span className="app-label" style={{ marginBottom: 4 }}>Tore</span>
+                        <span className="mono-zahl">{z.tore || '–'}:{z.gegentore || '–'}</span>
+                      </span>
+                      <span>
+                        <span className="app-label" style={{ marginBottom: 4 }}>Differenz</span>
+                        <span
+                          className="mono-zahl"
+                          style={{ fontWeight: 600, color: z.diff > 0 ? 'var(--success)' : z.diff < 0 ? 'var(--danger)' : 'inherit' }}
+                        >
+                          {z.diff > 0 ? '+' : ''}{z.diff}
+                        </span>
+                      </span>
+                      {zone && (
+                        <span>
+                          <span className="app-label" style={{ marginBottom: 4 }}>Zone</span>
+                          <span>{ZONEN[zone].label}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </Fragment>
+            );
+          })}
         </div>
       )}
 

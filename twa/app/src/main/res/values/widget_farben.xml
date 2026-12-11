@@ -25,4 +25,8 @@
     <color name="widget_knopf_leise">#F2F8FB</color>
     <color name="widget_knopf_leise_text">#0C1A21</color>
     <color name="widget_konfig_grund">#F7FBFD</color>
+    <!-- Live-Marke und eigene Zeile der großen Tabelle. -->
+    <color name="widget_live">#C81E33</color>
+    <color name="widget_live_tinte">#FFFFFF</color>
+    <color name="widget_zeile_eigen">#120B6A8C</color>
 </resources>

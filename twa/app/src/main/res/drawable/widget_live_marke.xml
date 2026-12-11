@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Rote Live-Marke der großen Tabelle: „LIVE 2:1“ hinter dem Vereinsnamen.
+    Eigene Zeichnung statt einer Farbe auf Text, damit die Marke auch auf
+    hellem Papier als Plakette lesbar bleibt.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="4dp" />
+    <solid android:color="@color/widget_live" />
+</shape>

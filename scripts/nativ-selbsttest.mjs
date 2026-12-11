@@ -89,13 +89,63 @@ enthaelt(
 const layout = lies(NATIV, 'res/layout/widget_spiel.xml');
 enthaelt('Layout: Uhr vorhanden', layout, 'w_spiel_uhr', '<Chronometer');
 
+/* ------------------------------------------- Großes Tabellen-Widget */
+
+const gross = lies(NATIV, 'java/com/sarkei/eishockey/widget/LiveTabelleWidget.java');
+enthaelt(
+  'Widget: Liga-Zeilen mit Live-Marke',
+  gross,
+  'addView(R.id.w_lt_zeilen',
+  'MAX_ZEILEN',
+  'w_z_live',
+  'widget_lt_fuss',
+);
+
+const zeileLayout = lies(NATIV, 'res/layout/widget_zeile_tabelle.xml');
+enthaelt('Layout: Zeile mit Live-Plakette', zeileLayout, 'w_z_rang', 'w_z_live', 'widget_live_marke');
+
+const grossLayout = lies(NATIV, 'res/layout/widget_live_tabelle.xml');
+enthaelt('Layout: Kopf, Zeilenbehälter, Fuß', grossLayout, 'w_lt_zeilen', 'w_lt_leer', 'w_lt_fuss');
+
+const grossInfo = lies(NATIV, 'res/xml/widget_live_tabelle_info.xml');
+enthaelt('Anbieter: senkrecht mitwachsend', grossInfo, 'horizontal|vertical', 'targetCellHeight="6"');
+
+enthaelt(
+  'Manifest: Anbieter des großen Widgets',
+  manifest,
+  '.widget.LiveTabelleWidget',
+  '@xml/widget_live_tabelle_info',
+);
+
+const verteiler = lies(NATIV, 'java/com/sarkei/eishockey/widget/WidgetAktualisierer.java');
+enthaelt('Verteiler zeichnet auch das große Widget', verteiler, 'LiveTabelleWidget.baue');
+
+enthaelt('Takt: Herzschlag und Liga-Anpfiff', plan, 'TAKT_HERZ', 'ligaAnpfiffMillis', 'grosseTabelleSteht');
+
+const planteGradle = lies(join(WURZEL, 'twa', 'app'), 'build.gradle');
+enthaelt(
+  'Gradle: eigene Adresse statt Fitness-Rest',
+  planteGradle,
+  'eishockey.nas-timgreen.com/manifest.webmanifest',
+);
+if (planteGradle.includes('fitness.nas-timgreen.com')) {
+  fehler.push('Gradle: Fitness-Adresse steckt noch in der Eishockey-App');
+}
+
 const texte = lies(NATIV, 'res/values/widget_texte.xml');
 enthaelt('Texte: Kanal und Meldungstexte', texte, 'live_kanal', 'live_titel_live', 'live_text_vor_spieltag');
 
 /* ------------------------------------------------------------- Server */
 
 const route = lies(join(WURZEL, 'server'), 'widget-route.ts');
-enthaelt('Server: Live-Zweig trägt den Anpfiff', route, 'beginn: beginnAus(laufend.datum, laufend.zeit)');
+enthaelt(
+  'Server: Live-Zweig trägt den Anpfiff',
+  route,
+  'beginn: beginnAus(laufend.datum, laufend.zeit)',
+  'tabelleZeilen:',
+  'ligaLive:',
+  'ligaAnpfiff:',
+);
 
 /* --------------------------------------------------------- Erlaubnis */
 

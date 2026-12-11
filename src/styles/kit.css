@@ -696,6 +696,119 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 .app-tabelle tbody tr.is-eigen td { background: var(--verein-soft); }
 .app-tabelle tbody tr.is-eigen td:first-child { box-shadow: inset 3px 0 0 var(--verein); }
 
+/* --- Tabelle, Listenform ---------------------------------------------- */
+/*
+ * Keine <table> mehr: feste Spaltenbreiten schoben die Tabelle auf 360 px
+ * waagerecht aus dem Bild, der Vereinsname war abgeschnitten und die Zahlen
+ * standen halb außerhalb. Jede Zeile ist jetzt ein eigenes Raster; der Name
+ * kürzt sich mit Ellipse, die Zahlen bleiben rechtsbündig stehen.
+ */
+.tabelle {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  border: 1px solid var(--kante);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.tabelle__kopf,
+.tabelle__zeile {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 26px 40px 16px;
+  align-items: center;
+  column-gap: 8px;
+  padding: 0 12px;
+}
+
+.tabelle__kopf {
+  min-height: 30px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tabelle__kopf > :nth-child(3),
+.tabelle__kopf > :nth-child(4) { text-align: right; }
+
+.tabelle__zeile {
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  cursor: pointer;
+}
+
+.tabelle__zeile:hover { background: var(--surface-2); }
+.tabelle__zeile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabelle__zeile.is-eigen { background: var(--verein-soft); }
+.tabelle__zeile.is-eigen:hover { background: color-mix(in srgb, var(--verein-soft) 72%, var(--surface-2)); }
+
+.tabelle__rang { display: flex; justify-content: flex-start; }
+.tabelle__rang .rang-chip { width: 22px; height: 22px; font-size: 11px; border-radius: 6px; }
+
+.tabelle__verein { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tabelle__wappen { width: 24px; height: 24px; object-fit: contain; flex: none; }
+
+.tabelle__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: none;
+  font-size: 13.5px;
+}
+
+.tabelle__zeile.is-eigen .tabelle__name { font-weight: 640; }
+
+.tabelle__sp {
+  text-align: right;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabelle__p {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 3px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabelle__pfeil { justify-self: end; color: var(--muted); }
+
+.tabelle__details {
+  padding: 10px 12px 12px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
+}
+
+/* Auf 360 px ist jede Spalte knapp: engere Kanten und Spalten, damit auch
+   „Starbulls Rosenheim“ ohne Punkte am Ende lesbar bleibt. */
+@media (max-width: 379px) {
+  .tabelle__kopf,
+  .tabelle__zeile {
+    grid-template-columns: 24px minmax(0, 1fr) 22px 34px 14px;
+    column-gap: 6px;
+    padding: 0 10px;
+  }
+  .tabelle__name { font-size: 13px; }
+  .tabelle__pfeil { width: 13px; height: 13px; }
+}
+
+@media (min-width: 768px) {
+  .tabelle__kopf,
+  .tabelle__zeile { grid-template-columns: 32px minmax(0, 1fr) 36px 52px 18px; }
+  .tabelle__name { font-size: 14px; }
+}
+
 /* --- Reiter ----------------------------------------------------------- */
 /*
  * Drei gleich breite Segmente statt einer scrollenden Leiste. Bei fünf
@@ -713,6 +826,12 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 }
 
 .reiter__knopf {
+  /* Flex statt Textbasislinie: sonst hingen die Symbole an der Grundlinie
+     und wanderten je nach Schriftgröße nach oben aus der Mitte. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-width: 0;
   min-height: 36px;
   padding: 0 8px;

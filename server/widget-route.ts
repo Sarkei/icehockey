@@ -129,6 +129,28 @@ function statusAntwort(quelle: WidgetQuelle, liga: Liga, verein: string, kurz: s
 
   const laufend = eigene.find((s) => s.live && s.heimTore != null && s.gastTore != null) ?? null;
 
+  /*
+   * Wer spielt gerade in der Liga? Kurzname → Stand. Das große Widget setzt
+   * daraus die rote Live-Marke an die Tabellenzeile und rechnet die Punkte
+   * aus derselben Tabelle wie die App — ein zweiter Rechenweg wäre genau der
+   * Fehler, der beim Fitness-Tracker zu abweichenden Zahlen geführt hat.
+   */
+  const ligaSpiele = quelle.spiele(liga);
+  const liveStand = new Map<string, string>();
+  for (const s of ligaSpiele) {
+    if (!s.live || s.heimTore == null || s.gastTore == null) continue;
+    liveStand.set(s.heim.kurz, `${s.heimTore}:${s.gastTore}`);
+    liveStand.set(s.gast.kurz, `${s.gastTore}:${s.heimTore}`);
+  }
+
+  /* Nächster Anpfiff der Liga: damit der Wecker der Widgets pünktlich in den
+     Live-Takt springt statt auf den halbstündlichen Launcher-Takt zu warten. */
+  const naechsterAnpfiff = ligaSpiele
+    .filter((s) => !s.beendet && s.heimTore == null)
+    .map((s) => ({ beginn: beginnAus(s.datum, s.zeit), spiel: s }))
+    .filter((x) => x.beginn && x.beginn.getTime() > jetzt)
+    .sort((a, b) => a.beginn!.getTime() - b.beginn!.getTime())[0];
+
   const kommend = eigene
     .filter((s) => !s.beendet)
     .sort(
@@ -221,6 +243,28 @@ function statusAntwort(quelle: WidgetQuelle, liga: Liga, verein: string, kurz: s
           spitze: Math.max(...tabelle.map((z) => z.livePunkte ?? z.punkte), 0),
         }
       : null,
+    /* Die ganze Liga für das große Widget — Rang und Punkte live gerechnet. */
+    tabelleZeilen: tabelle.map((z) => {
+      /* Das Kürzel hängt in der Quelle am Namen („Düsseldorfer EG DEG“); im
+         Widget steht es nirgends, also weg damit — sonst kürzt die Ellipse
+         genau den Teil ab, den man lesen will. */
+      const ohneKuerzel =
+        z.kurz && z.team.endsWith(z.kurz) ? z.team.slice(0, -z.kurz.length).trim() : z.team;
+      return {
+        rang: z.liveRang || z.rang,
+        team: ohneKuerzel || z.team,
+        kurz: z.kurz,
+        spiele: z.spiele,
+        punkte: z.livePunkte ?? z.punkte,
+        live: liveStand.has(z.kurz),
+        stand: liveStand.get(z.kurz) ?? null,
+        eigen:
+          z.team.toLowerCase().includes(verein.toLowerCase()) ||
+          (kurz !== '' && z.kurz.toLowerCase() === kurz.toLowerCase()),
+      };
+    }),
+    ligaLive: liveStand.size > 0,
+    ligaAnpfiff: naechsterAnpfiff?.beginn?.toISOString() ?? null,
     stand: jetzt,
   };
 }

@@ -2,6 +2,8 @@ package com.sarkei.eishockey.widget;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -21,6 +23,9 @@ import android.os.Build;
  *  - **im Vorfenster** alle zehn Minuten, in den letzten fünf Minuten jede
  *    Minute — so wird der Anpfiff pünktlich erkannt.
  *  - **während der Partie** alle 45 Sekunden.
+ *  - **großes Tabellen-Widget** (Liga-Spielplan): 45 Sekunden, solange in der
+ *    Liga gespielt wird, sonst ein Herzschlag alle 15 Minuten und ein Weckruf
+ *    genau zum nächsten Anpfiff.
  *
  * Im Doze-Schlaf drosselt Android auf etwa neun Minuten. Das ist verkraftbar:
  * die Spielzeit im Widget und in der Meldung zeichnet der Launcher selbst
@@ -41,6 +46,7 @@ public final class LivePlan {
     private static final long TAKT_RUHE = 10L * 60 * 1000;
     private static final long TAKT_KNAPP = 60L * 1000;
     private static final long TAKT_LIVE = 45L * 1000;
+    private static final long TAKT_HERZ = 15L * 60 * 1000;
     private static final long KNAPP_AB = 5L * 60 * 1000;
 
     private LivePlan() {
@@ -62,7 +68,8 @@ public final class LivePlan {
         am.cancel(pi);
 
         long jetzt = System.currentTimeMillis();
-        long naechster = naechsteZeit(Stand.ausJson(WidgetDaten.statusJson(c)), jetzt);
+        long naechster = naechsteZeit(
+                Stand.ausJson(WidgetDaten.statusJson(c)), jetzt, grosseTabelleSteht(c));
         if (naechster <= 0) {
             return;
         }
@@ -89,8 +96,17 @@ public final class LivePlan {
         return am.canScheduleExactAlarms();
     }
 
+    /** Steht das große Tabellen-Widget auf einem Homescreen? */
+    private static boolean grosseTabelleSteht(Context c) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(c);
+        if (manager == null) {
+            return false;
+        }
+        return manager.getAppWidgetIds(new ComponentName(c, LiveTabelleWidget.class)).length > 0;
+    }
+
     /** Nächster Weckzeitpunkt in Millisekunden, 0 wenn gerade nichts ansteht. */
-    static long naechsteZeit(Stand s, long jetzt) {
+    static long naechsteZeit(Stand s, long jetzt, boolean ligaWidget) {
         if (s == null || !s.verbunden) {
             return 0L;
         }
@@ -98,6 +114,34 @@ public final class LivePlan {
             long beginn = s.liveBeginnMillis > 0 ? s.liveBeginnMillis : jetzt;
             return jetzt < beginn + NACHLAUF ? jetzt + TAKT_LIVE : 0L;
         }
+        /*
+         * Irgendwo in der Liga läuft eine Partie: nur mit dem großen Widget im
+         * Live-Takt bleiben — Rang, Punkte und Marke sollen mitwandern. Ohne
+         * das Widget wäre das Netz alle 45 Sekunden für nichts.
+         */
+        if (s.ligaLive && ligaWidget) {
+            return jetzt + TAKT_LIVE;
+        }
+
+        long eigen = eigeneZeit(s, jetzt);
+        if (!ligaWidget) {
+            return eigen;
+        }
+        /*
+         * Das große Widget hält sich selbst frisch: Herzschlag für „Stand“ und
+         * Live-Marke, dazu ein Weckruf zum nächsten Anpfiff der Liga. Ohne den
+         * würde der Beginn einer fremden Partie erst beim halbstündlichen
+         * Launcher-Takt auffallen.
+         */
+        long zeit = eigen <= 0 ? jetzt + TAKT_HERZ : Math.min(eigen, jetzt + TAKT_HERZ);
+        if (s.ligaAnpfiffMillis > jetzt) {
+            zeit = Math.min(zeit, s.ligaAnpfiffMillis + 60_000L);
+        }
+        return zeit;
+    }
+
+    /** Nächster Weckruf allein aus der eigenen Partie; 0, wenn nichts ansteht. */
+    private static long eigeneZeit(Stand s, long jetzt) {
         if (!s.hatSpiel || s.beginnMillis <= 0) {
             return 0L;
         }
