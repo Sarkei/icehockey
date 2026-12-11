@@ -164,7 +164,8 @@ jobs:
           files: twa/Eishockey-*.apk
           name: ${{ github.ref_name }}
           body: |
-            Installierbare Android-App (TWA) für Eishockey, mit zwei Widgets.
+            Installierbare Android-App (TWA) für Eishockey, mit zwei Widgets
+            und der Dauerbenachrichtigung zum Spiel.
 
             1. APK herunterladen
             2. Öffnen -> "Installation aus unbekannter Quelle zulassen"
