@@ -76,28 +76,30 @@ jobs:
           CODE=$(( MA * 10000 + MI * 100 + PA ))
           echo "Baue Eishockey $V (versionCode $CODE)"
 
-          # Manifest vorbereiten. Zwei Dinge sind hier wichtig:
-          # 1. versionCode um eins kleiner als das Ziel, weil bubblewrap beim
-          #    Projekt-Update selbst +1 rechnet. `build` reicht --versionName
-          #    nicht weiter, deshalb kommt die Version aus dem Manifest.
-          # 2. signingKey muss gesetzt sein. Fehlt er, läuft bubblewrap nach
-          #    dem Update in einen undefined-Zugriff ("reading 'path'").
+          # Manifest vorbereiten. `build` reicht --versionName nicht an das
+          # Projekt-Update weiter und fragt interaktiv, deshalb kommt die
+          # Version aus dem Manifest. signingKey muss ebenfalls drinstehen:
+          # fehlt er, läuft bubblewrap in einen undefined-Zugriff
+          # ("reading 'path'").
           node -e '
             const fs = require("fs");
             const datei = "twa-manifest.json";
             const m = JSON.parse(fs.readFileSync(datei, "utf8"));
             m.appVersionName = process.argv[1];
-            m.appVersionCode = Number(process.argv[2]) - 1;
+            m.appVersionCode = Number(process.argv[2]);
             m.signingKey = { path: process.env.HOME + "/keys/app.keystore", alias: "sarkei" };
             fs.writeFileSync(datei, JSON.stringify(m, null, 2) + "\n");
           ' "$V" "$CODE"
           grep -E 'appVersion|signingKey' twa-manifest.json
 
-          # Antworten in Reihenfolge: "Projekt neu erzeugen?" -> y,
-          # "versionName for the new App version" -> $V. Danach bleibt stdin
-          # offen (sleep), sonst stirbt bubblewrap nach dem letzten Prompt an
-          # EOF. Passwörter kommen über die Umgebungsvariablen oben.
-          ( printf 'y\n%s\n' "$V"; sleep 1800 ) | bubblewrap build \
+          # Projekt und manifest-checksum.txt vorab erzeugen. Erst dadurch
+          # findet `build` eine passende Prüfsumme und stellt keine Fragen
+          # mehr. --skipVersionUpgrade hält die Version aus dem Manifest.
+          bubblewrap update --skipVersionUpgrade
+
+          # Kein stdin-Trick mehr nötig: Passwörter kommen aus den
+          # BUBBLEWRAP_*_PASSWORD-Variablen oben.
+          bubblewrap build \
             --skipPwaValidation \
             --signingKeyPath "$HOME/keys/app.keystore" \
             --signingKeyAlias sarkei || {
