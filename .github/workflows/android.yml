@@ -160,7 +160,10 @@ jobs:
         run: |
           cd twa
           APK=$(ls -t *.apk | head -1)
-          ZIEL="Eishockey-${GITHUB_REF_NAME:-manuell}.apk"
+          # Dateiname ohne führendes "v" — wie bei den EXEs und in der
+          # Release-Konvention: Eishockey-<version>.apk
+          VERSION="${GITHUB_REF_NAME:-manuell}"
+          ZIEL="Eishockey-${VERSION#v}.apk"
           mv "$APK" "$ZIEL"
           echo "datei=$ZIEL" >> "$GITHUB_OUTPUT"
           echo "APK: $ZIEL ($(stat -c%s "$ZIEL") Bytes)"
