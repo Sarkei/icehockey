@@ -29,11 +29,19 @@ jobs:
       - name: Android SDK bereitstellen
         run: |
           set -euo pipefail
-          # Lizenzen einmal annehmen — sonst verweigert sdkmanager im Build die
-          # Installation von Build-Tools und bubblewrap bricht ab.
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" \
-                     "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          # Bubblewrap legt sein eigenes SDK unter ~/.bubblewrap ab und fragt
+          # beim ersten Lauf nach dem Pfad. `yes` beantwortet das.
+          yes | bubblewrap doctor || true
+          # Lizenzen im bubblewrap-SDK annehmen. Ohne das verweigert der
+          # sdkmanager im Build die Build-Tools, und der Lauf endet mit
+          # "Skipping following packages as the license is not accepted".
+          SDKBIN=$(find "$HOME/.bubblewrap" -type f -name sdkmanager 2>/dev/null | head -1 || true)
+          if [ -n "$SDKBIN" ]; then
+            echo "sdkmanager: $SDKBIN"
+            yes | "$SDKBIN" --licenses > /dev/null || true
+          else
+            echo "Kein sdkmanager unter ~/.bubblewrap gefunden."
+          fi
         shell: bash
 
       - name: Signaturschlüssel wiederherstellen

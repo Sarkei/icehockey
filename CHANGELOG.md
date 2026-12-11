@@ -6,6 +6,12 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.0.2] — 11.12.2026
+
+### Behoben
+- Android-CI: Lizenzen im bubblewrap-eigenen SDK annehmen (`~/.bubblewrap`),
+  nicht mit dem System-`sdkmanager` — den gibt es auf dem Runner nicht.
+
 ## [2.0.1] — 11.12.2026
 
 ### Behoben
