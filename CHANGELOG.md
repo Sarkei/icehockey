@@ -6,9 +6,41 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.0.0] — 11.12.2026
+
+Umbau der Oberfläche nach dem Muster des Fitness Trackers. Daten, Endpunkte,
+Konten und Push bleiben unverändert.
+
 ### Geändert
-- Dokumentation auf den gemeinsamen Standard umgestellt (STAND.md,
-  CHANGELOG.md, CONTRIBUTING.md).
+- **Neue Gestaltungsschicht** (`src/styles/tokens.css`, `kit.css`): kühler
+  Grund, Eisblau als einziger Akzent, Vereinsfarbe als zweite Ebene. Inter
+  selbst gehostet, Zahlen mit Tabellenziffern, 4-px-Raster.
+- **Neuer Rahmen**: Schiene ab 1024 px, klebende Kopfzeile mobil, schwebende
+  Glas-Leiste unten mit fünf Zielen (Start, Tabelle, Spiele, News, Profil).
+  Kein Burger-Menü mehr.
+- **Startseite neu aufgebaut**: Tabellenplatz als Held, nächstes Spiel als
+  Duell, Kennzahlen, letzte Spiele, Kader, Meldungen — mit Lade-, Leer- und
+  Fehlerzustand statt leerer Kästen.
+- **Tabelle**: Zonen über Form und Farbe unterscheidbar (gefüllt, Rahmen,
+  Warnfläche, Rot), Zeilen weiter aufklappbar und tastaturbedienbar.
+- **Spiele, Spiel, News, Artikel, Profil**: neue Kopfzeilen, Karten und Listen;
+  Ladezustände als Skelett, Fehler mit „Erneut versuchen".
+- **Duell, Verein, Spieler, Trainer** folgen der neuen Palette; ihre
+  Spezialansichten (Eisfläche, Vergleichsbalken) bleiben erhalten.
+- Anmeldung: ruhige Fläche mit Eis-Verlauf, Felder und Knopf im Kit.
+
+### Behoben
+- Ein Netzwerkfehler beim Kontoprüfen meldete ab, statt einen Fehler zu zeigen.
+  Jetzt löscht nur eine echte 401 das Token.
+- `/api/version` ergänzt (Version und Commit aus dem Build), damit ein Deploy
+  prüfbar ist.
+
+### Betrieb
+- Compose unter `/host/compose_files/icehockey`, `scripts/deploy.sh` mit
+  Rollback-Tag und Healthcheck, Image mit festem Tag, `.env` außerhalb von Git.
+- Prüfwerkzeug `scripts/bildpruefung.mjs` (Screenshots 390/1440, hell/dunkel,
+  `pageerror`-Mitschnitt).
+
 
 ## [0.1.0] — 03.12.2026
 

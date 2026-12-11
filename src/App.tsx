@@ -1,5 +1,9 @@
 /**
- * App-Gerüst nach dem Portfolio-Stil, mit Anmeldung.
+ * App-Gerüst mit Anmeldung und fünf Zielen.
+ *
+ * Die Navigation ist flach: Start, Tabelle, Spiele, News, Profil. Vereine,
+ * Spieler und Trainer erreicht man aus dem Inhalt (Tabelle, Kader, Duell) —
+ * sie brauchen keinen eigenen Reiter.
  */
 
 import { useEffect, useState } from 'react';
@@ -22,11 +26,11 @@ import { api, holeToken, setzeToken, LIGA_LABEL, type Konto } from './lib/api';
 import { setzeVereinsfarben } from './lib/vereinsfarben';
 
 const NAV = [
-  { id: 'start', label: 'Start' },
-  { id: 'tabelle', label: 'Tabelle' },
-  { id: 'spiele', label: 'Spiele' },
-  { id: 'news', label: 'News' },
-  { id: 'einstellungen', label: 'Einstellungen' },
+  { id: 'start', label: 'Start', icon: <IconStart /> },
+  { id: 'tabelle', label: 'Tabelle', icon: <IconTabelle /> },
+  { id: 'spiele', label: 'Spiele', icon: <IconSpiele /> },
+  { id: 'news', label: 'News', icon: <IconNews /> },
+  { id: 'einstellungen', label: 'Profil', icon: <IconProfil /> },
 ];
 
 const ID_ZU_PFAD: Record<string, string> = {
@@ -35,9 +39,9 @@ const ID_ZU_PFAD: Record<string, string> = {
 
 function pfadZuId(p: string): string {
   if (p === '/') return 'start';
-  if (p.startsWith('/tabelle')) return 'tabelle';
-  if (p.startsWith('/spiele')) return 'spiele';
-  if (p.startsWith('/news') || p.startsWith('/artikel')) return 'news';
+  if (p.startsWith('/tabelle') || p.startsWith('/verein') || p.startsWith('/trainer')) return 'tabelle';
+  if (p.startsWith('/spiele') || p.startsWith('/spiel/') || p.startsWith('/duell')) return 'spiele';
+  if (p.startsWith('/news') || p.startsWith('/artikel') || p.startsWith('/spieler')) return 'news';
   if (p.startsWith('/einstellungen')) return 'einstellungen';
   return 'start';
 }
@@ -53,6 +57,8 @@ export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(startTheme);
   const [konto, setKonto] = useState<Konto | null>(null);
   const [pruefeKonto, setPruefeKonto] = useState(true);
+  const [ladeFehler, setLadeFehler] = useState<string | null>(null);
+  const [versuchKonto, setVersuchKonto] = useState(0);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -60,36 +66,71 @@ export default function App() {
     localStorage.setItem('icehockey.theme', theme);
   }, [theme]);
 
+  /*
+   * Konto prüfen. Ein Netzwerkfehler darf niemanden abmelden — vorher führte
+   * jeder Aussetzer zurück zur Anmeldemaske. Nur eine echte Ablehnung (401)
+   * löscht das Token; alles andere zeigt einen Fehler mit „Erneut".
+   */
   useEffect(() => {
-    if (!holeToken()) {
+    const token = holeToken();
+    if (!token) {
       setPruefeKonto(false);
       return;
     }
     api
       .ich()
-      .then((r) => setKonto(r.konto))
-      .catch(() => setzeToken(null))
+      .then((r) => { setKonto(r.konto); setLadeFehler(null); })
+      .catch((e: unknown) => {
+        const text = e instanceof Error ? e.message : '';
+        if (/401|abgelaufen|ungültig|nicht angemeldet/i.test(text)) setzeToken(null);
+        else setLadeFehler(text || 'Server nicht erreichbar');
+      })
       .finally(() => setPruefeKonto(false));
-  }, []);
+  }, [versuchKonto]);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [ort.pathname]);
 
-  /**
-   * Vereinsfarben setzen, sobald das Konto da ist.
-   *
-   * Die Farben hängen am Verein, nicht an der App — deshalb hier und nicht in einer
-   * CSS-Datei. Ohne Verein bleibt der Kit-Rückfall (Starbulls-Grün) stehen.
-   * Bei Gelb (Dresden, Lausitz) wird die Schrift automatisch dunkel; das rechnet
-   * `textAuf()` aus, damit sie lesbar bleibt.
+  /*
+   * Die Vereinsfarbe ist die zweite Ebene neben dem Eisblau: sie füllt den
+   * Hero, die aktive Marke in der Leiste und Etiketten. Sie ersetzt nicht mehr
+   * den Akzent der ganzen App — vorher wurde aus jedem Verein ein anderes
+   * Programm, und bei Gelb kippte die Lesbarkeit.
    */
   useEffect(() => {
     setzeVereinsfarben(konto?.verein_id ?? null);
   }, [konto?.verein_id]);
 
   if (pruefeKonto) {
-    return <p className="p-10 text-center text-sm text-muted">Einen Moment …</p>;
+    return (
+      <div className="app">
+        <div className="app-container" style={{ paddingBlock: 80 }}>
+          <div className="skelett" style={{ height: 120 }} />
+          <div className="skelett" style={{ height: 200, marginTop: 16 }} />
+        </div>
+      </div>
+    );
+  }
+
+  if (!konto && ladeFehler) {
+    return (
+      <div className="auth-seite">
+        <div className="auth-karte">
+          <div className="fehler" role="alert">
+            <strong>Verbindung zum Server gestört</strong>
+            <span>{ladeFehler}</span>
+            <button
+              type="button"
+              className="app-btn app-btn--klein"
+              onClick={() => { setLadeFehler(null); setPruefeKonto(true); setVersuchKonto((v) => v + 1); }}
+            >
+              Erneut versuchen
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!konto) {
@@ -98,7 +139,7 @@ export default function App() {
 
   return (
     <AppShell
-      name="Icehockey"
+      name="Eishockey"
       subtitle={`${LIGA_LABEL[konto.liga] ?? konto.liga} · ${konto.verein_name}`}
       mark={<PuckMark size={22} />}
       items={NAV}
@@ -121,5 +162,54 @@ export default function App() {
         <Route path="/trainer/:name" element={<TrainerPage konto={konto} />} />
       </Routes>
     </AppShell>
+  );
+}
+
+/* --- Symbole (24 px, 1,7 Strich) --------------------------------------- */
+
+function IconStart() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V21h5v-6h4v6h5V9.5" />
+    </svg>
+  );
+}
+
+function IconTabelle() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 4h16v16H4z" />
+      <path d="M4 10h16M4 15h16M10 4v16" />
+    </svg>
+  );
+}
+
+function IconSpiele() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 3v3M17 3v3" />
+      <path d="M4 8h16v13H4z" />
+      <path d="M4 12h16" />
+    </svg>
+  );
+}
+
+function IconNews() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 5h12v14H4z" />
+      <path d="M16 8h4v9a2 2 0 0 1-2 2h-2" />
+      <path d="M7 8h6M7 12h6M7 16h4" />
+    </svg>
+  );
+}
+
+function IconProfil() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </svg>
   );
 }

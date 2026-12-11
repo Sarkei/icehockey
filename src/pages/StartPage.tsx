@@ -1,18 +1,15 @@
 /**
- * Startseite: alles zum Lieblingsverein.
+ * Startseite: der eigene Verein auf einen Blick.
  *
- * Tim wollte hier deutlich mehr als Tabellenplatz und nächstes Spiel — Kader,
- * Vereinsdaten und Statistik direkt auf der Startseite. Die Serif-Schrift ist
- * raus, alles läuft über die Sans-Serif des Design-Systems.
+ * Reihenfolge: Zustand (Hero mit Tabellenplatz) → was jetzt passiert (Live oder
+ * nächstes Spiel) → Kennzahlen → letzte Spiele → Kader → Meldungen.
+ * Datenwege und Takte sind unverändert; geändert ist nur, wie es aussieht.
  */
 
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, CalendarDays, Radio, Shield, Users } from 'lucide-react';
 import { Countdown } from '../components/Countdown';
-import {
-  Activity, ArrowRight, CalendarDays, ListOrdered, MapPin, Newspaper, Radio,
-  Shield, Users, Trophy,
-} from 'lucide-react';
 import {
   api, LIGA_LABEL, type ClubInfo, type KaderSpieler, type Konto, type News, type Spiel, type TabellenZeile,
 } from '../lib/api';
@@ -20,6 +17,7 @@ import { clubIdFuer } from '../lib/api';
 import { letzteSpiele } from '../lib/spiele';
 
 export default function StartPage({ konto }: { konto: Konto }) {
+  const navigate = useNavigate();
   const [spiele, setSpiele] = useState<Spiel[]>([]);
   const [live, setLive] = useState<Spiel[]>([]);
   const [news, setNews] = useState<News[]>([]);
@@ -27,55 +25,44 @@ export default function StartPage({ konto }: { konto: Konto }) {
   const [club, setClub] = useState<ClubInfo | null>(null);
   const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [versuch, setVersuch] = useState(0);
+
+  const verein = konto.verein_name.toLowerCase();
+  const clubId = konto.verein_id ?? clubIdFuer(konto.liga, konto.verein_name);
+
+  const laden = useCallback(async () => {
+    const [s, l, n, t, c] = await Promise.all([
+      api.spiele(konto.liga, false, verein),
+      api.spiele(konto.liga, true),
+      api.news(konto.liga, clubId),
+      api.tabelle(konto.liga),
+      api.club(konto.liga, clubId ?? 16),
+    ]);
+    setSpiele(s.spiele ?? []);
+    setLive(l.spiele ?? []);
+    setNews((n.news ?? []).slice(0, 5));
+    setTabelle(t.zeilen ?? []);
+    setClub(c);
+  }, [konto.liga, verein, clubId]);
 
   useEffect(() => {
     let ab = false;
-    const verein = konto.verein_name.toLowerCase();
-    const clubId = konto.verein_id ?? clubIdFuer(konto.liga, konto.verein_name);
-
-    const laden = async () => {
-      const [s, l, n, t, c] = await Promise.all([
-        api.spiele(konto.liga, false, verein),
-        api.spiele(konto.liga, true),
-        api.news(konto.liga, clubId),
-        api.tabelle(konto.liga),
-        api.club(konto.liga, clubId ?? 16),
-      ]);
-      if (ab) return;
-      setSpiele(s.spiele ?? []);
-      setLive(l.spiele ?? []);
-      setNews((n.news ?? []).slice(0, 5));
-      setTabelle(t.zeilen ?? []);
-      setClub(c);
-      setFehler(null);
-      setLaedt(false);
-    };
-
-    void laden().catch((e: unknown) => {
-      if (ab) return;
-      /*
-       * Vorher verschluckte jede Anfrage ihren Fehler (.catch(() => …)) und
-       * die Seite zeigte dann lauter leere Kästen — ohne Hinweis, woran es
-       * liegt. Jetzt gibt es eine Meldung und einen zweiten Versuch.
-       */
-      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler');
-      setLaedt(false);
-    });
+    setLaedt(true);
+    laden()
+      .then(() => {
+        if (ab) return;
+        setFehler(null);
+        setLaedt(false);
+      })
+      .catch((e: unknown) => {
+        if (ab) return;
+        setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler');
+        setLaedt(false);
+      });
 
     /*
-     * Zwei Takte, zwei Aufgaben.
-     *
-     * Vorher wurde alle 15 Sekunden nur `live` nachgeladen. `spiele` — die
-     * Liste, aus der „nächstes Spiel" und die letzten Ergebnisse kommen — blieb
-     * auf dem Stand vom Seitenaufruf. Lief ein Spiel aus oder wurde der
-     * Anpfiff eines späteren erreicht, änderte sich in der App nichts; man
-     * musste die Seite neu laden.
-     *
-     * Jetzt:
-     *   20 s  — Tabelle, Spieleliste und Live-Liste nachziehen. Der Server
-     *           hält die Daten selbst im Cache und holt bei laufendem Spiel alle
-     *           15 s neue; ein Aufruf mehr kostet nichts.
-     * Beides läuft nur, solange die Seite offen ist.
+     * Ein Takt, drei Abfragen: Tabelle, Spieleliste und Live-Liste. Der Server
+     * hält die Daten im Cache und holt bei laufendem Spiel alle 15 s nach.
      */
     const takt = window.setInterval(() => {
       void Promise.all([
@@ -91,38 +78,35 @@ export default function StartPage({ konto }: { konto: Konto }) {
     }, 20_000);
 
     return () => { ab = true; window.clearInterval(takt); };
-  }, [konto.liga, konto.verein_name, konto.verein_id]);
+  }, [konto.liga, verein, laden, versuch]);
 
   const heute = new Date().toISOString().slice(0, 10);
-  const vereinName = konto.verein_name.toLowerCase();
   const zeile = tabelle.find((z) => {
     const n = z.team.toLowerCase();
-    return n.includes(vereinName) || vereinName.includes(n.replace(/\s+[a-z]{2,4}$/i, '').trim());
+    return n.includes(verein) || verein.includes(n.replace(/\s+[a-z]{2,4}$/i, '').trim());
   });
   const eigeneLive = live.filter(
-    (s) => s.heim.name.toLowerCase().includes(vereinName) || s.gast.name.toLowerCase().includes(vereinName),
+    (s) => s.heim.name.toLowerCase().includes(verein) || s.gast.name.toLowerCase().includes(verein),
   );
   const naechstes = spiele
     .filter((s) => !s.beendet && (!s.datum || s.datum >= heute))
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)))[0];
-  // Neuestes Spiel oben, fünftletztes unten (Quelle liefert aufsteigend).
   const letzte = letzteSpiele(spiele, 5);
 
   // Quelle liefert die Form-Zellen bereits neuestes zuerst — nicht umdrehen.
   const form = zeile?.form ? zeile.form.split('').slice(0, 5) : [];
 
-  // Heim- und Auswärtsbilanz aus den bekannten Spielen
   const fertig = spiele.filter((s) => s.beendet && s.heimTore != null);
   const siege = fertig.filter((s) => {
-    const heim = s.heim.name.toLowerCase().includes(vereinName);
+    const heim = s.heim.name.toLowerCase().includes(verein);
     return heim ? s.heimTore! > s.gastTore! : s.gastTore! > s.heimTore!;
   }).length;
   const tore = fertig.reduce((a, s) => {
-    const heim = s.heim.name.toLowerCase().includes(vereinName);
+    const heim = s.heim.name.toLowerCase().includes(verein);
     return a + (heim ? s.heimTore! : s.gastTore!);
   }, 0);
   const gegentore = fertig.reduce((a, s) => {
-    const heim = s.heim.name.toLowerCase().includes(vereinName);
+    const heim = s.heim.name.toLowerCase().includes(verein);
     return a + (heim ? s.gastTore! : s.heimTore!);
   }, 0);
 
@@ -138,191 +122,242 @@ export default function StartPage({ konto }: { konto: Konto }) {
       })()
     : null;
 
+  if (fehler && !laedt) {
+    return (
+      <div className="seite">
+        <header className="seite__kopf">
+          <span className="app-eyebrow">{LIGA_LABEL[konto.liga]} · Saison 2026/27</span>
+          <h1 className="app-title">{konto.verein_name}</h1>
+        </header>
+        <div className="fehler" role="alert">
+          <strong>Die Liga antwortet gerade nicht</strong>
+          <span>{fehler}</span>
+          <button
+            type="button"
+            className="app-btn app-btn--klein"
+            onClick={() => { setFehler(null); setVersuch((v) => v + 1); }}
+          >
+            Erneut versuchen
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (laedt) {
+    return (
+      <div className="seite" aria-busy="true" aria-live="polite">
+        <div className="skelett" style={{ height: 172 }} />
+        <div className="skelett" style={{ height: 140 }} />
+        <div className="stat-row">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="skelett" style={{ height: 78 }} />)}
+        </div>
+        <span className="leise klein">Daten werden geladen …</span>
+      </div>
+    );
+  }
+
   return (
-    <>
-      {/* Kopf mit Logo */}
-      <header className="app-hero">
-        <div className="app-container">
-          <p className="app-badge">
-            <span className="app-badge__dot" />
-            {LIGA_LABEL[konto.liga]} · Saison 2026/27
-          </p>
-          <div className="mt-4 flex items-center gap-5">
-            {zeile?.logo && <img src={zeile.logo} alt="" className="h-12 w-12 shrink-0 object-contain" />}
-            <div className="min-w-0">
-              <h1 className="app-title">{konto.verein_name}</h1>
-              <p className="app-lede mt-2">
-                Tabellenplatz, Kader, Vereinsdaten und alle Meldungen — live aus der Liga.
-              </p>
-            </div>
+    <div className="seite">
+      {/* Held: Verein, Platz, Punkte */}
+      <header className="held">
+        <div className="held__kopf">
+          {zeile?.logo ? (
+            <img src={zeile.logo} alt="" className="held__wappen" loading="lazy" />
+          ) : (
+            <span className="held__wappen" style={{ display: 'grid', placeItems: 'center', color: 'var(--verein)' }}>
+              <Shield size={40} strokeWidth={1.4} />
+            </span>
+          )}
+          <div style={{ minWidth: 0 }}>
+            <p className="app-eyebrow" style={{ marginBottom: 8 }}>
+              {LIGA_LABEL[konto.liga]} · Saison 2026/27
+            </p>
+            <h1 className="held__name">{konto.verein_name}</h1>
+            <p className="held__bei">
+              {zeile ? `${siege} Siege · ${fertig.length} Spiele gewertet` : 'Tabellenstand noch nicht gemeldet'}
+            </p>
           </div>
+        </div>
+
+        <div className="held__zahl">
+          <span className="held__zahlwert">{zeile ? zeile.rang : '–'}</span>
+          <span className="held__zahlbei">
+            {zeile ? `von ${tabelle.length} · ${zeile.punkte} Punkte` : 'Platz'}
+          </span>
+          {form.length > 0 && (
+            <span className="form-pillen" style={{ marginLeft: 'auto', paddingBottom: 8 }} aria-label="Form der letzten fünf Spiele">
+              {form.map((b, i) => (
+                <span
+                  key={i}
+                  className={b === 'S' ? 'fk fk--s' : b === 'N' ? 'fk fk--n' : 'fk fk--u'}
+                  title={b === 'S' ? 'Sieg' : b === 'N' ? 'Niederlage' : 'Unentschieden'}
+                >
+                  {b === 'U' ? 'U' : b}
+                </span>
+              ))}
+            </span>
+          )}
         </div>
       </header>
 
       {eigeneLive.length > 0 && (
-        <section className="app-container pb-5">
-          <div className="app-live">
-            <p className="app-live__label"><Radio size={12} className="animate-pulse" /> Läuft gerade</p>
+        <section className="app-section" aria-label="Laufendes Spiel">
+          <div className="live-band">
+            <p className="live-band__label"><span className="punkt" /> Läuft gerade</p>
             {eigeneLive.map((s) => (
-              <div key={s.id} className="app-live__row">
-                <span className="flex items-center justify-end gap-2 truncate">
-                  {s.heim.name}
-                  {s.heim.logo && <img src={s.heim.logo} alt="" className="h-6 w-6 object-contain" />}
+              <button
+                key={s.id}
+                type="button"
+                className="duell"
+                style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0 }}
+                onClick={() => navigate(`/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`)}
+              >
+                <span className="duell__team">
+                  {s.heim.logo && <img src={s.heim.logo} alt="" className="duell__wappen" />}
+                  <span className="duell__name">{s.heim.name}</span>
                 </span>
-                <span className="app-live__score">{s.heimTore} : {s.gastTore}</span>
-                <span className="flex items-center gap-2 truncate">
-                  {s.gast.logo && <img src={s.gast.logo} alt="" className="h-6 w-6 object-contain" />}
-                  {s.gast.name}
+                <span className="duell__stand">
+                  {s.heimTore ?? 0}<span style={{ color: 'var(--muted)', fontSize: '0.6em' }}> : </span>{s.gastTore ?? 0}
                 </span>
-              </div>
+                <span className="duell__team">
+                  {s.gast.logo && <img src={s.gast.logo} alt="" className="duell__wappen" />}
+                  <span className="duell__name">{s.gast.name}</span>
+                </span>
+              </button>
             ))}
           </div>
         </section>
       )}
 
-      {/* Kennzahlen */}
-      <section className="app-container pb-9">
-        <dl className="stat-row">
-          <div className="stat">
-            <dt className="stat__value">{zeile ? `${zeile.rang}.` : '—'}</dt>
-            <dd className="stat__label">Tabellenplatz</dd>
-          </div>
-          <div className="stat">
-            <dt className="stat__value">{zeile?.punkte ?? '—'}</dt>
-            <dd className="stat__label">Punkte</dd>
-          </div>
-          <div className="stat">
-            <dt className="stat__value">
-              {zeile ? (
-                <>
-                  {zeile.tore}:{zeile.gegentore}
-                  {/* Tordifferenz in Klammern: grün bei positiv, rot bei negativ. */}
-                  <span className={`tordiff ${zeile.diff > 0 ? 'tordiff--plus' : zeile.diff < 0 ? 'tordiff--minus' : ''}`}>
-                    ({zeile.diff > 0 ? '+' : ''}{zeile.diff})
-                  </span>
-                </>
-              ) : '—'}
-            </dt>
-            <dd className="stat__label">Tore</dd>
-          </div>
-          <div className="stat">
-            <dt className="stat__value">
-                {form.length ? (
-                  <span className="form-kaestchen">
-                    {form.map((b, i) => (
-                      <span key={i} className={b === 'S' ? 'fk fk--s' : b === 'N' ? 'fk fk--n' : 'fk fk--u'} title={b === 'S' ? 'Sieg' : b === 'N' ? 'Niederlage' : 'Unentschieden'} />
-                    ))}
-                  </span>
-                ) : '—'}
-              </dt>
-            <dd className="stat__label">Form (letzte 5)</dd>
-          </div>
-        </dl>
-      </section>
-
-      {/* Nächstes Spiel: beide Teams nebeneinander, Klick öffnet den Vergleich */}
-      <section className="app-container pb-9">
+      {/* Nächstes Spiel */}
+      <section className="app-section">
+        <div className="app-section__head">
+          <h2 className="app-section__title"><CalendarDays size={17} /> Nächstes Spiel</h2>
+          {naechstes?.spieltag ? <span className="app-section__note">{naechstes.spieltag}. Spieltag</span> : null}
+        </div>
         {naechstes ? (
           <Link
             to={`/duell/${encodeURIComponent(naechstes.heim.name)}/${encodeURIComponent(naechstes.gast.name)}`}
             className="app-card app-card--link"
           >
-            <p className="app-label"><CalendarDays size={12} /> Nächstes Spiel</p>
-            <Countdown datum={naechstes.datum} zeit={naechstes.zeit} />
-            <div className="duell-mini">
-              <span className="duell-team">
-                {naechstes.heim.logo && <img src={naechstes.heim.logo} alt="" className="duell-team__logo" />}
-                <span className="duell-team__name">{naechstes.heim.name}</span>
+            <div className="duell">
+              <span className="duell__team">
+                {naechstes.heim.logo && <img src={naechstes.heim.logo} alt="" className="duell__wappen" loading="lazy" />}
+                <span className="duell__name" style={{ color: 'var(--ink)' }}>{naechstes.heim.name}</span>
               </span>
-              <span className="duell-mini__vs">VS</span>
-              <span className="duell-team">
-                {naechstes.gast.logo && <img src={naechstes.gast.logo} alt="" className="duell-team__logo" />}
-                <span className="duell-team__name">{naechstes.gast.name}</span>
+              <span className="duell__vs">VS</span>
+              <span className="duell__team">
+                {naechstes.gast.logo && <img src={naechstes.gast.logo} alt="" className="duell__wappen" loading="lazy" />}
+                <span className="duell__name" style={{ color: 'var(--ink)' }}>{naechstes.gast.name}</span>
               </span>
             </div>
-            <p className="mt-3 text-center text-[12px] text-muted">
-              {naechstes.datum ? formatDatum(naechstes.datum) : 'Termin offen'}
-              {naechstes.zeit ? ` · ${naechstes.zeit} Uhr` : ''}
-              {naechstes.spieltag ? ` · ${naechstes.spieltag}. Spieltag` : ''}
-            </p>
-            <p className="duell-kopf__hinweis">Tippen für den Teamvergleich →</p>
+            <div className="zeile zeile--zwischen" style={{ marginTop: 14 }}>
+              <span className="leise klein">
+                {naechstes.datum ? formatDatum(naechstes.datum) : 'Termin offen'}
+                {naechstes.zeit ? ` · ${naechstes.zeit} Uhr` : ''}
+              </span>
+              <ArrowRight size={16} className="leise" />
+            </div>
+            <Countdown datum={naechstes.datum} zeit={naechstes.zeit} />
           </Link>
         ) : (
-          <div className="app-card">
-            <p className="app-label"><CalendarDays size={12} /> Nächstes Spiel</p>
-            <p className="mt-2 text-[12px] text-muted">Kein Spiel angesetzt.</p>
+          <div className="leer">
+            <strong>Kein Spiel angesetzt</strong>
+            <span>Sobald der Spielplan steht, taucht die nächste Partie hier auf.</span>
           </div>
         )}
       </section>
 
-      {/* Letzte 5 Spiele als Tabelle */}
-      {letzte.length > 0 && (
-        <section className="app-container pb-9">
-          <h2 className="app-section-title flex items-center gap-2">
-            <Activity size={18} className="text-accent" /> Letzte Spiele
-          </h2>
-          <div className="app-card mt-3 p-0">
-            <table className="app-table">
-              <thead>
-                <tr>
-                  <th className="px-3 py-2 text-left font-semibold">Datum</th>
-                  <th className="px-2 py-2 text-left font-semibold">Gegner</th>
-                  <th className="hidden px-2 py-2 text-center font-semibold sm:table-cell">H/A</th>
-                  <th className="px-2 py-2 text-center font-semibold">Ergebnis</th>
-                  <th className="px-3 py-2 text-center font-semibold">S/N</th>
-                </tr>
-              </thead>
-              <tbody>
-                {letzte.map((s) => {
-                  const heim = s.heim.name.toLowerCase().includes(vereinName);
-                  const eigTore = heim ? s.heimTore : s.gastTore;
-                  const gegTore = heim ? s.gastTore : s.heimTore;
-                  const gewonnen = eigTore != null && gegTore != null && eigTore > gegTore;
-                  return (
-                    <tr
-                      key={s.id}
-                      onClick={() => {
-                        // Zur Spielseite mit beiden Namen, damit der Slug stimmt.
-                        window.location.hash = `#/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`;
-                      }}
-                      className="cursor-pointer border-t border-line transition hover:bg-surface-2"
-                    >
-                      <td className="px-3 py-2 tabular-nums text-muted">
-                        {s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '—'}
-                      </td>
-                      <td className="px-2 py-2">
-                        <span className="flex items-center gap-2">
-                          {(heim ? s.gast.logo : s.heim.logo) && (
-                            <img src={heim ? s.gast.logo : s.heim.logo} alt="" className="h-6 w-6 object-contain" loading="lazy" />
-                          )}
-                          <span className="truncate">{heim ? s.gast.name : s.heim.name}</span>
-                        </span>
-                      </td>
-                      <td className="hidden px-2 text-center text-[10.5px] text-muted sm:table-cell">{heim ? 'H' : 'A'}</td>
-                      <td className="px-2 py-2 text-center font-semibold tabular-nums">
-                        {eigTore}:{gegTore}
-                      </td>
-                      <td className="px-3 py-2 text-center">
-                        <span className={`text-[11px] font-bold ${gewonnen ? 'text-accent' : 'text-danger'}`}>
-                          {gewonnen ? 'S' : 'N'}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      {/* Kennzahlen */}
+      <section className="app-section" aria-label="Kennzahlen">
+        <div className="stat-row">
+          <div className="stat">
+            <p className="stat__value">{zeile?.punkte ?? '–'}</p>
+            <p className="stat__label">Punkte</p>
           </div>
-        </section>
-      )}
+          <div className="stat">
+            <p className="stat__value">
+              {zeile ? (
+                <>
+                  {zeile.tore}:{zeile.gegentore}
+                  <span
+                    className="klein"
+                    style={{ marginLeft: 6, color: zeile.diff > 0 ? 'var(--success)' : zeile.diff < 0 ? 'var(--danger)' : 'var(--muted)' }}
+                  >
+                    {zeile.diff > 0 ? '+' : ''}{zeile.diff}
+                  </span>
+                </>
+              ) : '–'}
+            </p>
+            <p className="stat__label">Tore : Gegentore</p>
+          </div>
+          <div className="stat">
+            <p className="stat__value">{siege}</p>
+            <p className="stat__label">Siege</p>
+          </div>
+          <div className="stat">
+            <p className="stat__value">{durchschnittsalter ?? '–'}</p>
+            <p className="stat__label">Ø Alter Kader</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Letzte Spiele */}
+      <section className="app-section">
+        <div className="app-section__head">
+          <h2 className="app-section__title">Letzte Spiele</h2>
+          <Link to="/spiele" className="app-section__note" style={{ textDecoration: 'none' }}>Alle ansehen →</Link>
+        </div>
+        {letzte.length > 0 ? (
+          <div className="app-list">
+            {letzte.map((s) => {
+              const heim = s.heim.name.toLowerCase().includes(verein);
+              const eigTore = heim ? s.heimTore : s.gastTore;
+              const gegTore = heim ? s.gastTore : s.heimTore;
+              const gewonnen = eigTore != null && gegTore != null && eigTore > gegTore;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  className="app-list__row"
+                  onClick={() => navigate(`/spiel/${s.id}?heim=${encodeURIComponent(s.heim.name)}&gast=${encodeURIComponent(s.gast.name)}`)}
+                >
+                  <span className="app-list__value" style={{ width: 44 }}>
+                    {s.datum ? `${s.datum.slice(8, 10)}.${s.datum.slice(5, 7)}.` : '–'}
+                  </span>
+                  <span className="app-list__main">
+                    <span className="app-list__title">
+                      {heim ? 'gegen' : 'bei'} {heim ? s.gast.name : s.heim.name}
+                    </span>
+                    <span className="app-list__hint">{heim ? 'Heimspiel' : 'Auswärts'}</span>
+                  </span>
+                  <span className="mono-zahl" style={{ fontWeight: 620 }}>
+                    {eigTore}:{gegTore}
+                  </span>
+                  <span className={gewonnen ? 'app-badge app-badge--ok' : 'app-badge app-badge--danger'}>
+                    {gewonnen ? 'S' : 'N'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="leer">
+            <strong>Noch keine Ergebnisse</strong>
+            <span>Sobald gespielt wird, stehen die Partien hier.</span>
+          </div>
+        )}
+      </section>
 
       {/* Kader */}
       {kader && anzahlSpieler > 0 && (
-        <section className="app-container pb-9">
-          <h2 className="app-section-title flex items-center gap-2">
-            <Users size={18} className="text-accent" /> Kader
-          </h2>
-          <div className="mt-4 grid gap-3 lg:grid-cols-3">
+        <section className="app-section">
+          <div className="app-section__head">
+            <h2 className="app-section__title"><Users size={17} /> Kader</h2>
+            <span className="app-section__note">{anzahlSpieler} Spieler</span>
+          </div>
+          <div className="app-grid app-grid--3">
             <KaderBlock titel="Torhüter" spieler={kader.torhueter} von="/" />
             <KaderBlock titel="Verteidiger" spieler={kader.verteidiger} von="/" />
             <KaderBlock titel="Stürmer" spieler={kader.stuermer} von="/" />
@@ -330,64 +365,46 @@ export default function StartPage({ konto }: { konto: Konto }) {
         </section>
       )}
 
-      {/* News — nur Meldungen des eigenen Vereins */}
-      <section className="app-container py-9">
-        <h2 className="app-section-title">Zuletzt gemeldet</h2>
-        <p className="mt-1 text-[10.5px] text-muted">Nur Meldungen zu {konto.verein_name}</p>
+      {/* Meldungen */}
+      <section className="app-section">
+        <div className="app-section__head">
+          <h2 className="app-section__title">Zuletzt gemeldet</h2>
+          <span className="app-section__note">nur {konto.verein_name}</span>
+        </div>
         {news.length > 0 ? (
-          <ul className="mt-4 space-y-3">
+          <div className="app-list">
             {news.map((n) => (
-              <li key={n.url}>
-                <Link
-                  to={`/artikel?url=${encodeURIComponent(n.url)}`}
-                  className="flex items-start gap-3 rounded-xl p-2 transition hover:bg-surface-2"
-                >
-                  {n.bild && <img src={n.bild} alt="" className="h-16 w-24 shrink-0 rounded-lg object-cover" loading="lazy" />}
-                  <span className="min-w-0">
-                    <span className="block text-[12px] leading-snug">{n.titel}</span>
-                    {n.anreisser && (
-                      <span className="mt-1 block text-[11px] leading-snug text-muted">{n.anreisser}</span>
-                    )}
-                  </span>
-                </Link>
-              </li>
+              <Link
+                key={n.url}
+                to={`/artikel?url=${encodeURIComponent(n.url)}`}
+                className="app-list__row"
+                style={{ alignItems: 'flex-start' }}
+              >
+                {n.bild && (
+                  <img
+                    src={n.bild}
+                    alt=""
+                    loading="lazy"
+                    style={{ width: 88, height: 58, borderRadius: 'var(--radius-xs)', objectFit: 'cover', flex: 'none' }}
+                  />
+                )}
+                <span className="app-list__main">
+                  <span className="app-list__title" style={{ fontWeight: 520 }}>{n.titel}</span>
+                  {n.anreisser && <span className="app-list__hint">{n.anreisser}</span>}
+                </span>
+              </Link>
             ))}
-          </ul>
+          </div>
         ) : (
-          <p className="mt-3 text-[12px] text-muted">
-            Derzeit keine eigenen Meldungen.{' '}
-            <Link to="/news" className="font-semibold text-accent">
-              Liga-News ansehen
-            </Link>
-          </p>
+          <div className="leer">
+            <strong>Keine eigenen Meldungen</strong>
+            <span>
+              Der Verein hat nichts veröffentlicht. <Link to="/news" className="marke">Liga-News ansehen</Link>
+            </span>
+          </div>
         )}
       </section>
-
-      {laedt && (
-        <p className="app-container pb-9 text-sm text-muted" role="status" aria-live="polite">
-          Daten werden geladen …
-        </p>
-      )}
-      {fehler && !laedt && (
-        <div className="app-container pb-9">
-          <div className="app-card" role="alert">
-            <p className="text-sm font-semibold text-danger">Daten konnten nicht geladen werden</p>
-            <p className="mt-1 text-sm text-muted">{fehler}</p>
-            <button
-              type="button"
-              className="mt-3 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-surface-2"
-              onClick={() => {
-                setFehler(null);
-                setLaedt(true);
-                window.location.reload();
-              }}
-            >
-              Seite neu laden
-            </button>
-          </div>
-        </div>
-      )}
-    </>
+    </div>
   );
 }
 
@@ -396,59 +413,58 @@ function KaderBlock({ titel, spieler, von }: { titel: string; spieler: KaderSpie
   if (!spieler.length) return null;
   return (
     <div className="app-card">
-      <p className="app-label flex items-center justify-between">
-        <span>{titel}</span>
-        <span className="text-[10px] font-normal normal-case tracking-normal">{spieler.length}</span>
-      </p>
-      <ul className="mt-2 divide-y divide-line">
-        {/* Nach Nummer sortiert — kleinste oben. */}
-        {[...spieler].sort((a, b) => Number(a.nummer) - Number(b.nummer)).map((s) => (
-          <li key={`${s.nummer}-${s.name}`}>
-            {s.slug ? (
-              <Link
-                to={`/spieler/${s.slug}`}
-                state={{ von }}
-                className="flex items-center gap-2 py-1.5 text-[11.5px] transition hover:text-accent"
-              >
-                {s.bild ? (
-                  <img
-                    src={s.bild}
-                    alt=""
-                    className="h-6 w-6 shrink-0 rounded-full border border-line bg-surface-2 object-cover object-top"
-                    loading="lazy"
-                  />
-                ) : (
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-2 text-[8px] font-semibold text-muted">
-                    {s.name.split(/\s+/).slice(0, 2).map((t) => t[0]).join('')}
-                  </span>
-                )}
-                <span className="w-5 shrink-0 tabular-nums text-muted">{s.nummer}</span>
-                <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                <span className="shrink-0 text-[10.5px] tabular-nums text-muted">
-                  {s.alter ? `${s.alter} J.` : ''}
-                  {s.groesse ? ` · ${s.groesse} cm` : ''}
+      <div className="app-card__head" style={{ marginBottom: 8 }}>
+        <span className="app-card__title">{titel}</span>
+        <span className="app-badge" style={{ marginLeft: 'auto' }}>{spieler.length}</span>
+      </div>
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        {[...spieler].sort((a, b) => Number(a.nummer) - Number(b.nummer)).map((s) => {
+          const inhalt = (
+            <>
+              {s.bild ? (
+                <img
+                  src={s.bild}
+                  alt=""
+                  loading="lazy"
+                  style={{
+                    width: 26, height: 26, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top',
+                    background: 'var(--surface-2)', flex: 'none',
+                  }}
+                />
+              ) : (
+                <span
+                  style={{
+                    display: 'grid', placeItems: 'center', width: 26, height: 26, borderRadius: '50%',
+                    background: 'var(--surface-2)', color: 'var(--muted)', fontSize: 9, fontWeight: 600, flex: 'none',
+                  }}
+                >
+                  {s.name.split(/\s+/).slice(0, 2).map((t) => t[0]).join('')}
                 </span>
-              </Link>
-            ) : (
-              <span className="flex items-center gap-2 py-1.5 text-[11.5px]">
-                {s.bild ? (
-                  <img
-                    src={s.bild}
-                    alt=""
-                    className="h-6 w-6 shrink-0 rounded-full border border-line bg-surface-2 object-cover object-top"
-                    loading="lazy"
-                  />
-                ) : (
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-2 text-[8px] font-semibold text-muted">
-                    {s.name.split(/\s+/).slice(0, 2).map((t) => t[0]).join('')}
-                  </span>
-                )}
-                <span className="w-5 shrink-0 tabular-nums text-muted">{s.nummer}</span>
-                <span className="min-w-0 flex-1 truncate">{s.name}</span>
+              )}
+              <span className="mono-zahl leise" style={{ width: 18, flex: 'none', fontSize: 12 }}>{s.nummer}</span>
+              <span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>
+                {s.name}
               </span>
-            )}
-          </li>
-        ))}
+              {s.alter ? <span className="leise klein mono-zahl">{s.alter}</span> : null}
+            </>
+          );
+
+          return (
+            <li key={`${s.nummer}-${s.name}`} style={{ borderTop: '1px solid var(--line)' }}>
+              {s.slug ? (
+                <Link
+                  to={`/spieler/${s.slug}`}
+                  state={{ von }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', color: 'inherit', textDecoration: 'none' }}
+                >
+                  {inhalt}
+                </Link>
+              ) : (
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0' }}>{inhalt}</span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

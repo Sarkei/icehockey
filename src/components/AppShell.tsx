@@ -1,15 +1,14 @@
-import { useState, type ReactNode } from 'react';
-
 /**
- * Kopfzeile und Grundgerüst nach der Portfolio-Vorlage.
- * Siehe /opt/data/knowledge/design-system/layout.md
+ * Rahmen der App: Schiene ab 1024 px, klebende Kopfzeile mobil, schwebende
+ * Glas-Leiste unten. Erwartet `styles/tokens.css` und `styles/kit.css`.
  *
- * Erwartet shell.css (Klassen .app-header, .app-nav-item, …) und theme.css (Tokens).
- * Die Theme-Umschaltung bleibt Sache der App: `theme` + `onToggleTheme` übergeben,
- * damit jede App ihre eigene Persistenz behalten kann.
+ * Die Navigation ist bewusst flach: fünf Ziele, keine Burger-Liste. Alles
+ * Weitere (Konto, Themen, Abmelden) liegt in der Schiene bzw. im Profil-Tab.
  */
 
-export type NavItem = { id: string; label: string };
+import type { ReactNode } from 'react';
+
+export type NavItem = { id: string; label: string; icon: ReactNode };
 
 export function AppShell({
   name,
@@ -20,8 +19,6 @@ export function AppShell({
   onNavigate,
   theme,
   onToggleTheme,
-  actions,
-  footer,
   children,
 }: {
   name: string;
@@ -32,139 +29,104 @@ export function AppShell({
   onNavigate: (id: string) => void;
   theme?: 'light' | 'dark';
   onToggleTheme?: () => void;
-  actions?: ReactNode;
-  footer?: ReactNode;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const themenKnopf = onToggleTheme ? (
+    <button
+      className="topbar-btn"
+      onClick={onToggleTheme}
+      aria-label={theme === 'dark' ? 'Helles Design' : 'Dunkles Design'}
+      title={theme === 'dark' ? 'Helles Design' : 'Dunkles Design'}
+    >
+      {theme === 'dark' ? <Sonne /> : <Mond />}
+    </button>
+  ) : null;
 
   return (
     <div className="app">
-      <header className="app-header">
-        <div className="app-container app-header__inner">
-          <button className="app-brand" onClick={() => onNavigate(items[0]?.id ?? '')}>
-            {mark ? <span className="app-brand__mark">{mark}</span> : null}
-            <span className="app-brand__text">
-              {name}
-              <span className="app-brand__sub">{subtitle}</span>
+      <aside className="app-rail">
+        <button className="rail-brand" onClick={() => onNavigate(items[0]?.id ?? '')}>
+          <span className="rail-brand__mark">{mark}</span>
+          <span>
+            <span className="rail-brand__name">{name}</span>
+            <span className="rail-brand__claim">{subtitle}</span>
+          </span>
+        </button>
+
+        <nav className="rail-nav" aria-label="Hauptnavigation">
+          <span className="rail-nav__label">Liga</span>
+          {items.map((item) => (
+            <button
+              key={item.id}
+              className={`rail-item${item.id === active ? ' is-active' : ''}`}
+              onClick={() => onNavigate(item.id)}
+              aria-current={item.id === active ? 'page' : undefined}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="rail-fuss">
+          {onToggleTheme ? (
+            <button className="rail-item" onClick={onToggleTheme}>
+              {theme === 'dark' ? <Sonne /> : <Mond />}
+              {theme === 'dark' ? 'Helles Design' : 'Dunkles Design'}
+            </button>
+          ) : null}
+        </div>
+      </aside>
+
+      <div className="app-main">
+        <header className="app-topbar">
+          <button className="topbar-brand" onClick={() => onNavigate(items[0]?.id ?? '')}>
+            <span className="topbar-brand__mark">{mark}</span>
+            <span style={{ minWidth: 0 }}>
+              <span className="topbar-brand__name">{name}</span>
+              <span className="topbar-brand__sub">{subtitle}</span>
             </span>
           </button>
+          <div className="topbar-actions">{themenKnopf}</div>
+        </header>
 
-          <nav className="app-nav">
+        <main className="shell-page">
+          <div className="app-container">{children}</div>
+        </main>
+
+        <nav className="app-tabbar" aria-label="Hauptnavigation">
+          <div className="app-tabbar__row" style={{ ['--ziele' as string]: String(items.length) }}>
             {items.map((item) => (
               <button
                 key={item.id}
-                className={`app-nav-item${item.id === active ? ' is-active' : ''}`}
+                className={`app-tabbar__item${item.id === active ? ' is-active' : ''}`}
                 onClick={() => onNavigate(item.id)}
+                aria-current={item.id === active ? 'page' : undefined}
               >
-                {item.label}
+                <span className="app-tabbar__icon">{item.icon}</span>
+                <span className="app-tabbar__text">{item.label}</span>
               </button>
             ))}
-          </nav>
-
-          <div className="app-actions">
-            {actions}
-            {onToggleTheme ? (
-              <button
-                className="app-iconbtn"
-                onClick={onToggleTheme}
-                aria-label={theme === 'dark' ? 'Helles Design' : 'Dunkles Design'}
-              >
-                {theme === 'dark' ? '☀' : '☾'}
-              </button>
-            ) : null}
-            <button
-              className="app-iconbtn app-mobile-toggle"
-              onClick={() => setOpen((v) => !v)}
-              aria-label="Menü"
-            >
-              {open ? '✕' : '☰'}
-            </button>
           </div>
-        </div>
-
-        {open ? (
-          <nav className="app-mobile-nav">
-            {items.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  onNavigate(item.id);
-                  setOpen(false);
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        ) : null}
-      </header>
-
-      <main>{children}</main>
-
-      {footer ? <footer className="app-footer">{footer}</footer> : null}
+        </nav>
+      </div>
     </div>
   );
 }
 
-/** Seitenkopf: Badge, Serif-Titel, ein Satz Einleitung. */
-export function PageHead({
-  label,
-  title,
-  intro,
-  children,
-}: {
-  label: string;
-  title: string;
-  intro: ReactNode;
-  children?: ReactNode;
-}) {
+function Sonne() {
   return (
-    <header className="app-container app-hero">
-      <p className="app-badge">{label}</p>
-      <h1 className="app-title">{title}</h1>
-      <p className="app-lede">{intro}</p>
-      {children}
-    </header>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
   );
 }
 
-/** Kennzahlen-Leiste: höchstens vier echte Werte. */
-export function StatRow({ items }: { items: { value: string; label: string }[] }) {
-  if (items.length === 0) return null;
+function Mond() {
   return (
-    <dl className="stat-row">
-      {items.map((item) => (
-        <div className="stat" key={item.label}>
-          <dt className="stat__value">{item.value}</dt>
-          <dd className="stat__label">{item.label}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** Abgesetzte Sektion auf dem zweiten Grauton. */
-export function Band({
-  title,
-  note,
-  children,
-}: {
-  title?: string;
-  note?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="app-band app-section">
-      <div className="app-container">
-        {title ? (
-          <div className="app-section__head">
-            <h2 className="app-section__title">{title}</h2>
-            {note ? <p className="app-section__note">{note}</p> : null}
-          </div>
-        ) : null}
-        {children}
-      </div>
-    </section>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z" />
+    </svg>
   );
 }

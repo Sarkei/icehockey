@@ -128,7 +128,7 @@ export function SpielverlaufTicker({
 
   return (
     <section className="app-card">
-      <h2 className="app-section-title flex items-center gap-2">
+      <h2 className="app-section__title flex items-center gap-2">
         <TrendingUp size={16} className="text-accent" /> Spielverlauf
       </h2>
       <div className="ticker mt-3">{zeilen}</div>

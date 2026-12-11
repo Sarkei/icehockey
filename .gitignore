@@ -5,3 +5,6 @@ server.js
 
 # VAPID-Schlüssel (Push) — gehören nicht ins Repo, liegen im Container unter /app/push-keys.env
 push-keys.env
+
+# Prüfbilder (entstehen lokal, gehören nicht ins Repo)
+tmp/

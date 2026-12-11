@@ -1,8 +1,8 @@
 /**
  * Artikel im Volltext.
  *
- * Tim will die Meldungen in der App lesen — der Link zur Quelle steht nur
- * unten als Hinweis, nicht als einziger Weg.
+ * Die Meldungen lassen sich hier lesen — der Link zur Quelle steht nur unten
+ * als Hinweis, nicht als einziger Weg.
  */
 
 import { useEffect, useState } from 'react';
@@ -27,59 +27,64 @@ export default function ArtikelPage({ konto }: { konto: Konto }) {
   }, [url, konto.liga]);
 
   return (
-    <>
-      <section className="app-container pt-6">
-        <Link
-          to="/news"
-          className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent"
-        >
-          <ArrowLeft size={14} /> Alle Meldungen
-        </Link>
-      </section>
+    <div className="seite">
+      <Link to="/news" className="app-btn app-btn--ghost app-btn--klein" style={{ alignSelf: 'flex-start' }}>
+        <ArrowLeft size={14} /> Alle Meldungen
+      </Link>
 
       {fehler && (
-        <section className="app-container py-8">
-          <p className="app-card text-sm text-danger">{fehler}</p>
-        </section>
+        <div className="fehler" role="alert">
+          <strong>Artikel nicht lesbar</strong>
+          <span>{fehler}</span>
+        </div>
       )}
 
       {!artikel && !fehler && (
-        <p className="app-container py-10 text-sm text-muted">Artikel wird geladen …</p>
+        <div aria-busy="true" aria-live="polite" className="stapel">
+          <div className="skelett" style={{ height: 40 }} />
+          <div className="skelett" style={{ height: 220 }} />
+          <span className="leise klein">Artikel wird geladen …</span>
+        </div>
       )}
 
       {artikel && (
-        <article className="app-container max-w-3xl py-6">
-          <h1 className="font-serif text-3xl leading-tight tracking-tight">{artikel.titel}</h1>
-          <p className="mt-2 text-[12px] text-muted">
+        <article style={{ maxWidth: 720 }}>
+          <p className="app-eyebrow" style={{ marginBottom: 12 }}>
             {LIGA_LABEL[konto.liga]}
             {artikel.datum && !Number.isNaN(new Date(`${artikel.datum}T12:00:00`).getTime())
               ? ` · ${new Date(`${artikel.datum}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: 'long', year: 'numeric' })}`
               : ''}
           </p>
 
+          <h1 className="app-title" style={{ fontSize: 'var(--fs-h1)', lineHeight: 1.15, marginBottom: 18 }}>
+            {artikel.titel}
+          </h1>
+
           {artikel.bild && (
             <img
               src={artikel.bild}
               alt=""
-              className="mt-5 w-full rounded-2xl object-cover"
-              style={{ maxHeight: 380 }}
+              style={{ width: '100%', maxHeight: 380, objectFit: 'cover', borderRadius: 'var(--radius-lg)' }}
             />
           )}
 
-          <div className="mt-6 space-y-4">
+          <div className="stapel" style={{ marginTop: 20, gap: 16 }}>
             {artikel.absaetze.map((p, i) => (
-              <p key={i} className="text-[15px] leading-relaxed">{p}</p>
+              <p key={i} style={{ margin: 0, fontSize: 15, lineHeight: 1.7 }}>{p}</p>
             ))}
           </div>
 
-          <p className="mt-8 border-t border-line pt-4 text-[11px] leading-relaxed text-muted">
+          <p
+            className="leise"
+            style={{ marginTop: 28, paddingTop: 14, borderTop: '1px solid var(--line)', fontSize: 11.5 }}
+          >
             Quelle:{' '}
-            <a href={artikel.url} target="_blank" rel="noreferrer" className="underline">
+            <a href={artikel.url} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
               Original auf der Liga-Website öffnen
             </a>
           </p>
         </article>
       )}
-    </>
+    </div>
   );
 }

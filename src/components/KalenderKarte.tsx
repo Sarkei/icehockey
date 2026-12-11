@@ -157,17 +157,17 @@ export default function KalenderKarte({
             </summary>
             <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-muted">
               <p>
-                <strong className="text-fg">iPhone:</strong> Einstellungen → Kalender → Accounts →
+                <strong className="text-ink">iPhone:</strong> Einstellungen → Kalender → Accounts →
                 Account hinzufügen → Andere → Kalenderabo hinzufügen → Adresse einsetzen. Danach
                 unter „Kalender" den Zielkalender wählen.
               </p>
               <p>
-                <strong className="text-fg">Android:</strong> Google Kalender öffnen → weitere
+                <strong className="text-ink">Android:</strong> Google Kalender öffnen → weitere
                 Kalender → „Per URL hinzufügen" → Adresse einsetzen. Der Kalender erscheint in der
                 Liste und lässt sich einem Gerätekalender zuordnen.
               </p>
               <p>
-                <strong className="text-fg">Outlook / Thunderbird:</strong> „Kalender abonnieren" →
+                <strong className="text-ink">Outlook / Thunderbird:</strong> „Kalender abonnieren" →
                 Adresse einsetzen.
               </p>
             </div>

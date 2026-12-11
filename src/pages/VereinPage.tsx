@@ -71,14 +71,14 @@ export default function VereinPage({ konto }: { konto: Konto }) {
 
   return (
     <>
-      <section className="app-container pt-6">
+      <section className="pt-6">
         <Link to="/tabelle" className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
           <ArrowLeft size={14} /> Zurück zur Tabelle
         </Link>
       </section>
 
-      <header className="app-hero">
-        <div className="app-container">
+      <div className="seite__kopf">
+        <div>
           <div className="flex items-center gap-5">
             {tabelle?.logo && <img src={tabelle.logo} alt="" className="h-20 w-20 shrink-0 object-contain" />}
             <div className="min-w-0">
@@ -91,10 +91,10 @@ export default function VereinPage({ konto }: { konto: Konto }) {
             </div>
           </div>
         </div>
-      </header>
+      </div>
 
       {tabelle && (
-        <section className="app-container pb-9">
+        <section className="pb-9">
           <dl className="stat-row">
             <div className="stat">
               <dt className="stat__value">{tabelle.rang}.</dt>
@@ -131,7 +131,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
       )}
 
       {naechstes && (
-        <section className="app-container pb-9">
+        <section className="pb-9">
           <Link
             to={`/duell/${encodeURIComponent(naechstes.heim.name)}/${encodeURIComponent(naechstes.gast.name)}`}
             className="app-card app-card--link"
@@ -159,8 +159,8 @@ export default function VereinPage({ konto }: { konto: Konto }) {
       )}
 
       {letzte.length > 0 && (
-        <section className="app-container pb-9">
-          <h2 className="app-section-title flex items-center gap-2">
+        <section className="pb-9">
+          <h2 className="app-section__title flex items-center gap-2">
             <Activity size={18} className="text-accent" /> Letzte Spiele
           </h2>
           <div className="app-card mt-3 overflow-x-auto p-0">
@@ -217,8 +217,8 @@ export default function VereinPage({ konto }: { konto: Konto }) {
       )}
 
       {kader && anzahlSpieler > 0 && (
-        <section className="app-container pb-6">
-          <h2 className="app-section-title flex items-center gap-2">
+        <section className="pb-6">
+          <h2 className="app-section__title flex items-center gap-2">
             <Users size={18} className="text-accent" /> Kader
           </h2>
           {/* Auf dem Desktop drei Spalten über die volle Breite, mobil untereinander. */}
@@ -232,8 +232,8 @@ export default function VereinPage({ konto }: { konto: Konto }) {
 
       {/* Trainer und Offizielle — ganz unten im Kader, jede Zeile mit eigener Seite */}
       {club?.offizielle?.length ? (
-        <section className="app-container pb-9">
-          <h2 className="app-section-title flex items-center gap-2">
+        <section className="pb-9">
+          <h2 className="app-section__title flex items-center gap-2">
             <ClipboardList size={18} className="text-accent" /> Trainer &amp; Offizielle
           </h2>
           <div className="app-card mt-3 p-0">
@@ -265,8 +265,8 @@ export default function VereinPage({ konto }: { konto: Konto }) {
       ) : null}
 
       {news.length > 0 && (
-        <section className="app-container pb-12">
-          <h2 className="app-section-title">Meldungen</h2>
+        <section className="pb-12">
+          <h2 className="app-section__title">Meldungen</h2>
           <ul className="mt-3 space-y-2">
             {news.map((n) => (
               <li key={n.url}>
@@ -288,7 +288,7 @@ export default function VereinPage({ konto }: { konto: Konto }) {
         </section>
       )}
 
-      {laedt && <p className="app-container pb-10 text-sm text-muted">Daten werden geladen …</p>}
+      {laedt && <p className="pb-10 text-sm text-muted">Daten werden geladen …</p>}
     </>
   );
 }

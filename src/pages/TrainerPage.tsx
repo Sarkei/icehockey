@@ -81,7 +81,7 @@ export default function TrainerPage({ konto }: { konto?: Konto }) {
 
   return (
     <>
-      <section className="app-container pt-6 pb-4">
+      <section className="pt-6 pb-4">
         <Link
           to={verein ? `/verein/${encodeURIComponent(verein)}` : '/'}
           className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent"
@@ -91,7 +91,7 @@ export default function TrainerPage({ konto }: { konto?: Konto }) {
       </section>
 
       {/* Kopf */}
-      <section className="app-container pb-6">
+      <section className="pb-6">
         <div className="trainer-kopf">
           {bild ? (
             <img src={bild} alt="" className="trainer-kopf__bild" />
@@ -114,8 +114,8 @@ export default function TrainerPage({ konto }: { konto?: Konto }) {
       </section>
 
       {/* Werdegang */}
-      <section className="app-container pb-6">
-        <h2 className="app-section-title flex items-center gap-2">
+      <section className="pb-6">
+        <h2 className="app-section__title flex items-center gap-2">
           <BookOpen size={16} className="text-accent" /> Werdegang
         </h2>
         <div className="app-card mt-3">
@@ -146,8 +146,8 @@ export default function TrainerPage({ konto }: { konto?: Konto }) {
 
       {/* Bilanz des Teams */}
       {team && team.spiele > 0 && (
-        <section className="app-container pb-6">
-          <h2 className="app-section-title">Sein Team diese Saison</h2>
+        <section className="pb-6">
+          <h2 className="app-section__title">Sein Team diese Saison</h2>
           <div className="duell-vergleich mt-3">
             {[
               { label: 'Platz', wert: zeile?.rang != null ? `${zeile.rang}.` : '—' },
@@ -176,8 +176,8 @@ export default function TrainerPage({ konto }: { konto?: Konto }) {
 
       {/* Weitere Offizielle des Vereins */}
       {club?.offizielle?.length ? (
-        <section className="app-container pb-9">
-          <h2 className="app-section-title flex items-center gap-2">
+        <section className="pb-9">
+          <h2 className="app-section__title flex items-center gap-2">
             <Users size={16} className="text-accent" /> Weitere Offizielle
           </h2>
           <div className="app-card mt-3 p-0">
@@ -207,7 +207,7 @@ export default function TrainerPage({ konto }: { konto?: Konto }) {
         </section>
       ) : null}
 
-      <p className="app-container pb-10 text-[10.5px] leading-relaxed text-muted">
+      <p className="pb-10 text-[10.5px] leading-relaxed text-muted">
         Offizielle und Kader: del-2.org. Werdegang: Wikipedia (de), CC BY-SA.
       </p>
     </>

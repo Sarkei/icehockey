@@ -44,13 +44,13 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
 
   if (fehler) {
     return (
-      <section className="app-container py-10">
+      <section className="py-10">
         <p className="app-card text-sm text-danger">{fehler}</p>
       </section>
     );
   }
 
-  if (!p) return <p className="app-container py-10 text-sm text-muted">Spieler wird geladen …</p>;
+  if (!p) return <p className="py-10 text-sm text-muted">Spieler wird geladen …</p>;
 
   const verein = p.club || konto.verein_name;
 
@@ -114,7 +114,7 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
 
   return (
     <>
-      <section className="app-container pt-6 pb-4">
+      <section className="pt-6 pb-4">
         <Link
           to={zurueckZiel}
           className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent"
@@ -124,7 +124,7 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
       </section>
 
       {/* Kopf */}
-      <section className="app-container pb-4">
+      <section className="pb-4">
         <div className="spieler-hero">
           {p.foto ? (
             <button
@@ -205,8 +205,8 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
 
       {/* Saisonkacheln */}
       {p.saisonWerte.length > 0 && (
-        <section className="app-container pb-7">
-          <h2 className="app-section-title">Diese Saison</h2>
+        <section className="pb-7">
+          <h2 className="app-section__title">Diese Saison</h2>
           <div className="spieler-kacheln mt-3">
             {p.saisonWerte.map((w) => (
               <div key={w.label} className="spieler-kachel">
@@ -220,8 +220,8 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
 
       {/* Letzte fünf Spiele */}
       {p.letzte.length > 0 && (
-        <section className="app-container pb-7">
-          <h2 className="app-section-title">Letzte Einsätze</h2>
+        <section className="pb-7">
+          <h2 className="app-section__title">Letzte Einsätze</h2>
           <div className="spieler-tabelle mt-3">
             {p.letzte.map((s) => {
               const inhalt = (
@@ -260,8 +260,8 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
 
       {/* Game Logs */}
       {p.spiele.length > 0 && (
-        <section className="app-container pb-7">
-          <h2 className="app-section-title">Alle Spiele</h2>
+        <section className="pb-7">
+          <h2 className="app-section__title">Alle Spiele</h2>
           <div className="spieler-tabelle mt-3">
             <table>
               <thead>
@@ -294,8 +294,8 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
 
       {/* DEL2-Karriere */}
       {p.saisonen.length > 0 && (
-        <section className="app-container pb-7">
-          <h2 className="app-section-title">DEL2-Karriere</h2>
+        <section className="pb-7">
+          <h2 className="app-section__title">DEL2-Karriere</h2>
           <div className="spieler-tabelle mt-3">
             <table>
               <thead>
@@ -335,8 +335,8 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
           .map((_, i) => i)
           .filter((i) => zeilen.some((z) => (z[i] ?? '') !== '' && z[i] !== '|'));
         return (
-          <section className="app-container pb-7">
-            <h2 className="app-section-title">Werdegang</h2>
+          <section className="pb-7">
+            <h2 className="app-section__title">Werdegang</h2>
             <div className="spieler-tabelle mt-3">
               <table>
                 <thead>
@@ -373,8 +373,8 @@ export default function SpielerPage({ konto }: { konto: Konto }) {
 
       {/* News zum Spieler */}
       {p.news.length > 0 && (
-        <section className="app-container pb-10">
-          <h2 className="app-section-title flex items-center gap-2">
+        <section className="pb-10">
+          <h2 className="app-section__title flex items-center gap-2">
             <Newspaper size={16} className="text-accent" /> Meldungen
           </h2>
           <div className="app-card mt-3 p-0">

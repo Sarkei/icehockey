@@ -463,6 +463,19 @@ async function pruefeTore(liga: Liga, spiele: Spiel[]) {
 
 /* -------------------------------------------------------------- Endpunkte */
 
+/**
+ * Welche Fassung läuft? Version und Commit kommen als Build-Arg ins Image.
+ * Ohne diese Auskunft lässt sich „ist das Deploy wirklich angekommen?" nur
+ * raten — genau das war beim Fitness-Tracker ein wiederkehrender Fehler.
+ */
+app.get('/api/version', (_req, res) => {
+  res.json({
+    version: process.env.APP_VERSION ?? '0.0.0-dev',
+    sha: process.env.GIT_SHA ?? '',
+    gebaut: process.env.BUILD_TIME ?? '',
+  });
+});
+
 app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,

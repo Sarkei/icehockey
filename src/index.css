@@ -2,262 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Nur Grundlagen. Alles Sichtbare steckt in styles/tokens.css und
+ * styles/kit.css; Tailwind bleibt für Abstände und Raster, die Farben kommen
+ * über die Token-Zuordnung in tailwind.config.js.
+ */
+
 html,
 body {
   margin: 0;
+  padding: 0;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
 }
 
 * {
   box-sizing: border-box;
 }
 
-/* ------------------------------------------------------------ Login / Auth */
-
-/*
- * Login-Seiten waren vertikal zentriert auf voller Fensterhöhe
- * (`min-h-screen items-center justify-center`). Klappt auf dem Handy die
- * Tastatur auf, schrumpft der sichtbare Bereich — der Inhalt bleibt zentriert
- * und rutscht oben und unten aus dem Bild. Die Eingabefelder sind dann weg.
- *
- * Lösung: Container oben ausrichten und nur bei genug Platz zentrieren.
- * `100dvh` statt `100vh`, weil die Browserleiste auf dem Handy sonst mitzählt.
- */
-.auth-seite {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
+#root {
   min-height: 100dvh;
-  padding: 28px 16px;
-  overflow-y: auto;
-  /* Kein Springen, wenn die Tastatur Platz wegnimmt */
-  -webkit-overflow-scrolling: touch;
 }
 
-/* Erst ab genug Höhe zentrieren — dann ist auch keine Tastatur im Weg */
-@media (min-height: 620px) {
-  .auth-seite { justify-content: center; }
-}
-
-/*
- * Tastatur offen: die Seite ist dann deutlich niedriger als das Gerät. Ab hier
- * immer oben ausrichten und die Polsterung verkleinern, damit das erste Feld
- * direkt sichtbar ist.
- */
-@media (max-height: 500px) {
-  .auth-seite {
-    justify-content: flex-start;
-    padding-top: 14px;
-    padding-bottom: 14px;
-  }
-  .auth-seite__kopf { margin-bottom: 14px; }
-}
-
-/* Eingabefelder beim Fokus sichtbar halten, auch wenn die Tastatur schiebt */
-.auth-seite input:focus,
-.auth-seite select:focus,
-.auth-seite textarea:focus {
-  scroll-margin-top: 20px;
-  scroll-margin-bottom: 90px;
-}
-
-/* Einheitliche Mindesthöhe der Felder (44px = bequem mit dem Daumen) */
-.auth-seite input,
-.auth-seite select {
-  min-height: 44px;
-  font-size: 16px; /* verhindert das automatische Hineinzoomen auf iOS */
-}
-
-/* ------------------------------------------------- Bottom-Tab-Leiste (mobil) */
-
-/*
- * Einheitliche Leiste am unteren Rand — wie beim Fitness-Tracker.
- *
- * Die anderen Apps hatten bisher nur ein Ausklapp-Menü oben rechts. Damit
- * scrollte die Navigation weg und man musste zwei Schritte gehen, um den
- * Bereich zu wechseln. Jetzt klebt die Leiste unten und zeigt die wichtigsten
- * Bereiche direkt.
- *
- * `env(safe-area-inset-bottom)` hält Abstand zum Home-Indikator des Geräts.
- */
-.bt-bottom-tabs {
-  position: fixed;
-  inset-inline: 0;
-  bottom: 0;
-  z-index: 40;
-  display: flex;
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(12px);
+body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Auf grossen Bildschirmen übernimmt die Kopfzeilen-Navigation */
-@media (min-width: 1024px) {
-  .bt-bottom-tabs { display: none; }
+img {
+  max-width: 100%;
 }
 
-.bt-bottom-tabs__inner {
-  display: flex;
-  flex: 1;
-  margin: 0 auto;
-  max-width: 28rem;
-}
-
-.bt-bottom-tabs a,
-.bt-bottom-tabs button {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 8px 4px 9px;
-  font-size: 10.5px;
-  font-weight: 600;
-  text-decoration: none;
-  color: var(--muted);
-  background: none;
-  border: 0;
+button {
   -webkit-tap-highlight-color: transparent;
-  transition: color 120ms ease;
-}
-
-.bt-bottom-tabs a.is-active,
-.bt-bottom-tabs button.is-active {
-  color: var(--accent);
-}
-
-/* Platz, damit der Inhalt nicht unter der Leiste verschwindet */
-@media (max-width: 1023px) {
-  .bt-hat-bottom-tabs { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
-}
-
-/* ------------------------------------------------------ Touch-Ziele (mobil) */
-
-/*
- * Auf dem Handy braucht jedes antippbare Element mindestens 44 px Höhe.
- * Darunter trifft man daneben — besonders mit dem Daumen.
- *
- * Die Kader-Zeilen und Tabellenzeilen lagen bei 31 px, weil die Polsterung
- * (py-2.5 = 10px) zu klein war. Diese Regel setzt die Mindesthöhe zentral,
- * statt jeden Aufruf einzeln anzupassen.
- */
-@media (max-width: 1023px) {
-  /* Zeilen in Listen, die als Ganzes antippbar sind */
-  a.flex.items-center,
-  button.flex.items-center,
-  li > a,
-  li > button {
-    min-height: 44px;
-  }
-
-  /* Tabellenzeilen, die auf eine Detailseite führen */
-  tr[onclick],
-  tr.cursor-pointer {
-    min-height: 44px;
-  }
-  tr[onclick] td,
-  tr.cursor-pointer td {
-    padding-top: 11px;
-    padding-bottom: 11px;
-  }
-
-  /* Kleine Aktionsknöpfe nicht unter 40 px */
-  .app-tab,
-  nav a,
-  nav button {
-    min-height: 40px;
-  }
-}
-
-/* ------------------------------------------------- Mobile Normalisierung */
-
-/*
- * Maßstab ist der Fitness-Tracker (Tims Vorgabe: „ui technisch perfekt").
- *
- * Die anderen Apps hatten größere Innenabstände und Schriftgrößen. Auf einem
- * 390-px-Handy wirkt das gequetscht, weil weniger Inhalt auf den Schirm passt.
- *
- * Diese Regeln setzen die Werte des Fitness-Trackers zentral: kompakte Karten,
- * kleinere Überschriften, engere Abstände. Nur auf schmalen Geräten, damit
- * Desktop unberührt bleibt.
- */
-@media (max-width: 639px) {
-  /*
-   * Karten: 16px Innenabstand wie im Fitness-Tracker.
-   *
-   * Bewusst NUR die Karten-Klassen. Ein Selektor wie `[class*='rounded-3xl']`
-   * traf auch runde Logos und Pill-Knöpfe und machte aus Kreisen Quadrate mit
-   * runden Ecken — das war der „verzogene" Eindruck.
-   */
-  .app-card,
-  .card {
-    padding: 16px;
-  }
-
-  /* Überschriften: der Fitness-Tracker nutzt 20-22px Seiten, 10px Labels */
-  .app-title,
-  h1 {
-    font-size: 24px;
-    line-height: 1.15;
-  }
-  .app-section-title,
-  h2 {
-    font-size: 15px;
-  }
-
-  /* Zu großzügige Abstände zusammenziehen */
-  .space-y-6 > * + * { margin-top: 16px; }
-  .space-y-5 > * + * { margin-top: 14px; }
-
-  /* Tabellen: kleinere Schrift, engere Zellen */
-  .app-table { font-size: 11.5px; }
-  .app-table thead th { padding: 7px 5px; font-size: 8.5px; }
-  .app-table tbody td { padding: 8px 5px; }
-}
-
-/* ------------------------------------------- Kleine Bedienelemente (mobil) */
-
-/*
- * Sprachumschalter, Textlinks und Reiter auf Login-Seiten lagen bei 14-31px.
- * Auf dem Handy trifft man die mit dem Daumen schlecht. Diese Regel hebt sie
- * auf mindestens 40px, ohne das Aussehen zu verändern.
- */
-@media (max-width: 639px) {
-  .auth-seite button,
-  .auth-seite a,
-  .auth-seite [role='button'] {
-    min-height: 40px;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  /* Reine Textlinks dürfen flacher bleiben, brauchen aber Polster */
-  .auth-seite a:not([class*='rounded']) {
-    min-height: 36px;
-    padding-block: 6px;
-  }
-}
-
-/*
- * Kennzahlen auf der Startseite: bei vier Spalten und „62:47(+15)" lief der
- * Wert auf schmalen Handys aus der Kachel. Etwas kleiner und die Tordifferenz
- * in eine eigene Zeile — dann bleibt alles lesbar.
- */
-@media (max-width: 430px) {
-  .stat-row .stat__value {
-    font-size: 25px;
-  }
-
-  .stat-row .tordiff {
-    display: block;
-    margin-left: 0;
-    font-size: 0.52em;
-    line-height: 1.3;
-  }
 }

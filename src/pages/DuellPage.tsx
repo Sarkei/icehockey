@@ -252,26 +252,26 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
   if (laedt) {
     return (
       <>
-        <section className="app-container pt-6">
+        <section className="pt-6">
           <Link to="/" className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
             <ArrowLeft size={14} /> Zurück
           </Link>
         </section>
-        <p className="app-container pb-12 text-sm text-muted">Duell wird geladen …</p>
+        <p className="pb-12 text-sm text-muted">Duell wird geladen …</p>
       </>
     );
   }
 
   return (
     <>
-      <section className="app-container pt-6 pb-4">
+      <section className="pt-6 pb-4">
         <Link to="/" className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
           <ArrowLeft size={14} /> Zurück zur Startseite
         </Link>
       </section>
 
       {/* Kopf: beide Teams nebeneinander */}
-      <section className="app-container pb-6">
+      <section className="pb-6">
         <div className="duell-kopf">
           <p className="duell-kopf__label">
             <Swords size={12} /> Duell
@@ -315,11 +315,11 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
         </div>
       </section>
 
-      {fehler && <p className="app-container pb-6 text-sm text-danger">{fehler}</p>}
+      {fehler && <p className="pb-6 text-sm text-danger">{fehler}</p>}
 
       {/* Kennzahlen nebeneinander */}
-      <section className="app-container pb-6">
-        <h2 className="app-section-title flex items-center gap-2">
+      <section className="pb-6">
+        <h2 className="app-section__title flex items-center gap-2">
           <Share2 size={16} className="text-accent" /> Auf einen Blick
         </h2>
         <div className="duell-vergleich mt-3">
@@ -338,8 +338,8 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
       </section>
 
       {/* Formkurve */}
-      <section className="app-container pb-6">
-        <h2 className="app-section-title flex items-center gap-2">
+      <section className="pb-6">
+        <h2 className="app-section__title flex items-center gap-2">
           <Flame size={16} className="text-accent" /> Formkurve
         </h2>
         <div className="duell-vergleich mt-3">
@@ -362,8 +362,8 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
       </section>
 
       {/* Letzte Spiele */}
-      <section className="app-container pb-6">
-        <h2 className="app-section-title">Letzte Spiele</h2>
+      <section className="pb-6">
+        <h2 className="app-section__title">Letzte Spiele</h2>
         <div className="duell-listen mt-3">
           {[a, b].map((team) => (
             <div key={team.name} className="duell-spalte">
@@ -400,14 +400,14 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
 
       {/* Wo läuft das Spiel — direkt vor dem Anpfiff die wichtigste Frage */}
       {anstehend && (
-        <section className="app-container pb-6">
+        <section className="pb-6">
           <UebertragungTabelle liga={liga} datum={anstehend.datum} zustand="geplant" />
         </section>
       )}
 
       {/* Direktduelle */}
-      <section className="app-container pb-6">
-        <h2 className="app-section-title">Direktduelle</h2>
+      <section className="pb-6">
+        <h2 className="app-section__title">Direktduelle</h2>
         <div className="duell-vergleich mt-3">
           {duelle.filter((s) => s.beendet).length ? (
             <>
@@ -442,8 +442,8 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
 
       {/* Kader, wenn verfügbar */}
       {(kaderA || kaderB) && (
-        <section className="app-container pb-9">
-          <h2 className="app-section-title flex items-center gap-2">
+        <section className="pb-9">
+          <h2 className="app-section__title flex items-center gap-2">
             <Users size={16} className="text-accent" /> Kader
           </h2>
           <div className="duell-vergleich mt-3">
@@ -464,8 +464,8 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
 
       {/* Trainer beider Teams */}
       {(clubs[0]?.offizielle?.length || clubs[1]?.offizielle?.length) && (
-        <section className="app-container pb-6">
-          <h2 className="app-section-title flex items-center gap-2">
+        <section className="pb-6">
+          <h2 className="app-section__title flex items-center gap-2">
             <ClipboardList size={16} className="text-accent" /> Trainer
           </h2>
           <div className="duell-listen mt-3">
@@ -497,7 +497,7 @@ export default function DuellPage({ konto }: { konto?: Konto }) {
         </section>
       )}
 
-      <p className="app-container pb-10 text-[10.5px] leading-relaxed text-muted">
+      <p className="pb-10 text-[10.5px] leading-relaxed text-muted">
         Grundlage: Tabelle und Spielplan von del-2.org. Die Tabelle wird alle 10 Minuten, der Spielplan alle 5 Minuten
         aktualisiert.
       </p>

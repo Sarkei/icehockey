@@ -134,28 +134,24 @@ export function pruefeVereine(): string[] {
 }
 
 /**
- * Setzt die Farben des Vereins als CSS-Variablen auf das Dokument.
+ * Setzt die Vereinsfarbe als eigene Ebene (`--verein*`) auf das Dokument.
  *
- * Aufruf nach dem Anmelden und wenn der Verein gewechselt wird. Ohne Verein bleibt der
- * Kit-Rückfall (Starbulls-Grün) stehen.
+ * Der App-Akzent bleibt Eisblau. Die Vereinsfarbe füllt Hero, aktive Marke und
+ * Etiketten — so bleibt die App an jedem Verein erkennbar, ohne dass Gelb oder
+ * Blau die Lesbarkeit der ganzen Oberfläche kippt. Ohne Verein gilt der
+ * Rückfall aus `tokens.css` (Starbulls-Grün).
  */
 export function setzeVereinsfarben(id: number | null | undefined): void {
   if (typeof document === 'undefined') return;
   const v = id != null ? VEREINSFARBEN[id] : undefined;
   const r = document.documentElement;
+  const namen = ['--verein', '--verein-hover', '--verein-soft', '--verein-tinte'];
   if (!v) {
-    // Rückfall: Variablen entfernen, damit farben.css wieder greift
-    for (const k of ['--accent', '--accent-hover', '--accent-soft', '--accent-ink',
-                     '--on-accent', '--bg', '--surface']) {
-      r.style.removeProperty(k);
-    }
+    for (const k of namen) r.style.removeProperty(k);
     return;
   }
-  r.style.setProperty('--accent', v.akzent);
-  r.style.setProperty('--accent-hover', v.akzentHover);
-  r.style.setProperty('--accent-soft', `color-mix(in srgb, ${v.akzent} 14%, transparent)`);
-  r.style.setProperty('--accent-ink', v.akzent);
-  r.style.setProperty('--on-accent', textAuf(v.akzent));
-  r.style.setProperty('--bg', v.flaeche);
-  r.style.setProperty('--surface', v.karte);
+  r.style.setProperty('--verein', v.akzent);
+  r.style.setProperty('--verein-hover', v.akzentHover);
+  r.style.setProperty('--verein-soft', `color-mix(in srgb, ${v.akzent} 14%, transparent)`);
+  r.style.setProperty('--verein-tinte', textAuf(v.akzent));
 }

@@ -1,7 +1,6 @@
 /**
- * Einstellungen: Liga und Lieblingsverein als Auswahllisten, Kalender-Abo,
- * Benachrichtigungen für dieses Gerät. Alles wird im Konto gespeichert, damit es
- * auf jedem Gerät gilt.
+ * Profil: Liga, Lieblingsverein, Kalender-Abo, Benachrichtigungen. Alles wird
+ * im Konto gespeichert, damit es auf jedem Gerät gilt.
  */
 
 import { useState } from 'react';
@@ -39,82 +38,80 @@ export default function EinstellungenPage({
   const vereine = VEREINE[konto.liga] ?? [];
 
   return (
-    <>
-      <header className="app-hero">
-        <div className="app-container">
-          <p className="app-badge">
-            <span className="app-badge__dot" />
-            {konto.email}
-          </p>
-          <h1 className="app-title">Einstellungen</h1>
-          <p className="app-lede">
-            Liga, Lieblingsverein und Benachrichtigungen — gilt für dein Konto auf jedem Gerät.
-          </p>
-        </div>
+    <div className="seite">
+      <header className="seite__kopf">
+        <span className="app-eyebrow">{konto.email}</span>
+        <h1 className="app-title">Profil</h1>
+        <p className="app-lede">
+          Liga, Lieblingsverein und Benachrichtigungen gelten für dein Konto auf jedem Gerät.
+        </p>
       </header>
 
-      <section className="app-container space-y-4 pb-12">
-        {/* Liga */}
-        <div className="app-card">
-          <p className="app-label"><Globe size={12} /> Liga</p>
-          <select
-            value={konto.liga}
-            onChange={(e) => {
-              const liga = e.target.value as Liga;
-              const ersterVerein = VEREINE[liga][0];
-              void sichere({
-                liga,
-                vereinName: ersterVerein.name,
-                vereinId: ersterVerein.id ?? null,
-              });
-            }}
-            className="mt-2 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-accent"
-          >
-            {(Object.keys(LIGA_LABEL) as Liga[]).map((l) => (
-              <option key={l} value={l}>{LIGA_LABEL[l]}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Lieblingsverein als Dropdown */}
-        <div className="app-card">
-          <p className="app-label">Lieblingsverein</p>
-          <select
-            value={konto.verein_name}
-            onChange={(e) => {
-              const v = vereine.find((x) => x.name === e.target.value);
-              void sichere({ vereinName: e.target.value, vereinId: v?.id ?? null });
-            }}
-            className="mt-2 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-accent"
-          >
-            {vereine.map((v) => (
-              <option key={v.name} value={v.name}>{v.name}</option>
-            ))}
-          </select>
-          <p className="mt-2 text-[11px] leading-relaxed text-muted">
-            Bestimmt Startseite, Hervorhebung in der Tabelle und welche Spiele als Push kommen.
-          </p>
-        </div>
-
-        <KalenderKarte
-          onGespeichert={() => {
-            // Optionen liegen im Konto — nach dem Speichern neu lesen, damit die
-            // Anzeige oben (Lieblingsverein, Liga) stimmt.
-            api.ich().then((r) => onKonto(r.konto)).catch(() => {});
+      <section className="app-card">
+        <p className="app-label zeile" style={{ gap: 6 }}><Globe size={12} /> Liga</p>
+        <select
+          className="app-select"
+          style={{ marginTop: 8 }}
+          value={konto.liga}
+          disabled={speichert}
+          onChange={(e) => {
+            const liga = e.target.value as Liga;
+            const ersterVerein = VEREINE[liga][0];
+            void sichere({
+              liga,
+              vereinName: ersterVerein.name,
+              vereinId: ersterVerein.id ?? null,
+            });
           }}
-        />
-
-        <PushKarte beschreibung="Spielenden und Tore aufs Handy, auch wenn die App geschlossen ist." />
-
-        {fehler && (
-          <p className="rounded-xl bg-danger-soft px-3 py-2 text-[11.5px] font-medium text-danger">{fehler}</p>
-        )}
-        {gespeichert && (
-          <p className="flex items-center justify-center gap-1.5 text-[11.5px] font-semibold text-accent">
-            <Check size={13} /> gespeichert
-          </p>
-        )}
+        >
+          {(Object.keys(LIGA_LABEL) as Liga[]).map((l) => (
+            <option key={l} value={l}>{LIGA_LABEL[l]}</option>
+          ))}
+        </select>
       </section>
-    </>
+
+      <section className="app-card">
+        <p className="app-label">Lieblingsverein</p>
+        <select
+          className="app-select"
+          style={{ marginTop: 8 }}
+          value={konto.verein_name}
+          disabled={speichert}
+          onChange={(e) => {
+            const v = vereine.find((x) => x.name === e.target.value);
+            void sichere({ vereinName: e.target.value, vereinId: v?.id ?? null });
+          }}
+        >
+          {vereine.map((v) => (
+            <option key={v.name} value={v.name}>{v.name}</option>
+          ))}
+        </select>
+        <p className="leise" style={{ margin: '8px 0 0', fontSize: 11.5, lineHeight: 1.5 }}>
+          Bestimmt Startseite, Hervorhebung in der Tabelle und welche Spiele als Push kommen.
+        </p>
+      </section>
+
+      <KalenderKarte
+        onGespeichert={() => {
+          api.ich().then((r) => onKonto(r.konto)).catch(() => {});
+        }}
+      />
+
+      <PushKarte beschreibung="Spielenden und Tore aufs Handy, auch wenn die App geschlossen ist." />
+
+      {fehler && (
+        <p
+          role="alert"
+          style={{ margin: 0, padding: '9px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12 }}
+        >
+          {fehler}
+        </p>
+      )}
+      {gespeichert && (
+        <p className="zeile" style={{ justifyContent: 'center', gap: 6, color: 'var(--accent)', fontSize: 12, fontWeight: 600, margin: 0 }}>
+          <Check size={13} /> gespeichert
+        </p>
+      )}
+    </div>
   );
 }

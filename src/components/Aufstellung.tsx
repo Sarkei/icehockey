@@ -80,7 +80,7 @@ export function Aufstellung({
    */
   return (
     <section className="app-card">
-      <h2 className="app-section-title flex items-center gap-2">
+      <h2 className="app-section__title flex items-center gap-2">
         <Shirt size={16} className="text-accent" /> Aufstellung
       </h2>
       <p className="mt-2 text-[12px] text-muted">
