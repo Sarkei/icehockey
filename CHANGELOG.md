@@ -6,6 +6,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.7.2] — 11.12.2026
+
+### Geändert
+- **Widget-Auswahl zeigt 4 × 1 statt 3 × 1.** `minWidth` stand bei 250 dp, der Launcher rechnete
+  daraus drei Zellen. Jetzt 300 dp bei 250 dp Mindestbreite zum Ziehen — Tims Formatvorgabe
+  („Widgets immer 4 × 1") gilt damit auch für Spiel- und Tabellen-Widget.
+
 ## [2.7.1] — 11.12.2026
 
 ### Behoben
