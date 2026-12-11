@@ -49,7 +49,38 @@ import { ladeTrainer } from './server/trainer.js';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+
+/* Keine Werbezeile: verrät nur die Technik. */
+app.disable('x-powered-by');
 app.use(express.json({ limit: '256kb' }));
+
+/*
+ * Sicherheitsköpfe. Bewusst ohne `upgrade-insecure-requests`: das bricht den
+ * Zugriff über http im LAN. Bilder kommen von del-2.org und aus Spielberichten,
+ * Videos von YouTube — beides muss erlaubt bleiben, sonst fehlen Wappen und
+ * Fotos. Stile sind inline erlaubt, weil Komponenten `style`-Attribute nutzen.
+ */
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: https:",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "frame-src https://www.youtube-nocookie.com",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join('; '),
+  );
+  next();
+});
 
 /* ---------------------------------------------------------- Zwischenspeicher */
 
