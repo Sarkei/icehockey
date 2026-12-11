@@ -6,6 +6,24 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.3.0] — 11.12.2026
+
+### Geändert
+- Spiele-Übersicht als Tageskarten: jeder Spieltag eine Karte mit Tag, Datum
+  und Spieltagsnummer, ab 900 px zwei Karten nebeneinander. Vorher war die
+  Seite als einziger Bereich eine endlose Folge von Trennlinien.
+- Partie-Zeilen zeigen beide Mannschaften untereinander mit ausgeschriebenem
+  Namen und den Toren in einer Spalte, statt Kürzel links und rechts eines
+  zentrierten Stands. Sieger fett, Verlierer gedämpft.
+- Der heutige Spieltag ist im Kopf in der Akzentfarbe hinterlegt, eigene
+  Partien bleiben an der Vereinsfarbe markiert.
+- Vereinsfilter als Blatt mit Wappen und Namen statt Auswahlfeld in einer
+  Hilfskarte; Escape schließt.
+- Live ohne laufende Partie zeigt den nächsten Anpfiff als Duell mit Countdown
+  statt einer leeren Fläche. Laufende Partien stehen als Karte mit Dritteln.
+- Beim Filtern auf einen Verein zeigt „Vergangen" die Bilanz (S/N/U).
+- Vier Spieltage je Schritt statt zwölf.
+
 ## [2.2.0] — 11.12.2026
 
 ### Geändert
