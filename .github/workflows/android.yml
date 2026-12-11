@@ -99,18 +99,29 @@ jobs:
           ' "$V" "$CODE"
           grep -E 'appVersion|signingKey' twa-manifest.json
 
-          # Projekt und manifest-checksum.txt vorab erzeugen. Erst dadurch
-          # findet `build` eine passende Prüfsumme und stellt keine Fragen
-          # mehr. --skipVersionUpgrade hält die Version aus dem Manifest.
+          # Projekt und manifest-checksum.txt vorab erzeugen. --skipVersionUpgrade
+          # hält die Version aus dem Manifest, ohne interaktiv nachzufragen.
           bubblewrap update --skipVersionUpgrade
 
-          # Kein stdin-Trick mehr nötig: Passwörter kommen aus den
-          # BUBBLEWRAP_*_PASSWORD-Variablen oben.
-          bubblewrap build \
-            --skipPwaValidation \
-            --signingKeyPath "$HOME/keys/app.keystore" \
-            --signingKeyAlias sarkei || {
-              echo "Build fehlgeschlagen - Log siehe oben"; exit 1; }
+          # Ab hier direkt Gradle statt `bubblewrap build`: dessen Node-Wrapper
+          # sammelt den Gradle-Output in einem 1-MB-Puffer und bricht bei
+          # Warnflut mit "stderr maxBuffer length exceeded" ab.
+          ./gradlew --no-daemon --console=plain assembleRelease
+
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ROH=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          echo "Roh-APK: $ROH"
+
+          "$BT/zipalign" -f -p 4 "$ROH" app-release-unsigned-aligned.apk
+          # Passwörter über env:, damit sie nicht in der Prozessliste stehen.
+          "$BT/apksigner" sign \
+            --ks "$HOME/keys/app.keystore" \
+            --ks-key-alias sarkei \
+            --ks-pass env:BUBBLEWRAP_KEYSTORE_PASSWORD \
+            --key-pass env:BUBBLEWRAP_KEY_PASSWORD \
+            --out app-release-signed.apk \
+            app-release-unsigned-aligned.apk
+          "$BT/apksigner" verify --print-certs app-release-signed.apk | head -5
 
           grep -E '"appVersion' twa-manifest.json
 
