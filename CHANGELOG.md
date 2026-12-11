@@ -6,6 +6,18 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [2.7.1] — 11.12.2026
+
+### Behoben
+- **Android-Build war rot.** Beim Umbau von `SpielWidget` blieb ein Restblock der alten
+  Live-Verzweigung stehen (zwei Zeilen `setViewVisibility` plus schließende Klammern) — Java
+  ließ sich nicht übersetzen, das Release v2.7.0 hatte deshalb keine APK. Entfernt, `assembleRelease
+  --no-daemon` läuft lokal grün durch.
+
+### Geändert
+- Der APK-Bau passiert ab jetzt **vor** dem Tag: `assembleRelease` lokal mit `android-build:36`,
+  erst danach Version und Tag. Der CI-Lauf hat den Fehler gefunden, aber eine Stunde zu spät.
+
 ## [2.7.0] — 11.12.2026
 
 ### Neu

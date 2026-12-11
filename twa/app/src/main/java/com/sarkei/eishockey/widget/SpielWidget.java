@@ -44,11 +44,6 @@ public class SpielWidget extends AppWidgetProvider {
         }
 
         v.setViewVisibility(R.id.w_spiel_uhr, android.view.View.GONE);
-            }
-            return v;
-        }
-
-        v.setViewVisibility(R.id.w_spiel_uhr, android.view.View.GONE);
 
         v.setTextViewText(R.id.w_spiel_kicker, c.getString(R.string.widget_kicker_spiel));
         String gegner = s.gegnerKurz.isEmpty() ? s.gegner : s.gegnerKurz;
