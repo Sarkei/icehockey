@@ -952,7 +952,22 @@ app.use('/api/kalender', kalenderRouter);
 
 const DIST = path.join(HIER, 'dist');
 if (fs.existsSync(DIST)) {
-  app.use(express.static(DIST));
+  app.use(
+    express.static(DIST, {
+      index: false,
+      /* Gehashte Bundles ein Jahr, Schrift und Symbole 30 Tage, Rest prüfen. */
+      setHeaders: (res, datei) => {
+        if (/(^|[\\/])assets[\\/]/.test(datei)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (/(^|[\/])(fonts|icons)[\/]/.test(datei) || /\.(png|webp|svg|ico)$/i.test(datei)) {
+          /* Schrift und Symbole: kein Hash, aber praktisch unveraendert. */
+          res.setHeader('Cache-Control', 'public, max-age=2592000');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        }
+      },
+    }),
+  );
   app.get(/^(?!\/api).*/, (_req, res) => {
     res.sendFile(path.join(DIST, 'index.html'));
   });
