@@ -18,8 +18,6 @@ del-2.org, penny-del.org und nhl.com, auf dem eigenen NAS zwischengespeichert.
 
 ## Was drin ist
 
-## Was drin ist
-
 - **Startseite:** Lieblingsverein mit Tabellenplatz, nächstem Spiel, letzten
   Ergebnissen und Vereins-News. Laufende Spiele erscheinen rot ganz oben.
 - **Tabelle:** mit Umschalter auf **Live-Tabelle** — laufende Spiele werden mit
