@@ -1,0 +1,41 @@
+{
+  "basis": "https://eishockey.nas-timgreen.com",
+  "aus": "docs/bilder",
+  "themeSchluessel": "icehockey.theme",
+  "faelle": [
+    {
+      "name": "start-mobil-hell",
+      "pfad": "/",
+      "mobil": true,
+      "schema": "light"
+    },
+    {
+      "name": "start-desktop-dunkel",
+      "pfad": "/",
+      "mobil": false,
+      "schema": "dark"
+    },
+    {
+      "name": "tabelle-desktop-hell",
+      "pfad": "/#/tabelle",
+      "mobil": false,
+      "schema": "light"
+    },
+    {
+      "name": "spiele-mobil-dunkel",
+      "pfad": "/#/spiele",
+      "mobil": true,
+      "schema": "dark"
+    }
+  ],
+  "login": {
+    "pfad": "/api/konto/anmelden",
+    "methode": "POST",
+    "tokenFeld": "token",
+    "tokenSchluessel": "icehockey.token",
+    "daten": {
+      "email": "foto.sicht@nas-timgreen.local",
+      "passwort": "FotoSicht-2026!"
+    }
+  }
+}

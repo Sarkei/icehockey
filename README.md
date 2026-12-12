@@ -1,10 +1,22 @@
-# Icehockey
+# Eishockey
 
-Eishockey-App für DEL2, DEL und NHL — Ersatz für die offizielle DEL2-App plus
-Vereins-App. Lieblingsverein im Profil, Live-Spiele, Tabelle mit Live-Umschaltung,
-News, Kalender-Abo und Push-Benachrichtigungen (Web Push, ohne Drittanbieter).
+**Spielplan, Tabelle und Live-Ergebnisse der Starbulls — ohne fremde App.** Lieblingsverein im
+Profil, laufende Spiele mit Uhr und Torschützen, Tabellen mit Zonen, News, Kalender-Abo und
+Push-Benachrichtigungen direkt aus der eigenen Instanz.
 
-**Stack:** React + Vite + Express + PostgreSQL (PWA) · **Live:** eishockey.nas-timgreen.com
+![Startseite am Handy](docs/bilder/start-mobil-hell.png)
+
+## Was es löst
+
+Die offiziellen Apps zeigen Werbung, ein Verein pro App und keine NHL. Diese App vereint DEL2, DEL
+und NHL an einer Stelle, kennt den eigenen Verein und meldet, wenn es losgeht — mit Daten von
+del-2.org, penny-del.org und nhl.com, auf dem eigenen NAS zwischengespeichert.
+
+| Tabelle | Spiele |
+| --- | --- |
+| ![Tabelle](docs/bilder/tabelle-desktop-hell.png) | ![Spiele](docs/bilder/spiele-mobil-dunkel.png) |
+
+## Was drin ist
 
 ## Was drin ist
 
