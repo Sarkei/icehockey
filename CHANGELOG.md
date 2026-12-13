@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.14.1] — 13.12.2026
+
+### Geändert
+- Spielerstats liefern den Spieler-Slug ohne Pfad (`charlie-jahnke_2990` statt `/spieler/…`), wie
+  ihn die Aufstellung schon führt. Der Link im Namen baut den Pfad selbst und kodiert ihn.
+
 ## [2.14.0] — 13.12.2026
 
 ### Neu

@@ -85,7 +85,7 @@ export type TeamStat = {
 export type SpielerStat = {
   nummer: string;
   name: string;
-  /** Pfad zur Spielerseite (`/spieler/<slug>`), wenn die Quelle ihn liefert. */
+  /** Spieler-Slug fürs Profil (`/spieler/<slug>`), wenn die Quelle ihn liefert. */
   slug: string | null;
   position: string | null;
   tore: number | null;
@@ -1027,7 +1027,7 @@ export function parseSpielerstats(html: string): TeamSpielerstats[] {
           werte[1] ??
           '';
         if (!name) continue;
-        const pfad = links.match(/\bhref="(\/spieler\/[^"]+)"/i)?.[1] ?? null;
+        const pfad = links.match(/\bhref="\/spieler\/([^"?#]+)"/i)?.[1] ?? null;
 
         /* Spaltenname → Wert. Unbekannte Spalten werden übergangen. */
         const feldWert = (namen: string[]): string | null => {

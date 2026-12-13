@@ -78,7 +78,7 @@ pruefe('Gast: ein Feldspieler', gast?.feld.length === 1, `${gast?.feld.length}`)
 
 const blaisdell = heim?.feld.find((s) => s.nummer === '18');
 pruefe('Name ohne Doppelung', blaisdell?.name === 'Harrison Blaisdell', blaisdell?.name);
-pruefe('Spielerpfad', blaisdell?.slug === '/spieler/harrison-blaisdell_6644', blaisdell?.slug);
+pruefe('Spieler-Slug ohne Pfad', blaisdell?.slug === 'harrison-blaisdell_6644', blaisdell?.slug);
 pruefe('Punkte = T + A', blaisdell?.punkte === 2 && blaisdell?.tore === 0 && blaisdell?.assists === 2);
 pruefe('Plus/Minus negativ', blaisdell?.plusMinus === -3, String(blaisdell?.plusMinus));
 pruefe('Bullys 11/6', blaisdell?.bullysGewonnen === 11 && blaisdell?.bullysVerloren === 6);

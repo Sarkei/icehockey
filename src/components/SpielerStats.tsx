@@ -94,7 +94,7 @@ export function SpielerStats({ stats, heim, gast, heimKurz, gastKurz }: Props) {
                 <tr key={`${s.nummer}-${s.name}`}>
                   <td className="leise">{s.nummer}</td>
                   <td className="spieler-stats__name">
-                    {s.slug ? <Link to={s.slug}>{s.name}</Link> : s.name}
+                    {s.slug ? <Link to={`/spieler/${encodeURIComponent(s.slug)}`}>{s.name}</Link> : s.name}
                   </td>
                   <td>{leer(s.tore)}</td>
                   <td>{leer(s.assists)}</td>
@@ -139,7 +139,7 @@ export function SpielerStats({ stats, heim, gast, heimKurz, gastKurz }: Props) {
                   <tr key={`${s.nummer}-${s.name}`}>
                     <td className="leise">{s.nummer}</td>
                     <td className="spieler-stats__name">
-                      {s.slug ? <Link to={s.slug}>{s.name}</Link> : s.name}
+                      {s.slug ? <Link to={`/spieler/${encodeURIComponent(s.slug)}`}>{s.name}</Link> : s.name}
                     </td>
                     <td className="leise">{s.eiszeit ?? '–'}</td>
                     <td>{leer(s.schuesseGegen)}</td>
