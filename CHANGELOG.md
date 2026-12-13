@@ -4,6 +4,27 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.15.0] — 13.12.2026
+
+### Neu
+- **Tabellen-Widget zeigt den Spieltag wie die App.** Am Spieltag trägt jede Zeile den Pfeil ▲/▼
+  für auf- oder abgestiegene Plätze, hinter dem Namen das Ergebnis der heutigen Partie mit
+  S/N/U, rechts die Punkte des Tages („+3“, „0“) und ganz hinten die Tore-Differenz „±“ — gefüllt
+  bei jedem Verein, auch bei spielfreien. Nach Mitternacht verschwinden die Spalten wieder, dann
+  ist es die normale Tabelle.
+- Server liefert dafür je Zeile `diff`, `plaetze`, `ergebnis`, `zeichen` und `beendet` in
+  `/api/widget/status` — dieselben Werte, die `lagetabelle.ts` schon für die App rechnet.
+
+### Behoben
+- **Letzte Tabellenzeile war abgeschnitten.** Die Zeilen hatten feste 27 dp; bei 14 Vereinen waren
+  das 378 dp plus Kopf und damit mehr, als ein 4×5-Widget hergibt. Jetzt teilen sich die Zeilen
+  per Gewicht die Höhe unter dem Kopf, und das Widget rechnet aus der gemeldeten Größe
+  (`OPTION_APPWIDGET_MIN_HEIGHT`), wie viele Vereine sinnvoll sind: 14 passen ab etwa 300 dp
+  Höhe, darunter nennt der Kopf „8/14“ statt eine Zeile anzuschneiden. Bei sehr engen Zeilen
+  gehen die Schriften eine Stufe zurück.
+- Das Widget zeichnet beim Ziehen am Rand neu (`onAppWidgetOptionsChanged`) — vorher blieb die
+  Zeilenzahl beim Stand von vorher.
+
 ## [2.14.1] — 13.12.2026
 
 ### Geändert

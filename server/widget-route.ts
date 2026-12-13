@@ -327,6 +327,21 @@ export async function statusAntwort(
          * verrutschen — gefüllt wird sie nur hier.
          */
         spieltHeute: info?.spieltHeute ?? false,
+        /*
+         * Tore-Differenz für die Spalte „±": sie steht am Spieltag bei jedem
+         * Verein, auch bei spielfreien — Tim: „hinten bei +/- bei allen Teams".
+         * Dieselbe Zahl wie „Differenz" in den Details der App-Tabelle.
+         */
+        diff: z.diff,
+        /* Pfeil neben dem Rang: Plätze gegenüber dem Stand vor dem Spieltag. */
+        plaetze: info?.plaetze ?? 0,
+        /*
+         * Ergebnis der heutigen Partie („3:2") samt S/N/U. Es bleibt bis
+         * Mitternacht stehen, damit man den Spieltag im Widget nachlesen kann.
+         */
+        ergebnis: info?.ergebnis ?? '',
+        zeichen: info?.zeichen ?? '',
+        beendet: info?.beendet ?? false,
         lage: marke === 'live' ? info?.lage ?? null : null,
         live: marke === 'live',
         bald: marke === 'bald',

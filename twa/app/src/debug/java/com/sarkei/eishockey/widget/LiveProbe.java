@@ -75,6 +75,9 @@ public class LiveProbe extends Activity {
              */
             boolean spieltHeute = live && (spielt || bald || i == 11);
             int zuwachs = spielt && i == 2 ? 3 : 0;
+            /* Spieltag wie in der App: Ergebnis, Sieg/Niederlage, Platzänderung, „±". */
+            boolean beendet = live && i == 11;
+            int diff = punkte[i] - 40;
             if (i > 0) {
                 zeilen.append(',');
             }
@@ -95,6 +98,11 @@ public class LiveProbe extends Activity {
                     .append("\"stand\":")
                     .append(spielt ? (i == 2 ? "\"2:1\"" : "\"1:1\"") : "null")
                     .append(',')
+                    .append("\"diff\":").append(diff).append(',')
+                    .append("\"plaetze\":").append(live ? (i == 2 ? 2 : i == 5 ? -1 : 0) : 0).append(',')
+                    .append("\"ergebnis\":\"").append(spielt ? (i == 2 ? "2:1" : "1:1") : beendet ? "1:4" : "").append("\",")
+                    .append("\"zeichen\":\"").append(beendet ? "N" : "").append("\",")
+                    .append("\"beendet\":").append(beendet).append(',')
                     .append("\"zone\":\"").append(zone(i)).append("\",")
                     .append("\"eigen\":").append(i == 2)
                     .append('}');
@@ -188,16 +196,31 @@ public class LiveProbe extends Activity {
         int rand = (int) (12 * getResources().getDisplayMetrics().density);
         wurzel.setPadding(rand, rand * 4, rand, rand);
 
+        /* Die Vorschau aus der Widget-Auswahl: prüft, dass sie sich aufblasen lässt. */
+        if ("vorschau".equals(art)) {
+            setContentView(com.sarkei.eishockey.R.layout.widget_live_tabelle_vorschau);
+            return;
+        }
+
         if ("tabelle".equals(art) || "tabelle-ruhig".equals(art) || "leer".equals(art)) {
             Stand tab = "leer".equals(art)
                     ? Stand.leer()
                     : Stand.ausJson(tabelleStand(!"tabelle-ruhig".equals(art)));
-            RemoteViews gross = LiveTabelleWidget.baue(this, tab);
+            /*
+             * Höhe als Extra, damit sich die Zeilenrechnung prüfen lässt: ohne
+             * Angabe 520 dp (so groß ist das Widget bei Tim), per
+             * `--ei hoehe 300` auch die enge 4×5-Größe des Launchers.
+             */
+            int hoehe = getIntent() == null ? 0 : getIntent().getIntExtra("hoehe", 0);
+            if (hoehe <= 0) {
+                hoehe = 520;
+            }
+            RemoteViews gross = LiveTabelleWidget.baue(this, tab, hoehe);
             android.view.View v = gross.apply(this, null);
             float dichte = getResources().getDisplayMetrics().density;
             /* 380 dp: so breit ist eine 4er-Zelle auf Tims Pixel 10 Pro. */
             wurzel.addView(v, new LinearLayout.LayoutParams(
-                    (int) (380 * dichte), (int) (520 * dichte)));
+                    (int) (380 * dichte), (int) (hoehe * dichte)));
             setContentView(wurzel);
             return;
         }

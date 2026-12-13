@@ -68,8 +68,13 @@
         android:paddingEnd="12dp"
         android:paddingBottom="3dp">
 
-        <!-- 26dp = 22dp Rangspalte + 4dp Abstand der Zeile (`widget_zeile_tabelle.xml`),
-             damit „VEREIN“ genau über den Vereinsnamen beginnt. -->
+        <!-- 9dp Pfeilspalte + 26dp (22dp Rang + 4dp Abstand der Zeile in
+             `widget_zeile_tabelle.xml`), damit „VEREIN“ genau über den
+             Vereinsnamen beginnt. -->
+        <TextView
+            android:layout_width="9dp"
+            android:layout_height="wrap_content" />
+
         <TextView
             android:layout_width="26dp"
             android:layout_height="wrap_content"
@@ -94,7 +99,7 @@
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="26dp"
+            android:layout_width="22dp"
             android:layout_height="wrap_content"
             android:gravity="end"
             android:includeFontPadding="false"
@@ -106,7 +111,7 @@
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="36dp"
+            android:layout_width="30dp"
             android:layout_height="wrap_content"
             android:gravity="end"
             android:includeFontPadding="false"
@@ -119,13 +124,28 @@
 
         <TextView
             android:id="@+id/w_lt_kopf_zu"
-            android:layout_width="32dp"
+            android:layout_width="26dp"
             android:layout_height="wrap_content"
             android:gravity="end"
             android:includeFontPadding="false"
             android:letterSpacing="0.08"
             android:maxLines="1"
             android:text="@string/widget_lt_spalte_zu"
+            android:textColor="@color/widget_leise"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- Differenz „±" — am Spieltag bei jedem Verein, deshalb eigener Kopf. -->
+        <TextView
+            android:id="@+id/w_lt_kopf_diff"
+            android:layout_width="28dp"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.08"
+            android:maxLines="1"
+            android:text="@string/widget_lt_spalte_diff"
             android:textColor="@color/widget_leise"
             android:textSize="9sp"
             android:textStyle="bold"

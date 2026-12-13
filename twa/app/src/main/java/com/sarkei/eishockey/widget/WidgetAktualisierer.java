@@ -90,7 +90,13 @@ final class WidgetAktualisierer {
         int[] liga = manager.getAppWidgetIds(new ComponentName(c, LiveTabelleWidget.class));
         for (int id : liga) {
             try {
-                manager.updateAppWidget(id, LiveTabelleWidget.baue(c, stand));
+                /*
+                 * Die Höhe kommt je Widget: Wie viele Vereine sichtbar sind,
+                 * hängt an der Größe, die der Launcher meldet. Ein gemeinsamer
+                 * Aufbau für alle wäre entweder zu klein oder abgeschnitten.
+                 */
+                manager.updateAppWidget(
+                        id, LiveTabelleWidget.baue(c, stand, LiveTabelleWidget.hoeheDp(manager, id)));
             } catch (RuntimeException e) {
                 Log.w(TAG, "Live-Tabelle " + id + " nicht gezeichnet", e);
             }

@@ -8,15 +8,17 @@
 
     <style name="WidgetVorschauZeile">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">27dp</item>
+        <item name="android:layout_height">26dp</item>
         <item name="android:orientation">horizontal</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:layout_marginTop">2dp</item>
     </style>
 
     <style name="WidgetVorschauRang">
-        <item name="android:layout_width">24dp</item>
-        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_width">22dp</item>
+        <item name="android:layout_height">18dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:gravity">center</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/widget_leise</item>
@@ -35,7 +37,7 @@
     </style>
 
     <style name="WidgetVorschauSp">
-        <item name="android:layout_width">26dp</item>
+        <item name="android:layout_width">22dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:gravity">end</item>
         <item name="android:includeFontPadding">false</item>
@@ -45,7 +47,7 @@
     </style>
 
     <style name="WidgetVorschauP">
-        <item name="android:layout_width">36dp</item>
+        <item name="android:layout_width">30dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:gravity">end</item>
         <item name="android:includeFontPadding">false</item>
@@ -57,7 +59,7 @@
 
     <!-- Zuwachs-Spalte „+3“ / „0“; die Farbe setzt das Layout je Zeile. -->
     <style name="WidgetVorschauZu">
-        <item name="android:layout_width">32dp</item>
+        <item name="android:layout_width">26dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:gravity">end</item>
         <item name="android:includeFontPadding">false</item>
@@ -80,5 +82,27 @@
         <item name="android:textColor">@color/widget_live_tinte</item>
         <item name="android:textSize">8sp</item>
         <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- Pfeil der Platzänderung, wie ihn die echte Zeile am Spieltag trägt. -->
+    <style name="WidgetVorschauPfeil">
+        <item name="android:layout_width">9dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_gruen_text</item>
+        <item name="android:textSize">8sp</item>
+    </style>
+
+    <!-- Tore-Differenz „±" am Spieltag, für jeden Verein gefüllt. -->
+    <style name="WidgetVorschauDiff">
+        <item name="android:layout_width">28dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_leise</item>
+        <item name="android:textSize">11sp</item>
     </style>
 </resources>

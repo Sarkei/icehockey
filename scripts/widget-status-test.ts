@@ -38,6 +38,13 @@ type Zeile = {
   bald: boolean;
   anpfiff: string | null;
   marke: string;
+  /** Tore-Differenz für die Spalte „±" am Spieltag. */
+  diff: number;
+  /** Plätze gegenüber dem Stand vor dem Spieltag — Grundlage des Pfeils. */
+  plaetze: number;
+  ergebnis: string;
+  zeichen: string;
+  beendet: boolean;
 };
 
 type Antwort = {
@@ -91,7 +98,7 @@ if (laufend.length > 0) {
 
 /* ------------------------------------------------------------------- Fenster */
 
-function spielZu(beginn: Date, beendet: boolean): Spiel {
+function spielZu(beginn: Date, beendet: boolean, tore?: [number, number]): Spiel {
   const iso = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(beginn);
   const uhr = new Intl.DateTimeFormat('de-DE', {
     timeZone: 'Europe/Berlin',
@@ -105,8 +112,8 @@ function spielZu(beginn: Date, beendet: boolean): Spiel {
     zeit: uhr,
     heim: { name: 'Starbulls Rosenheim', kurz: 'SBR' },
     gast: { name: 'Dresdner Eislöwen', kurz: 'DRE' },
-    heimTore: null,
-    gastTore: null,
+    heimTore: tore ? tore[0] : null,
+    gastTore: tore ? tore[1] : null,
     live: false,
     beendet,
     spieltag: 24,
@@ -120,9 +127,9 @@ pruefe('ohne Spieltag: Fenster zu', ohneSpiel.ligaFenster === false);
 /* `felder` enthält jeden Verein — „live" darf daraus nicht abgeleitet werden. */
 pruefe('ohne Spieltag: kein „live" im Kopf', ohneSpiel.ligaLive === false);
 
-const spieleZu = (beginn: Date, beendet: boolean): WidgetQuelle => ({
+const spieleZu = (beginn: Date, beendet: boolean, tore?: [number, number]): WidgetQuelle => ({
   tabelle: () => tabelle,
-  spiele: () => [spielZu(beginn, beendet)],
+  spiele: () => [spielZu(beginn, beendet, tore)],
 });
 
 const in90 = new Date(Date.now() + 90 * 60_000);
@@ -143,9 +150,54 @@ const knapp = (await statusAntwort(
 pruefe('kurz vor oder nach dem Anpfiff: Fenster offen', knapp.ligaFenster === true);
 
 const fertig = (await statusAntwort(
-  spieleZu(new Date(Date.now() - 20 * 60_000), true), 'del2', 'Starbulls Rosenheim', 'SBR',
+  spieleZu(new Date(Date.now() - 20 * 60_000), true, [3, 2]),
+  'del2',
+  'Starbulls Rosenheim',
+  'SBR',
 )) as Antwort;
-pruefe('nach dem Abpfiff: Fenster wieder zu', fertig.ligaFenster === false);
+/*
+ * Seit 2.13.5 bleibt das Fenster bis Mitternacht offen — Tim: „bei der tabelle
+ * danach noch in ruhe den ganzen spieltag lang sehen kann wie jeder gespielt
+ * hat". Vorher schloss es mit dem letzten Abpfiff.
+ */
+pruefe('nach dem Abpfiff: Fenster bleibt bis Mitternacht offen', fertig.ligaFenster === true);
+
+const gestern = (await statusAntwort(
+  spieleZu(new Date(Date.now() - 26 * 60 * 60_000), true, [1, 4]),
+  'del2',
+  'Starbulls Rosenheim',
+  'SBR',
+)) as Antwort;
+pruefe('am nächsten Tag: Fenster zu, normale Tabelle', gestern.ligaFenster === false);
+
+const zeileVon = (a: Antwort, kurz: string) => a.tabelleZeilen.find((z) => z.kurz === kurz);
+
+/*
+ * Ergebnis des Spieltags: Bis Mitternacht trägt jede Zeile das Ergebnis der
+ * heutigen Partie, die Punkte des Tages und — für alle Vereine — die
+ * Tore-Differenz. Genau diese drei Spalten zeigt das Widget am Spieltag.
+ */
+pruefe(
+  'Abpfiff: Ergebnis und Zeichen stehen in der Zeile',
+  zeileVon(fertig, 'SBR')?.ergebnis === '3:2' &&
+    zeileVon(fertig, 'SBR')?.zeichen === 'S' &&
+    zeileVon(fertig, 'SBR')?.beendet === true &&
+    zeileVon(fertig, 'DRE')?.ergebnis === '2:3' &&
+    zeileVon(fertig, 'DRE')?.zeichen === 'N',
+);
+pruefe(
+  'Abpfiff: drei Punkte für den Sieger, keine für den Verlierer',
+  zeileVon(fertig, 'SBR')?.zuwachs === 3 && zeileVon(fertig, 'DRE')?.zuwachs === 0,
+);
+pruefe(
+  'Tore-Differenz steht bei allen Vereinen',
+  antwort.tabelleZeilen.every((z) => Number.isFinite(z.diff)),
+  `${antwort.tabelleZeilen.filter((z) => Number.isFinite(z.diff)).length} von ${antwort.tabelleZeilen.length}`,
+);
+pruefe(
+  'Platzänderung ist für jede Zeile eine Zahl',
+  antwort.tabelleZeilen.every((z) => Number.isFinite(z.plaetze)),
+);
 
 /*
  * Marke je Verein — Tim: „auch wenn grad kein aktives spiel ist hat trotzdem

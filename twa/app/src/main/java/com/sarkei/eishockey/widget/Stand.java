@@ -126,6 +126,23 @@ final class Stand {
          * Leer bei DEL und NHL, dort gibt es diese Zonen nicht.
          */
         String zone = "";
+        /**
+         * Tore-Differenz („±") — steht am Spieltag bei jedem Verein, auch bei
+         * spielfreien. Dieselbe Zahl wie „Differenz" in den Details der App.
+         */
+        int diff;
+        /**
+         * Plätze gegenüber dem Stand vor dem Spieltag: positiv heißt
+         * aufgestiegen, negativ abgestiegen, 0 unverändert. Daraus macht das
+         * Widget den Pfeil.
+         */
+        int plaetze;
+        /** Ergebnis der heutigen Partie („3:2"), leer ohne Partie. */
+        String ergebnis = "";
+        /** S / N / U der heutigen Partie — leer, solange sie läuft. */
+        String zeichen = "";
+        /** Die heutige Partie ist beendet. */
+        boolean beendet;
         boolean eigen;
     }
 
@@ -167,6 +184,11 @@ final class Stand {
                 eine.spieltHeute = z.optBoolean("spieltHeute", eine.live || eine.bald);
                 eine.lage = z.optString("lage", "");
                 eine.zone = zoneName(z);
+                eine.diff = z.optInt("diff", 0);
+                eine.plaetze = z.optInt("plaetze", 0);
+                eine.ergebnis = z.optString("ergebnis", "");
+                eine.zeichen = z.optString("zeichen", "");
+                eine.beendet = z.optBoolean("beendet", false);
                 eine.eigen = z.optBoolean("eigen", false);
                 s.zeilen.add(eine);
             }

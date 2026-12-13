@@ -5,8 +5,8 @@
     Ohne `previewLayout` zeigt der Launcher nur das App-Symbol im Kästchen —
     bei einem Widget, das eine ganze Tabelle darstellt, sagt das nichts. Die
     Zeilen hier sind fest eingetragen, weil RemoteViews in der Vorschau keine
-    Daten bekommt; drei Vereine tragen eine Live-Marke, damit das Motiv
-    erkennbar ist.
+    Daten bekommt; drei Vereine tragen einen Stand, zwei einen Pfeil, damit das
+    Motiv „Spieltag" erkennbar ist.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -56,8 +56,13 @@
         android:orientation="horizontal"
         android:paddingBottom="3dp">
 
+        <!-- 9dp Pfeilspalte + 26dp Rang, damit „VEREIN" auf den Namen trifft. -->
         <TextView
-            android:layout_width="24dp"
+            android:layout_width="9dp"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:layout_width="26dp"
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
             android:text="#"
@@ -76,7 +81,7 @@
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="26dp"
+            android:layout_width="22dp"
             android:layout_height="wrap_content"
             android:gravity="end"
             android:includeFontPadding="false"
@@ -86,7 +91,7 @@
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="36dp"
+            android:layout_width="30dp"
             android:layout_height="wrap_content"
             android:gravity="end"
             android:includeFontPadding="false"
@@ -96,11 +101,21 @@
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="32dp"
+            android:layout_width="26dp"
             android:layout_height="wrap_content"
             android:gravity="end"
             android:includeFontPadding="false"
             android:text="@string/widget_lt_spalte_zu"
+            android:textColor="@color/widget_leise"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="28dp"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:includeFontPadding="false"
+            android:text="@string/widget_lt_spalte_diff"
             android:textColor="@color/widget_leise"
             android:textSize="9sp"
             android:textStyle="bold" />
@@ -114,22 +129,27 @@
 
     <!-- Zeilen der Vorschau (fest, ohne IDs). -->
     <LinearLayout style="@style/WidgetVorschauZeile">
+        <TextView style="@style/WidgetVorschauPfeil" android:text="▲" />
         <TextView style="@style/WidgetVorschauRang" android:text="1" />
         <TextView style="@style/WidgetVorschauName" android:text="Krefeld Pinguine" />
         <TextView style="@style/WidgetVorschauSp" android:text="26" />
         <TextView style="@style/WidgetVorschauP" android:text="53" />
-        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="0" />
+        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="" />
+        <TextView style="@style/WidgetVorschauDiff" android:textColor="@color/widget_gruen_text" android:text="+18" />
     </LinearLayout>
 
     <LinearLayout style="@style/WidgetVorschauZeile">
+        <TextView style="@style/WidgetVorschauPfeil" android:text="▼" android:textColor="@color/widget_live" />
         <TextView style="@style/WidgetVorschauRang" android:text="2" />
         <TextView style="@style/WidgetVorschauName" android:text="Dresdner Eislöwen" />
         <TextView style="@style/WidgetVorschauSp" android:text="26" />
         <TextView style="@style/WidgetVorschauP" android:text="49" />
-        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="0" />
+        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="" />
+        <TextView style="@style/WidgetVorschauDiff" android:textColor="@color/widget_gruen_text" android:text="+11" />
     </LinearLayout>
 
     <LinearLayout style="@style/WidgetVorschauZeile">
+        <TextView style="@style/WidgetVorschauPfeil" android:text="" />
         <TextView style="@style/WidgetVorschauRang" android:text="3" />
         <LinearLayout
             android:layout_width="0dp"
@@ -138,14 +158,16 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
             <TextView style="@style/WidgetVorschauName" android:layout_width="0dp" android:layout_weight="1" android:text="Starbulls Rosenheim" />
-            <TextView style="@style/WidgetVorschauMarke" android:background="@drawable/widget_live_marke_gleich" android:text="LIVE 1:1" />
+            <TextView style="@style/WidgetVorschauMarke" android:background="@drawable/widget_live_marke_gleich" android:textColor="@color/widget_live_tinte" android:text="LIVE 1:1" />
         </LinearLayout>
         <TextView style="@style/WidgetVorschauSp" android:text="25" />
         <TextView style="@style/WidgetVorschauP" android:text="46" />
-        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="0" />
+        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="" />
+        <TextView style="@style/WidgetVorschauDiff" android:textColor="@color/widget_gruen_text" android:text="+7" />
     </LinearLayout>
 
     <LinearLayout style="@style/WidgetVorschauZeile">
+        <TextView style="@style/WidgetVorschauPfeil" android:text="" />
         <TextView style="@style/WidgetVorschauRang" android:text="4" />
         <LinearLayout
             android:layout_width="0dp"
@@ -154,14 +176,16 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
             <TextView style="@style/WidgetVorschauName" android:layout_width="0dp" android:layout_weight="1" android:text="Kassel Huskies" />
-            <TextView style="@style/WidgetVorschauMarke" android:background="@drawable/widget_live_marke_gruen" android:text="LIVE 2:1" />
+            <TextView style="@style/WidgetVorschauMarke" android:background="@drawable/widget_live_marke_gruen" android:textColor="@color/widget_live_tinte" android:text="LIVE 2:1" />
         </LinearLayout>
         <TextView style="@style/WidgetVorschauSp" android:text="25" />
         <TextView style="@style/WidgetVorschauP" android:text="44" />
         <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_gruen_text" android:text="+3" />
+        <TextView style="@style/WidgetVorschauDiff" android:textColor="@color/widget_gruen_text" android:text="+9" />
     </LinearLayout>
 
     <LinearLayout style="@style/WidgetVorschauZeile">
+        <TextView style="@style/WidgetVorschauPfeil" android:text="" />
         <TextView style="@style/WidgetVorschauRang" android:text="5" />
         <LinearLayout
             android:layout_width="0dp"
@@ -170,34 +194,42 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
             <TextView style="@style/WidgetVorschauName" android:layout_width="0dp" android:layout_weight="1" android:text="Eisbären Regensburg" />
-            <TextView style="@style/WidgetVorschauMarke" android:text="LIVE 1:3" />
+            <TextView style="@style/WidgetVorschauMarke" android:background="@drawable/widget_live_marke" android:textColor="@color/widget_live_tinte" android:text="LIVE 1:3" />
         </LinearLayout>
         <TextView style="@style/WidgetVorschauSp" android:text="26" />
         <TextView style="@style/WidgetVorschauP" android:text="42" />
         <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_live" android:text="0" />
+        <TextView style="@style/WidgetVorschauDiff" android:textColor="@color/widget_gruen_text" android:text="+2" />
     </LinearLayout>
 
     <LinearLayout style="@style/WidgetVorschauZeile">
+        <TextView style="@style/WidgetVorschauPfeil" android:text="▲" />
         <TextView style="@style/WidgetVorschauRang" android:text="6" />
         <TextView style="@style/WidgetVorschauName" android:text="Lausitzer Füchse" />
         <TextView style="@style/WidgetVorschauSp" android:text="26" />
         <TextView style="@style/WidgetVorschauP" android:text="40" />
-        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="0" />
+        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="" />
+        <TextView style="@style/WidgetVorschauDiff" android:textColor="@color/widget_leise" android:text="-1" />
     </LinearLayout>
 
     <LinearLayout style="@style/WidgetVorschauZeile">
+        <TextView style="@style/WidgetVorschauPfeil" android:text="" />
         <TextView style="@style/WidgetVorschauRang" android:text="7" />
         <TextView style="@style/WidgetVorschauName" android:text="Ravensburg Towerstars" />
         <TextView style="@style/WidgetVorschauSp" android:text="26" />
         <TextView style="@style/WidgetVorschauP" android:text="38" />
-        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="0" />
+        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="" />
+        <TextView style="@style/WidgetVorschauDiff" android:textColor="@color/widget_live" android:text="-4" />
     </LinearLayout>
 
     <LinearLayout style="@style/WidgetVorschauZeile">
+        <TextView style="@style/WidgetVorschauPfeil" android:text="▼" android:textColor="@color/widget_live" />
         <TextView style="@style/WidgetVorschauRang" android:text="8" />
         <TextView style="@style/WidgetVorschauName" android:text="EC Bad Nauheim" />
         <TextView style="@style/WidgetVorschauSp" android:text="26" />
         <TextView style="@style/WidgetVorschauP" android:text="36" />
-        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="0" />
+        <TextView style="@style/WidgetVorschauZu" android:textColor="@color/widget_leise" android:text="" />
+        <TextView style="@style/WidgetVorschauDiff" android:textColor="@color/widget_live" android:text="-6" />
     </LinearLayout>
+
 </LinearLayout>

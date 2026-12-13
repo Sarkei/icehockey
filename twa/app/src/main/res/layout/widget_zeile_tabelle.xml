@@ -1,24 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Eine Zeile der großen Tabelle: Rang · Verein (+ Live-Marke) · Spiele · Punkte.
+    Eine Zeile der großen Tabelle: Pfeil · Rang · Verein (+ Marke) · Spiele ·
+    Punkte · Punkte heute · Tore-Differenz.
 
-    Feste Breiten für Rang, Spiele und Punkte halten alle Zeilen in derselben
-    Spalte; der Verein nimmt den Rest und kürzt sich mit Ellipse. Die Live-Marke
-    sitzt hinter dem Namen, nicht davor — sonst rückten bei laufenden Partien
-    die Vereinsnamen aus der Spalte.
+    Höhe 0dp mit Gewicht: Die Zeilen teilen sich den Platz, der unter dem Kopf
+    übrig bleibt. Vorher standen hier feste 27dp — bei 14 Vereinen waren das
+    378dp, und die letzte Zeile lag unter dem Rand des Widgets. Tim: „das
+    unterste ist abgeschnitten". Jetzt passt jede Liga in jede Widget-Größe;
+    wie viele Zeilen sinnvoll sind, rechnet `LiveTabelleWidget` aus der
+    gemeldeten Widget-Höhe aus.
+
+    Feste Breiten für Pfeil, Rang, Spiele, Punkte und die beiden Zahlen hinten
+    halten alle Zeilen in derselben Spalte; der Verein nimmt den Rest und kürzt
+    sich mit Ellipse. Die Live-Marke sitzt hinter dem Namen, nicht davor —
+    sonst rückten bei laufenden Partien die Vereinsnamen aus der Spalte.
 
     Der seitliche Rand sitzt auf dieser Wurzel, nicht auf dem Widget: Dadurch
-    reicht die Fläche der eigenen Zeile (Rang bis Zuwachs) von Rand zu Rand —
+    reicht die Fläche der eigenen Zeile (Rang bis Differenz) von Rand zu Rand —
     die Markierung schneidet nicht mehr an der ersten und letzten Spalte ab.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_z_wurzel"
     android:layout_width="match_parent"
-    android:layout_height="27dp"
+    android:layout_height="0dp"
+    android:layout_weight="1"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="14dp"
     android:paddingEnd="12dp">
+
+    <!--
+        Pfeil für die Platzänderung am Spieltag: ▲ aufgestiegen, ▼ abgestiegen.
+        Eigene 9dp-Spalte, weil der Rang selbst schon 22dp für das Zonen-
+        Abzeichen braucht. Leer an spielfreien Tagen — die Spalte bleibt
+        trotzdem stehen, damit der Rang nicht springt.
+    -->
+    <TextView
+        android:id="@+id/w_z_pfeil"
+        android:layout_width="9dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_gruen_text"
+        android:textSize="8sp" />
 
     <!--
         Rang mit Saisonzone: 1–4 Playoffs mit Heimrecht (gefüllt), 5–6 Playoffs
@@ -29,12 +54,14 @@
     <TextView
         android:id="@+id/w_z_rang"
         android:layout_width="22dp"
-        android:layout_height="18dp"
+        android:layout_height="wrap_content"
         android:layout_marginEnd="4dp"
         android:fontFeatureSettings="tnum"
         android:gravity="center"
         android:includeFontPadding="false"
         android:maxLines="1"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
         android:textColor="@color/widget_leise"
         android:textSize="11sp" />
 
@@ -56,6 +83,12 @@
             android:textColor="@color/widget_zweit"
             android:textSize="13sp" />
 
+        <!--
+            Marke hinter dem Namen: „LIVE 2:1" bei laufender Partie, die
+            Anpfiffzeit eine Stunde vorher, das Ergebnis der heutigen Partie
+            („3:2 S") nach dem Abpfiff. Ein Verein ohne Partie an diesem Tag
+            trägt keine Marke.
+        -->
         <TextView
             android:id="@+id/w_z_live"
             android:layout_width="wrap_content"
@@ -77,7 +110,7 @@
 
     <TextView
         android:id="@+id/w_z_sp"
-        android:layout_width="26dp"
+        android:layout_width="22dp"
         android:layout_height="wrap_content"
         android:fontFeatureSettings="tnum"
         android:gravity="end"
@@ -88,7 +121,7 @@
 
     <TextView
         android:id="@+id/w_z_p"
-        android:layout_width="36dp"
+        android:layout_width="30dp"
         android:layout_height="wrap_content"
         android:fontFeatureSettings="tnum"
         android:gravity="end"
@@ -99,13 +132,14 @@
         android:textStyle="bold" />
 
     <!--
-        Zuwachs durch die laufende Partie: „+3“ oder „0“. Steht nur da, solange
-        der Spieltag läuft (Fenster ab einer Stunde vor dem ersten Anpfiff) und
-        wird sonst ausgeblendet — dann ist es die normale Tabelle.
+        Punkte aus der heutigen Partie: „+3" bei Sieg, „0" bei Niederlage.
+        Steht nur da, solange der Spieltag läuft (Fenster ab einer Stunde vor
+        dem ersten Anpfiff) und bleibt für spielfreie Vereine leer, ohne dass
+        die Spalten danach verrutschen.
     -->
     <TextView
         android:id="@+id/w_z_zu"
-        android:layout_width="32dp"
+        android:layout_width="26dp"
         android:layout_height="wrap_content"
         android:fontFeatureSettings="tnum"
         android:gravity="end"
@@ -115,4 +149,21 @@
         android:textSize="11sp"
         android:textStyle="bold"
         android:visibility="gone" />
+
+    <!--
+        Tore-Differenz „±": am Spieltag bei jedem Verein gefüllt, auch bei
+        spielfreien — Tim: „hinten bei +/- bei allen Teams das".
+    -->
+    <TextView
+        android:id="@+id/w_z_diff"
+        android:layout_width="28dp"
+        android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_leise"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
 </LinearLayout>

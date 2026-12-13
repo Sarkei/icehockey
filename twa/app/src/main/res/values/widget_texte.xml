@@ -9,7 +9,7 @@
     <string name="widget_tabelle_name">Tabellenplatz</string>
     <string name="widget_tabelle_beschreibung">Platz, Punkte und Form des Lieblingsvereins</string>
     <string name="widget_lt_name">Live-Tabelle</string>
-    <string name="widget_lt_beschreibung">Die ganze Liga, live gerechnet — Vereine mit laufender Partie tragen eine rote Live-Marke</string>
+    <string name="widget_lt_beschreibung">Die ganze Liga — am Spieltag mit Pfeilen, Ergebnissen, Tagespunkten und Tore-Differenz wie in der App</string>
 
     <!-- Etiketten -->
     <string name="widget_kicker_spiel">NÄCHSTES SPIEL</string>
@@ -43,6 +43,7 @@
     <string name="widget_lt_spalte_sp">SP</string>
     <string name="widget_lt_spalte_p">P</string>
     <string name="widget_lt_spalte_zu">+</string>
+    <string name="widget_lt_spalte_diff">±</string>
     <!-- Kein Fuß mehr (2.13.5, Tim: „die unterste zeile wegnehmen mit dem stand
          von: .... weil dadurch ist die letzte zeile bisschen abgeschnitten").
          Der Hinweis auf eine gekürzte Tabelle steht jetzt in der Kopfzeile. -->

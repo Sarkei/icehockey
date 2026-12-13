@@ -164,14 +164,54 @@ enthaelt(
   'if (fenster) {',
 );
 
+/*
+ * Am Spieltag trägt das Widget dieselbe Tabelle wie die App: Pfeil für die
+ * Platzänderung, Ergebnis der heutigen Partie als Marke, Punkte des Tages und
+ * „±" für alle Vereine. Die Felder kommen aus `lagetabelle.ts`.
+ */
+enthaelt(
+  'Widget: Spieltag-Spalten wie in der App',
+  gross,
+  'z.plaetze',
+  'w_z_pfeil',
+  'z.ergebnis',
+  'z.zeichen',
+  'z.diff',
+  'w_z_diff',
+  'w_lt_kopf_diff',
+);
+enthaelt('Stand: neue Felder der Spieltags-Zeile', lies(NATIV, 'java/com/sarkei/eishockey/widget/Stand.java'),
+  'optInt("plaetze"', 'optInt("diff"', 'optString("ergebnis"', 'optString("zeichen"', 'optBoolean("beendet"');
+
 const zeileLayout = lies(NATIV, 'res/layout/widget_zeile_tabelle.xml');
 enthaelt(
-  'Layout: Zeile mit Live-Plakette und Zuwachs',
+  'Layout: Zeile mit Live-Plakette, Pfeil, Zuwachs und Differenz',
   zeileLayout,
   'w_z_rang',
   'w_z_live',
   'w_z_zu',
+  'w_z_pfeil',
+  'w_z_diff',
   'widget_live_marke',
+);
+
+/*
+ * Tim: „das unterste ist abgeschnitten." Feste 27dp je Zeile waren bei 14
+ * Vereinen mehr, als in ein 4×5-Widget passt. Die Zeile füllt jetzt per
+ * Gewicht, und `zeilenPlatz` rechnet aus der gemeldeten Höhe, wie viele
+ * Vereine sinnvoll sind.
+ */
+if (!/android:id="@\+id\/w_z_wurzel"[\s\S]*?android:layout_height="0dp"[\s\S]*?android:layout_weight="1"/.test(zeileLayout)) {
+  fehler.push('Layout: Zeile füllt nicht per Gewicht — eine Zeile wird wieder abgeschnitten');
+} else {
+  geprueft.push('Zeile: Höhe per Gewicht (nichts wird abgeschnitten)');
+}
+enthaelt(
+  'Widget: Zeilenzahl aus der gemeldeten Höhe',
+  gross,
+  'OPTION_APPWIDGET_MIN_HEIGHT',
+  'zeilenPlatz',
+  'onAppWidgetOptionsChanged',
 );
 
 const grossLayout = lies(NATIV, 'res/layout/widget_live_tabelle.xml');
@@ -182,11 +222,12 @@ const grossLayout = lies(NATIV, 'res/layout/widget_live_tabelle.xml');
  * der Kopfzeile steht.
  */
 enthaelt(
-  'Layout: Kopf, Zuwachs-Spalte, Zeilenbehälter (ohne Fuß)',
+  'Layout: Kopf, Zuwachs-Spalte, Differenz-Spalte, Zeilenbehälter (ohne Fuß)',
   grossLayout,
   'w_lt_zeilen',
   'w_lt_leer',
   'w_lt_kopf_zu',
+  'w_lt_kopf_diff',
   'w_lt_meta',
 );
 if (grossLayout.includes('w_lt_fuss')) fehler.push('Layout: Fußzeile ist zurück');
