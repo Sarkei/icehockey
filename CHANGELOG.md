@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.13.4] — 13.12.2026
+
+### Geändert
+- **Drittel-Uhr läuft rückwärts.** Spielseite und Startseite zeigen jetzt die Restzeit im
+  Drittel (20:00 → 00:00) statt der verstrichenen Spielzeit — wie das Widget und die Anzeigetafel.
+  Grundlage ist dieselbe Live-Rechnung, am Drittelende steht 00:00; in der Pause bleibt es bei
+  „Drittelpause", ohne Live-Stand beim Text der Quelle.
+
 ## [2.13.3] — 13.12.2026
 
 ### Geändert

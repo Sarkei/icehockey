@@ -22,7 +22,7 @@ import { ArrowRight, CalendarDays, Radio, Timer } from 'lucide-react';
 import { Countdown } from './Countdown';
 import { api, type Liga, type LiveStand, type Spiel, type SpielDetail } from '../lib/api';
 import { beginnAus } from '../lib/zeit';
-import { spieluhr, spielzustand, uhrText } from '../lib/spielzustand';
+import { spieluhrRest, spielzustand, uhrText } from '../lib/spielzustand';
 
 type Spieler = { nummer: string; name: string; position: string };
 type Reihe = { label: string; spieler: Spieler[] };
@@ -116,7 +116,7 @@ export function EigenesSpiel({
   const zustand = spielzustand(spiel, jetzt);
   const beginn = beginnAus(spiel.datum, spiel.zeit);
   const restMinuten = beginn == null ? null : Math.round((beginn - jetzt) / 60_000);
-  const uhr = spieluhr(stand, jetzt);
+  const uhr = spieluhrRest(stand, jetzt);
 
   /* Countdown und Spieluhr brauchen einen Sekundentakt; fern reicht ohne. */
   useEffect(() => {

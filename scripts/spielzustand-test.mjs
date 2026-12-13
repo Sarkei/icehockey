@@ -6,15 +6,15 @@
  *  2. „Live" kommt aus dem Spielplan, nicht aus der Uhr — ein Spiel, dessen
  *     Anpfiff laut Plan vorbei ist und das die Quelle noch nicht als laufend
  *     meldet, bleibt im Vorbericht (kein erfundenes 0:0).
- *  3. Die Spieluhr zählt zwischen zwei Abrufen weiter und bleibt am
- *     Drittelende stehen (keine 21. Minute im ersten Drittel).
+ *  3. Die Spieluhr zählt zwischen zwei Abrufen weiter, gedeckelt am
+ *     Drittelende, und wird als Restzeit angezeigt (00:00 am Drittelende).
  *  4. Sommer- und Winterzeit stimmen, weil beide Seiten `beginnAus` nutzen.
- *  5. Die Kopfzeile der Spielseite zählt sekündlich weiter und steht in der
+ *  5. Die Kopfzeile der Spielseite läuft sekündlich rückwärts und steht in der
  *     Drittelpause still; ohne Live-Stand bleibt der Text der Quelle.
  *
  * Aufruf: `npm run test:zustand` (bündelt vorher nach tmp/).
  */
-import { drittelZeile, spielzustand, spieluhr, uhrText } from '../tmp/spielzustand.mjs';
+import { drittelZeile, spieluhr, spieluhrRest, spielzustand, uhrText } from '../tmp/spielzustand.mjs';
 
 let fehler = 0;
 function pruefe(name, ok, zusatz = '') {
@@ -75,11 +75,18 @@ pruefe('Uhr ohne Stand: null', spieluhr(null, gelesen) === null);
 pruefe('Format mm:ss', uhrText(446) === '07:26');
 pruefe('Format unter zehn Minuten', uhrText(62) === '01:02');
 
+// 4b. Angezeigt wird die Restzeit — die Uhr läuft auf 00:00 zu.
+pruefe('Restzeit läuft ab', spieluhrRest(stand, gelesen + 9_000) === 891, String(spieluhrRest(stand, gelesen + 9_000)));
+pruefe('Restzeit beginnt beim Abruf bei 15:00', spieluhrRest(stand, gelesen) === 900);
+pruefe('Restzeit endet bei 00:00', spieluhrRest(stand, gelesen + 3_600_000) === 0);
+pruefe('Restzeit ohne Drittellänge nimmt 20 Minuten', spieluhrRest({ ...stand, dauerSekunden: null }, gelesen + 60_000) === 840);
+pruefe('Restzeit ohne Wert: null', spieluhrRest({ ...stand, uhrSekunden: null }, gelesen) === null);
+
 // 5. Kopfzeile der Spielseite: Sekunden laufen zwischen zwei Abrufen mit.
 const live = { ...stand, drittel: 2 };
 pruefe(
-  'Drittelzeile zählt sekündlich weiter',
-  drittelZeile(live, gelesen + 9_000) === '2. Drittel · 05:09',
+  'Drittelzeile läuft rückwärts',
+  drittelZeile(live, gelesen + 9_000) === '2. Drittel · 14:51',
   drittelZeile(live, gelesen + 9_000),
 );
 pruefe(
