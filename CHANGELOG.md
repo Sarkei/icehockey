@@ -4,6 +4,30 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.14.0] — 13.12.2026
+
+### Neu
+- **Spielerstats auf der Spielseite.** Jede Partie zeigt jetzt je Mannschaft die Zahlen aus dem
+  Boxscore: Nummer, Name (verlinkt aufs Spielerprofil), Position, Tore, Assists, Punkte, +/−,
+  Bullys (gewonnen/verloren), Schüsse, Eiszeit, Wechsel und Strafminuten. Für Torhüter eine eigene
+  Tabelle mit Eiszeit, Schüssen gegen, gehaltenen Schüssen, Gegentoren und Fangquote. Umschalten
+  zwischen Heim und Gast über zwei Chips, die Tabelle scrollt waagerecht.
+- Damit sind die Daten sichtbar, die der Server bei jedem Aufruf der Spielseite ohnehin schon von
+  `/spiel/<slug>/boxscore` geholt und bisher verworfen hat (der alte `parseBoxscore` schrieb nur
+  „T x · A y · P z“ in ein Behelfsfeld, das die Oberfläche nie las).
+
+### Geändert
+- `parseBoxscore` → `parseSpielerstats`: Spalten werden über die Kopfzeile zugeordnet statt über
+  feste Nummern. Die Quelle schreibt HTML in die `title`-Attribute ihrer Kopfzellen; die fliegen
+  vor dem Auswerten raus, sonst bricht jeder Tag-Treffer mitten im Attribut ab.
+- Feldspieler werden nach Punkten, dann Toren sortiert. Fehlende Angaben stehen als „–“, nicht
+  als 0 — bei laufenden Partien liefert die Quelle keine Eiszeit (00:00).
+
+### Geprüft
+- `npm run test:stats` (21 Fälle, ohne Netz), `npm test`, `tsc --noEmit` und Build grün.
+- Gegen die echte Seite 8637: 19 + 18 Feldspieler, je zwei Torhüter, Werte plausibel
+  (Keussen +5, Kuhn 92,59 %).
+
 ## [2.13.5] — 13.12.2026
 
 ### Geändert

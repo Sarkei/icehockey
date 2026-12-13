@@ -143,6 +143,32 @@ export type SpielDrittelWerte = {
   gastStrafen: number | null;
 };
 
+/**
+ * Eine Zeile der Spielerstats (Boxscore). Felder, die es für die Position
+ * nicht gibt, sind `null` — Torhüter haben etwa keine Tore, Feldspieler keine
+ * Fangquote.
+ */
+export type SpielerStatZeile = {
+  nummer: string;
+  name: string;
+  slug: string | null;
+  position: string | null;
+  tore: number | null;
+  assists: number | null;
+  punkte: number | null;
+  plusMinus: number | null;
+  bullysGewonnen: number | null;
+  bullysVerloren: number | null;
+  schuesse: number | null;
+  eiszeit: string | null;
+  wechsel: number | null;
+  strafminuten: number | null;
+  gehalten: number | null;
+  gegentore: number | null;
+  fangquote: string | null;
+  schuesseGegen: number | null;
+};
+
 export type SpielDetail = {
   id: string;
   datum: string | null;
@@ -176,8 +202,12 @@ export type SpielDetail = {
     team: string;
     reihen: Array<{ label: string; spieler: Array<{ nummer: string; name: string; position: string }> }>;
   }>;
-  /** Spielerstatistiken aus dem Boxscore. */
-  stats?: Array<Record<string, unknown>>;
+  /** Spielerstatistiken aus dem Boxscore, je Team getrennt. */
+  spielerstats?: Array<{
+    team: 'heim' | 'gast';
+    feld: SpielerStatZeile[];
+    torhueter: SpielerStatZeile[];
+  }>;
   /**
    * Vollständiger Spielverlauf mit Teamzuordnung, jüngstes Ereignis zuerst.
    * Kommt aus der Timeline-Seite — dort steht auch, welches Team betroffen ist.

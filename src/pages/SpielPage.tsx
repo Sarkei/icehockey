@@ -20,6 +20,7 @@ import { UebertragungTabelle } from '../components/UebertragungTabelle';
 import { Zurueck } from '../components/Zurueck';
 import { Aufstellung } from '../components/Aufstellung';
 import { SpielverlaufTicker } from '../components/SpielverlaufTicker';
+import { SpielerStats } from '../components/SpielerStats';
 import type { Liga } from '../lib/uebertragung';
 
 /** Erste Zahl eines Statistikwerts — „56 %" → 56, „12:30" → 12. */
@@ -383,6 +384,16 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
           )}
         </div>
       </div>
+
+      {(d.spielerstats?.length ?? 0) > 0 && (
+        <SpielerStats
+          stats={d.spielerstats ?? []}
+          heim={d.heim}
+          gast={d.gast}
+          heimKurz={d.heimKurz}
+          gastKurz={d.gastKurz}
+        />
+      )}
 
       <Aufstellung
         lineup={d.lineup}

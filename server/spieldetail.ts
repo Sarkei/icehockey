@@ -74,6 +74,44 @@ export type TeamStat = {
   gast: string;
 };
 
+/**
+ * Eine Zeile der Spielerstats vom Boxscore.
+ *
+ * Die Boxscore-Seite führt je Team zwei Tabellen: Feldspieler (Nr, Pos, T, A,
+ * P, +/-, FOW, FOL, SOG, SB, TOI, Shifts, PIM) und Torhüter (MIP, SOG, SV, GA,
+ * SV%). Beide landen in derselben Form; Felder, die es für die Position nicht
+ * gibt, bleiben `null`.
+ */
+export type SpielerStat = {
+  nummer: string;
+  name: string;
+  /** Pfad zur Spielerseite (`/spieler/<slug>`), wenn die Quelle ihn liefert. */
+  slug: string | null;
+  position: string | null;
+  tore: number | null;
+  assists: number | null;
+  punkte: number | null;
+  plusMinus: number | null;
+  bullysGewonnen: number | null;
+  bullysVerloren: number | null;
+  schuesse: number | null;
+  /** Eiszeit als „MM:SS" bzw. „HH:MM:SS" — so, wie die Quelle sie schreibt. */
+  eiszeit: string | null;
+  wechsel: number | null;
+  strafminuten: number | null;
+  /** Nur Torhüter: gehaltene Schüsse, Gegentore, Fangquote, Schüsse gegen. */
+  gehalten: number | null;
+  gegentore: number | null;
+  fangquote: string | null;
+  schuesseGegen: number | null;
+};
+
+export type TeamSpielerstats = {
+  team: 'heim' | 'gast';
+  feld: SpielerStat[];
+  torhueter: SpielerStat[];
+};
+
 export type SpielDetail = {
   id: string;
   /** Datum YYYY-MM-DD. */
@@ -120,7 +158,7 @@ export type SpielDetail = {
     }>;
   }>;
   /** Spielerstatistiken aus dem Boxscore (`/spiel/<slug>/boxscore`). */
-  stats: Array<Record<string, unknown>>;
+  spielerstats: TeamSpielerstats[];
 };
 
 /* --------------------------------------------------------------- Parsing */
@@ -722,7 +760,7 @@ export async function ladeSpielDetail(spielId: string, slug: string, laeuft = fa
        */
       verlauf: verlaufEreignisse,
       lineup: parseLineup(lineupHtml),
-      stats: parseBoxscore(boxHtml),
+      spielerstats: parseSpielerstats(boxHtml),
     };
   } catch {
     return null;
@@ -927,28 +965,116 @@ function parseLineup(html: string): SpielDetail['lineup'] {
   return [...jeTeam.entries()].map(([team, reihen]) => ({ team, reihen }));
 }
 
-/** Spielerstatistiken aus der Boxscore-Tabelle. */
-function parseBoxscore(html: string): SpielDetail['stats'] {
+/**
+ * Spielerstatistiken aus der Boxscore-Seite.
+ *
+ * Aufbau der Seite (geprüft 13.12.2026 an Spiel 8637): zwei Reiter
+ * `#boxscore-home` und `#boxscore-away`, je Reiter zwei Abschnitte
+ * (`Feldspieler`, `Goalies`) mit eigener `<table>`. Die Spalten unterscheiden
+ * sich: Feldspieler haben T/A/P, +/-, FOW/FOL, SOG, TOI, Shifts und PIM,
+ * Torhüter MIP, SOG, SV, GA und SV%. Deshalb wird die Zuordnung über die
+ * Kopfzeile gebaut und nicht über feste Spaltennummern — eine neue Spalte in
+ * der Quelle verschiebt dann nichts.
+ */
+export function parseSpielerstats(html: string): TeamSpielerstats[] {
   if (!html) return [];
-  const ergebnis: SpielDetail['stats'] = [];
 
-  for (const tabelle of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)) {
-    for (const tr of tabelle[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
-      const zellen = [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => text(c[1]));
-      if (zellen.length < 6) continue;
-      // Zeilen mit Nummer, Name, Position und Punkten
-      const nummer = zellen[0];
-      if (!/^\d{1,2}$/.test(nummer)) continue;
-      const name = zellen[1] ?? '';
-      if (!name) continue;
-      ergebnis.push({
-        label: `#${nummer} ${name}`,
-        heim: `T ${zellen[4] ?? 0} · A ${zellen[5] ?? 0} · P ${zellen[6] ?? 0}`,
-        gast: zellen[3] ?? '',
-      });
+  /*
+   * Die Quelle schreibt in die `title`-Attribute der Kopfzellen HTML
+   * (`title="(Spielernummer) | <strong>X</strong> = …"`). Ein `>` mitten im
+   * Attribut beendet jeden Tag-Treffer zu früh — deshalb fliegen die
+   * title-Attribute vor dem Auswerten raus.
+   */
+  const sauber = html.replace(/\stitle="[^"]*"/gi, '');
+
+  /* Die Reiter in der Reihenfolge, in der die Quelle sie ausgibt. */
+  const teile = sauber.split(/id="boxscore-(home|away)"/);
+  const ergebnis: TeamSpielerstats[] = [];
+
+  for (let i = 1; i < teile.length; i += 2) {
+    const team: 'heim' | 'gast' = teile[i] === 'home' ? 'heim' : 'gast';
+    const inhalt = teile[i + 1] ?? '';
+    const feld: SpielerStat[] = [];
+    const torhueter: SpielerStat[] = [];
+
+    /*
+     * Jeder Abschnitt beginnt mit `boxscore-table-title` („Feldspieler" oder
+     * „Goalies"); der Inhalt reicht bis zum nächsten Abschnitt.
+     */
+    const abschnitte = inhalt.split(/class="boxscore-table-title"/).slice(1);
+    for (const abschnitt of abschnitte) {
+      const titel = text(abschnitt.match(/^[^>]*>([\s\S]*?)<\/h3>/)?.[1] ?? '');
+      const istTor = /goal|torhüter|torhueter/i.test(titel);
+      const tab = abschnitt.match(/<table[^>]*>([\s\S]*?)<\/table>/i);
+      if (!tab) continue;
+
+      /* Spaltennamen aus dem Kopf; ein evtl. vorhandenes `tfoot` zählt nicht. */
+      const kopfHtml = tab[1].match(/<thead[^>]*>([\s\S]*?)<\/thead>/i)?.[1] ?? '';
+      const kopf = [...kopfHtml.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map((c) => text(c[1]));
+      if (kopf.length < 4) continue;
+
+      const rumpf = tab[1].match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i)?.[1] ?? tab[1];
+      for (const tr of rumpf.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
+        const roh = [...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((c) => c[1]);
+        if (roh.length < 3) continue;
+        const werte = roh.map((c) => text(c));
+        const nummer = werte[0] ?? '';
+        if (!/^\d{1,2}$/.test(nummer)) continue;
+
+        const links = roh[1] ?? '';
+        const name =
+          links.match(/class="player-name-full"[^>]*>([\s\S]*?)<\/span>/i)?.[1] ??
+          werte[1] ??
+          '';
+        if (!name) continue;
+        const pfad = links.match(/\bhref="(\/spieler\/[^"]+)"/i)?.[1] ?? null;
+
+        /* Spaltenname → Wert. Unbekannte Spalten werden übergangen. */
+        const feldWert = (namen: string[]): string | null => {
+          for (const n of namen) {
+            const idx = kopf.findIndex((k) => k.toLowerCase() === n.toLowerCase());
+            if (idx >= 0 && werte[idx] != null && werte[idx] !== '') return werte[idx];
+          }
+          return null;
+        };
+
+        const zeile: SpielerStat = {
+          nummer,
+          name: text(name),
+          slug: pfad,
+          position: feldWert(['Pos']),
+          tore: zahl(feldWert(['T'])),
+          assists: zahl(feldWert(['A'])),
+          punkte: zahl(feldWert(['P'])),
+          plusMinus: zahl(feldWert(['+/-', '+/−'])),
+          bullysGewonnen: zahl(feldWert(['FOW'])),
+          bullysVerloren: zahl(feldWert(['FOL'])),
+          schuesse: zahl(feldWert(['SOG'])),
+          eiszeit: istTor ? feldWert(['MIP']) : feldWert(['TOI']),
+          wechsel: zahl(feldWert(['Shifts'])),
+          strafminuten: zahl(feldWert(['PIM'])),
+          gehalten: istTor ? zahl(feldWert(['SV'])) : null,
+          gegentore: istTor ? zahl(feldWert(['GA'])) : null,
+          fangquote: istTor ? feldWert(['SV%']) : null,
+          schuesseGegen: istTor ? zahl(feldWert(['SOG'])) : null,
+        };
+
+        if (istTor) {
+          /* Bei Torhütern ist SOG die Zahl der Schüsse gegen sie. */
+          zeile.schuesse = null;
+          torhueter.push(zeile);
+        } else {
+          feld.push(zeile);
+        }
+      }
     }
+
+    /* Nach Punkten, dann Toren sortieren — die Reihenfolge der Quelle ist die Aufstellung. */
+    feld.sort((a, b) => (b.punkte ?? 0) - (a.punkte ?? 0) || (b.tore ?? 0) - (a.tore ?? 0));
+    if (feld.length || torhueter.length) ergebnis.push({ team, feld, torhueter });
   }
-  return ergebnis.slice(0, 40);
+
+  return ergebnis;
 }
 
 /**

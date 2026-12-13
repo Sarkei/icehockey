@@ -696,6 +696,17 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 .app-tabelle tbody tr.is-eigen td { background: var(--verein-soft); }
 .app-tabelle tbody tr.is-eigen td:first-child { box-shadow: inset 3px 0 0 var(--verein); }
 
+/* Spielerstats: der Name bleibt in einer Zeile, die Tabelle scrollt waagerecht. */
+.spieler-stats td:nth-child(2) { white-space: nowrap; }
+.spieler-stats td:nth-child(2) a { color: inherit; text-decoration: none; }
+.spieler-stats td:nth-child(2) a:hover { text-decoration: underline; }
+.spieler-stats th:first-child,
+.spieler-stats td:first-child { width: 28px; padding-right: 0; }
+
+/* Hinweis auf die verdeckten Spalten nur dort, wo die Tabelle wirklich scrollt. */
+.spieler-stats__hinweis { display: block; }
+@media (min-width: 720px) { .spieler-stats__hinweis { display: none; } }
+
 /* --- Tabelle, Listenform ---------------------------------------------- */
 /*
  * Keine <table> mehr: feste Spaltenbreiten schoben die Tabelle auf 360 px
