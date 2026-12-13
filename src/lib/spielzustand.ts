@@ -51,6 +51,8 @@ export type StandFuerUhr = {
   uhrSekunden: number | null;
   dauerSekunden: number | null;
   abgerufen: string;
+  drittel?: number | null;
+  pause?: boolean;
 };
 
 /**
@@ -73,4 +75,24 @@ export function spieluhr(stand: StandFuerUhr | null, jetzt: number = Date.now())
 export function uhrText(sekunden: number): string {
   const s = Math.max(0, Math.floor(sekunden));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Kopfzeile der laufenden Partie: „2. Drittel · 06:43".
+ *
+ * Der Text der Quelle („2. Drittel (32:12)") friert die Sekunde des Abrufs ein.
+ * Mit dem Live-Stand zählt die Uhr im Sekundentakt weiter, gedeckelt am
+ * Drittelende; in der Pause steht sie still. Ohne Live-Stand bleibt es beim
+ * Text der Quelle — lieber alt als erfunden.
+ */
+export function drittelZeile(
+  stand: StandFuerUhr | null,
+  jetzt: number = Date.now(),
+  rueckfall: string | null = null,
+): string | null {
+  if (!stand) return rueckfall;
+  const drittel = stand.drittel ? `${stand.drittel}. Drittel` : 'Läuft';
+  if (stand.pause) return `${drittel} · Drittelpause`;
+  const uhr = spieluhr(stand, jetzt);
+  return uhr == null ? drittel : `${drittel} · ${uhrText(uhr)}`;
 }

@@ -14,7 +14,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   CalendarPlus, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Timer, Users, X,
 } from 'lucide-react';
-import { api, type Konto, type SpielDetail } from '../lib/api';
+import { api, type Konto, type LiveStand, type SpielDetail } from '../lib/api';
+import { drittelZeile } from '../lib/spielzustand';
 import { UebertragungTabelle } from '../components/UebertragungTabelle';
 import { Zurueck } from '../components/Zurueck';
 import { Aufstellung } from '../components/Aufstellung';
@@ -38,6 +39,8 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   const [fehler, setFehler] = useState<string | null>(null);
   const [videoAktiv, setVideoAktiv] = useState<string | null>(null);
   const [bildAktiv, setBildAktiv] = useState<number | null>(null);
+  const [stand, setStand] = useState<LiveStand | null>(null);
+  const [jetzt, setJetzt] = useState(() => Date.now());
 
   const dRef = useRef(d);
   useEffect(() => {
@@ -80,6 +83,40 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
       window.clearInterval(takt);
     };
   }, [id, heim, gast, liga]);
+
+  /*
+   * Drittel und Spieluhr der laufenden Partie. Der Status-Text im Spielkopf
+   * („2. Drittel (32:12)") friert die Sekunde des Abrufs ein; der Live-Stand
+   * liefert Uhr und Lesezeitpunkt, damit die Anzeige sekündlich weiterzählt.
+   */
+  useEffect(() => {
+    if (!d?.live || !id) {
+      setStand(null);
+      return;
+    }
+    let ab = false;
+    const holen = () => {
+      api
+        .liveStand(liga, id)
+        .then((r) => {
+          if (!ab) setStand(r.stand);
+        })
+        .catch(() => undefined);
+    };
+    void holen();
+    const takt = window.setInterval(holen, 15_000);
+    return () => {
+      ab = true;
+      window.clearInterval(takt);
+    };
+  }, [d?.live, id, liga]);
+
+  /* Sekundentakt nur, solange die Partie läuft — sonst läuft ein Timer ins Leere. */
+  useEffect(() => {
+    if (!d?.live) return;
+    const takt = window.setInterval(() => setJetzt(Date.now()), 1000);
+    return () => window.clearInterval(takt);
+  }, [d?.live]);
 
   /*
    * Logos stehen nicht im Spiel-Datensatz — sie kommen aus der Tabelle.
@@ -147,6 +184,7 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   const heimLogo = logoFuer(d.heim, d.heimKurz);
   const gastLogo = logoFuer(d.gast, d.gastKurz);
   const hatDetails = d.tore.length > 0 || d.strafen.length > 0 || d.teamStats.length > 0;
+  const liveZeile = d.live ? drittelZeile(stand, jetzt, d.status) : null;
 
   return (
     <div className="seite">
@@ -177,8 +215,8 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
             <p className="duell__stand" style={{ fontSize: 40 }}>
               {d.heimTore ?? '–'}<span style={{ color: 'var(--muted)', fontSize: '0.55em' }}> : </span>{d.gastTore ?? '–'}
             </p>
-            {d.live && d.status && (
-              <p className="leise klein" style={{ margin: '6px 0 0' }}>{d.status}</p>
+            {liveZeile && (
+              <p className="leise klein" style={{ margin: '6px 0 0' }}>{liveZeile}</p>
             )}
             {d.zeit && <p className="leise klein" style={{ margin: '6px 0 0' }}>{d.zeit} Uhr</p>}
           </div>

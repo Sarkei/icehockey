@@ -9,10 +9,12 @@
  *  3. Die Spieluhr zählt zwischen zwei Abrufen weiter und bleibt am
  *     Drittelende stehen (keine 21. Minute im ersten Drittel).
  *  4. Sommer- und Winterzeit stimmen, weil beide Seiten `beginnAus` nutzen.
+ *  5. Die Kopfzeile der Spielseite zählt sekündlich weiter und steht in der
+ *     Drittelpause still; ohne Live-Stand bleibt der Text der Quelle.
  *
  * Aufruf: `npm run test:zustand` (bündelt vorher nach tmp/).
  */
-import { spielzustand, spieluhr, uhrText } from '../tmp/spielzustand.mjs';
+import { drittelZeile, spielzustand, spieluhr, uhrText } from '../tmp/spielzustand.mjs';
 
 let fehler = 0;
 function pruefe(name, ok, zusatz = '') {
@@ -72,6 +74,23 @@ pruefe('Uhr ohne Wert: null', spieluhr({ ...stand, uhrSekunden: null }, gelesen)
 pruefe('Uhr ohne Stand: null', spieluhr(null, gelesen) === null);
 pruefe('Format mm:ss', uhrText(446) === '07:26');
 pruefe('Format unter zehn Minuten', uhrText(62) === '01:02');
+
+// 5. Kopfzeile der Spielseite: Sekunden laufen zwischen zwei Abrufen mit.
+const live = { ...stand, drittel: 2 };
+pruefe(
+  'Drittelzeile zählt sekündlich weiter',
+  drittelZeile(live, gelesen + 9_000) === '2. Drittel · 05:09',
+  drittelZeile(live, gelesen + 9_000),
+);
+pruefe(
+  'Drittelzeile steht in der Pause still',
+  drittelZeile({ ...live, pause: true }, gelesen + 60_000) === '2. Drittel · Drittelpause',
+);
+pruefe(
+  'Drittelzeile ohne Live-Stand nimmt den Quelltext',
+  drittelZeile(null, gelesen, '2. Drittel (32:12)') === '2. Drittel (32:12)',
+);
+pruefe('Drittelzeile ohne alles: null', drittelZeile(null, gelesen) === null);
 
 if (fehler > 0) {
   console.error(`\n${fehler} Prüfungen fehlgeschlagen`);

@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.13.3] — 13.12.2026
+
+### Geändert
+- **Drittel-Uhr auf der Spielseite läuft sekündlich.** Der Kopf zeigte den Status der Quelle
+  („2. Drittel (32:12)") und fror damit die Sekunde des Abrufs ein — 20 Sekunden Stillstand
+  zwischen zwei Abrufen. Die Seite liest jetzt denselben Live-Stand wie die Startseite
+  (`/api/<liga>/live/<id>`) und lässt die Uhr selbst weiterzählen, am Drittelende gedeckelt.
+  In der Drittelpause steht sie still („2. Drittel · Drittelpause"), ohne Live-Stand bleibt es
+  beim Text der Quelle.
+
+## [2.13.2] — 13.12.2026
+
+### Behoben
+- **Spielseite zeigte bei laufender Partie „– : –".** del-2.org schreibt in den Spielkopf
+  „2. Drittel (30:57)" statt „Live"; der Parser verlangte eines von beidem und ließ den Stand
+  leer. Stand, Status und Vereine kommen jetzt aus `section.game-hero`, die Textsuche bleibt als
+  Rückfallebene. Neues Feld `status`, nur bei laufender Partie unter dem Stand angezeigt.
+
 ## [2.13.1] — 13.12.2026
 
 ### Behoben
