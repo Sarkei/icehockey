@@ -67,8 +67,10 @@
         android:paddingEnd="12dp"
         android:paddingBottom="3dp">
 
+        <!-- 26dp = 22dp Rangspalte + 4dp Abstand der Zeile (`widget_zeile_tabelle.xml`),
+             damit „VEREIN“ genau über den Vereinsnamen beginnt. -->
         <TextView
-            android:layout_width="24dp"
+            android:layout_width="26dp"
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
             android:letterSpacing="0.08"

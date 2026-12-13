@@ -68,6 +68,12 @@ public class LiveProbe extends Activity {
              */
             boolean spielt = live && (i == 2 || i == 3);
             boolean bald = live && (i == 4 || i == 8);
+            /*
+             * i = 11 spielt heute erst später: keine Marke, aber ein Zuwachs
+             * von „0" — so bleibt die Spalte gefüllt, ohne dass Spiele und
+             * Punkte verrutschen. Der Rest ist spielfrei und bleibt leer.
+             */
+            boolean spieltHeute = live && (spielt || bald || i == 11);
             int zuwachs = spielt && i == 2 ? 3 : 0;
             if (i > 0) {
                 zeilen.append(',');
@@ -79,6 +85,7 @@ public class LiveProbe extends Activity {
                     .append("\"spiele\":").append(spiele[i]).append(',')
                     .append("\"punkte\":").append(punkte[i] + zuwachs).append(',')
                     .append("\"zuwachs\":").append(zuwachs).append(',')
+                    .append("\"spieltHeute\":").append(spieltHeute).append(',')
                     .append("\"lage\":")
                     .append(spielt ? (i == 2 ? "\"fuehrt\"" : "\"gleich\"") : "null")
                     .append(',')

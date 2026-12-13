@@ -64,7 +64,9 @@ for (const datei of [...tsx, join(WURZEL, 'src/styles/tokens.css'), join(WURZEL,
   const text = readFileSync(datei, 'utf8');
   if (/fonts\.googleapis\.com/.test(text)) fehler.push(`Google-Fonts-Import in ${datei.replace(WURZEL, '')}`);
 }
-if (!tokens.includes("url('/fonts/InterVariable.woff2')")) fehler.push('Inter wird nicht selbst gehostet');
+/* Die Quelle trägt einen Versionsstempel (`?v=3`), damit Cloudflare nach einem
+   Schriftschnitt die neue Datei holt — geprüft wird deshalb nur der Pfad. */
+if (!tokens.includes("url('/fonts/InterVariable.woff2")) fehler.push('Inter wird nicht selbst gehostet');
 geprueft.push('Inter selbst gehostet');
 
 // 5. Sitzung wird am Statuscode erkannt, nicht am Antworttext.

@@ -52,13 +52,16 @@ def twaManifest = [
 
 android {
     compileSdkVersion 36
+    // AGP 8.9 zieht sonst Build Tools 35.0.0; installiert ist nur 36.0.0
+    // (CI und das lokale Image). Beides bleibt damit derselbe Stand.
+    buildToolsVersion "36.0.0"
     namespace "com.sarkei.eishockey"
     defaultConfig {
         applicationId "com.sarkei.eishockey"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 21202
-        versionName "2.12.2"
+        versionCode 21301
+        versionName "2.13.1"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name

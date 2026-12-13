@@ -312,6 +312,12 @@ export async function statusAntwort(
         punkte: livePunkte,
         /* Zuwachs durch die laufende Partie: +3 bei Führung, sonst 0. */
         zuwachs: livePunkte - z.punkte,
+        /*
+         * Spielt der Verein am heutigen Spieltag? Das Widget hält die
+         * Zuwachs-Spalte in jeder Zeile frei, damit Spiele und Punkte nicht
+         * verrutschen — gefüllt wird sie nur hier.
+         */
+        spieltHeute: info?.spieltHeute ?? false,
         lage: marke === 'live' ? info?.lage ?? null : null,
         live: marke === 'live',
         bald: marke === 'bald',

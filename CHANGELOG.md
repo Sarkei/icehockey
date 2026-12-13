@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.13.1] — 13.12.2026
+
+### Behoben
+- **Tabellen-Widget: Spalten verrutschten bei Vereinen ohne Live-Spiel.** Die Zuwachs-Zelle
+  (`+`) wurde je Zeile auf `GONE` gesetzt, wenn dort keine Partie lief — damit fehlten ihr 32 dp
+  und Spiele und Punkte rutschten nach rechts. Am Spieltag steht die Zelle jetzt in jeder Zeile;
+  gefüllt wird sie nur für Vereine, die an diesem Tag spielen (`spieltHeute` neu im Status),
+  sonst bleibt sie leer. Geprüft im Emulator mit gemischtem Spieltag: live, Anpfiff in einer
+  Stunde, Partie später am Tag und spielfrei in einer Tabelle.
+- **Kopfzeile fluchtet mit den Zeilen:** `#` ist 26 dp breit wie Rangspalte plus Abstand, davor
+  24 dp — die Vereinsnamen standen zwei Punkte links vom Kopf.
+- **APK-Bau lokal:** `buildToolsVersion "36.0.0"` festgeschrieben; AGP 8.9 zog sonst 35.0.0,
+  das weder im CI noch im lokalen Image liegt.
+
 ## [2.13.0] — 13.12.2026
 
 ### Neu

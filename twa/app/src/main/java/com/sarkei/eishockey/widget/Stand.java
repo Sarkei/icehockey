@@ -108,6 +108,12 @@ final class Stand {
         String stand = "";
         /** Punkte, die die laufende Partie gerade bringt (+3 bei Führung, sonst 0). */
         int zuwachs;
+        /**
+         * Partie am heutigen Spieltag — auch dann wahr, wenn der Anpfiff noch
+         * länger als eine Stunde hin ist. Die Zuwachs-Spalte bleibt für alle
+         * anderen Vereine leer, ohne dass die Spalten danach verrutschen.
+         */
+        boolean spieltHeute;
         /** „fuehrt", „zurueck", „gleich" — Farbe der Live-Marke. */
         String lage = "";
         /**
@@ -154,6 +160,7 @@ final class Stand {
                 eine.anpfiff = z.optString("anpfiff", "");
                 eine.stand = z.optString("stand", "");
                 eine.zuwachs = z.optInt("zuwachs", 0);
+                eine.spieltHeute = z.optBoolean("spieltHeute", eine.live || eine.bald);
                 eine.lage = z.optString("lage", "");
                 eine.zone = zoneName(z);
                 eine.eigen = z.optBoolean("eigen", false);

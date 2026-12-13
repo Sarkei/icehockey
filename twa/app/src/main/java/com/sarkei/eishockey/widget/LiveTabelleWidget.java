@@ -150,25 +150,33 @@ public class LiveTabelleWidget extends AppWidgetProvider {
             r.setViewVisibility(R.id.w_z_live, View.GONE);
         }
 
-        if (fenster && (z.live || z.bald)) {
+        if (fenster) {
             /*
              * Zuwachs durch die laufende Partie: „+3" bei Führung, „0" sonst.
              * Rot nur, wenn der Verein gerade hinten liegt — und die Spalte
              * bleibt leer, wo an diesem Tag gar nicht gespielt wird.
+             *
+             * Die Zelle steht am Spieltag in jeder Zeile, auch leer. `GONE`
+             * nahm ihr die 32dp: Spiele und Punkte rutschten nach rechts, und
+             * nur die Zeilen mit laufender Partie fluchteten noch.
              */
             r.setViewVisibility(R.id.w_z_zu, View.VISIBLE);
-            r.setTextViewText(
-                    R.id.w_z_zu,
-                    z.zuwachs > 0 ? "+" + z.zuwachs : String.valueOf(z.zuwachs));
-            int farbe;
-            if (z.zuwachs > 0) {
-                farbe = R.color.widget_gruen_text;
-            } else if (z.live && LAGE_ZURUECK.equals(z.lage)) {
-                farbe = R.color.widget_live;
+            if (!z.spieltHeute) {
+                r.setTextViewText(R.id.w_z_zu, "");
             } else {
-                farbe = R.color.widget_leise;
+                r.setTextViewText(
+                        R.id.w_z_zu,
+                        z.zuwachs > 0 ? "+" + z.zuwachs : String.valueOf(z.zuwachs));
+                int farbe;
+                if (z.zuwachs > 0) {
+                    farbe = R.color.widget_gruen_text;
+                } else if (z.live && LAGE_ZURUECK.equals(z.lage)) {
+                    farbe = R.color.widget_live;
+                } else {
+                    farbe = R.color.widget_leise;
+                }
+                r.setInt(R.id.w_z_zu, "setTextColor", c.getColor(farbe));
             }
-            r.setInt(R.id.w_z_zu, "setTextColor", c.getColor(farbe));
         } else {
             r.setViewVisibility(R.id.w_z_zu, View.GONE);
         }

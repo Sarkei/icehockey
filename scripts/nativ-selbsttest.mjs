@@ -152,6 +152,17 @@ enthaelt(
   'widget_zeit_marke',
   'widget_glut_text',
 );
+/*
+ * Die Zuwachs-Spalte muss am Spieltag in jeder Zeile stehen, auch leer —
+ * sonst nehmen `GONE`-Zeilen ihr 32dp weg und Spiele/Punkte rutschen nach
+ * rechts. Deshalb hängt die Sichtbarkeit am Fenster, der Inhalt an `spieltHeute`.
+ */
+enthaelt(
+  'Widget: Zuwachs-Spalte fluchtet in jeder Zeile',
+  gross,
+  'spieltHeute',
+  'if (fenster) {',
+);
 
 const zeileLayout = lies(NATIV, 'res/layout/widget_zeile_tabelle.xml');
 enthaelt(
@@ -209,6 +220,7 @@ enthaelt(
 
 const standQuelle = lies(NATIV, 'java/com/sarkei/eishockey/widget/Stand.java');
 enthaelt('Daten: Zone wird gelesen und geprüft', standQuelle, 'zoneName', '"playdown"', 'eine.zone');
+enthaelt('Daten: Spieltag je Verein wird gelesen', standQuelle, 'spieltHeute');
 enthaelt(
   'Daten: Marke vor dem Anpfiff und Paarung der nächsten Partie',
   standQuelle,

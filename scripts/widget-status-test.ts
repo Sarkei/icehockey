@@ -32,6 +32,7 @@ type Zeile = {
   kurz: string;
   punkte: number;
   zuwachs: number;
+  spieltHeute: boolean;
   lage: string | null;
   live: boolean;
   bald: boolean;
@@ -166,6 +167,23 @@ pruefe(
     knapp.tabelleZeilen.filter((z) => z.marke === 'keine').length === 12,
 );
 pruefe('Marke nennt die Anpfiffzeit', Boolean(marke(knapp, 'SBR')?.anpfiff));
+
+/*
+ * Zuwachs-Spalte: Sie bleibt am Spieltag in jeder Zeile stehen, sonst rutschen
+ * Spiele und Punkte nach rechts (Tim: „alles in den richtigen spalten").
+ * Gefüllt wird sie nur für Vereine, die an diesem Tag auch spielen.
+ */
+pruefe(
+  'ohne Spieltag: niemand spielt heute — Spalte bleibt leer',
+  ohneSpiel.tabelleZeilen.every((z) => z.spieltHeute === false),
+);
+
+pruefe(
+  'am Spieltag: nur die beiden Vereine tragen einen Zuwachs',
+  knapp.tabelleZeilen.filter((z) => z.spieltHeute).length === 2 &&
+    marke(knapp, 'SBR')?.spieltHeute === true &&
+    marke(knapp, 'DRE')?.spieltHeute === true,
+);
 
 if (fehler > 0) {
   console.error(`\n${fehler} Prüfungen fehlgeschlagen`);
