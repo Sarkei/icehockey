@@ -213,6 +213,38 @@ kontoRouter.post('/registrieren', async (req, res) => {
   }
 });
 
+/**
+ * Demo-Zugang für die Portfolio-Vorschau: meldet das Beispielkonto ohne Passwort an.
+ * Nur auf `demo-*`-Domains, mit `?demo=1` oder wenn DEMO_LOGIN=1 gesetzt ist.
+ */
+kontoRouter.get('/demo', async (req, res) => {
+  const host = String(req.headers.host ?? '').toLowerCase();
+  const demoHost = host.startsWith('demo-') || host.startsWith('demo.');
+  const willDemo = String(req.query.demo ?? '') === '1';
+  if (!demoHost && !willDemo && process.env.DEMO_LOGIN !== '1') {
+    return res.status(404).json({ fehler: 'Demo ist nicht verfügbar.' });
+  }
+  try {
+    const vorhanden = await pool.query<{ id: number }>(
+      `SELECT id FROM konten WHERE email = 'demo@example.com' LIMIT 1`,
+    );
+    let id = vorhanden.rows[0]?.id;
+    if (!id) {
+      const angelegt = await pool.query<{ id: number }>(
+        `INSERT INTO konten (email, passwort_hash, name, liga, verein_name)
+         VALUES ('demo@example.com', $1, 'Max Muster', 'del2', 'Starbulls Rosenheim')
+         ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email
+         RETURNING id`,
+        [hashe(crypto.randomBytes(24).toString('hex'))],
+      );
+      id = angelegt.rows[0].id;
+    }
+    res.json({ token: tokenBauen(id), konto: await ladeKonto(id) });
+  } catch {
+    res.status(500).json({ fehler: 'Demo konnte nicht geladen werden.' });
+  }
+});
+
 /** Anmeldung. */
 kontoRouter.post('/anmelden', async (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase();

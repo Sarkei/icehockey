@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.13.0] — 13.12.2026
+
+### Neu
+- **Demo-Zugang für die Portfolio-Vorschau.** `GET /api/konto/demo` meldet das Beispielkonto
+  (`demo@example.com`, Max Muster, Starbulls Rosenheim) an und legt es beim ersten Aufruf an.
+  Der Endpunkt antwortet nur auf `demo-*`-Domains, mit `?demo=1` oder wenn `DEMO_LOGIN=1` gesetzt
+  ist — die normale Anmeldung bleibt unverändert. Das Frontend nutzt ihn auf `demo-*`-Domains und
+  bei `?demo=1` und räumt den Parameter danach aus der Adresse.
+
 ## [2.12.2] — 11.12.2026
 
 ### Behoben
