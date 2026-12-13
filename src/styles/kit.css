@@ -751,6 +751,27 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 .tabelle__rang { display: flex; justify-content: flex-start; }
 .tabelle__rang .rang-chip { width: 22px; height: 22px; font-size: 11px; border-radius: 6px; }
 
+/*
+ * Pfeil für die Platzänderung am Spieltag. Er sitzt im linken Rand der Zeile,
+ * nicht in der Rangspalte: die ist mit 22–24 px schon knapp, und ein eigenes
+ * Rasterfeld hätte bei 360 px den Vereinsnamen gekürzt. Positioniert ist er
+ * gegen die Zeile, deshalb tragen die Zeilen `position: relative`.
+ */
+.tabelle__zeile { position: relative; }
+
+.tabelle__bewegung {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 7px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.tabelle__bewegung.is-hoch { color: var(--success); }
+.tabelle__bewegung.is-runter { color: var(--danger); }
+
 .tabelle__verein { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tabelle__wappen { width: 24px; height: 24px; object-fit: contain; flex: none; }
 
@@ -784,6 +805,12 @@ a.app-list__row:hover, button.app-list__row:hover { background: var(--surface-2)
 
 .tabelle__live.is-fuehrt { background: var(--success); }
 .tabelle__live.is-zurueck { background: var(--danger); }
+
+/* Ergebnis der heutigen Partie nach dem Abpfiff: grün gewonnen, rot verloren,
+   grau unentschieden — dieselbe Sprache wie die Live-Marke darüber. */
+.tabelle__live.is-sieg { background: var(--success); }
+.tabelle__live.is-niederlage { background: var(--danger); }
+.tabelle__live.is-unentschieden { background: var(--muted); }
 
 /* Vor dem eigenen Anpfiff steht dort die Zeit, nicht „LIVE": weiche Fläche im
    Akzentton statt Rot, weil ja noch nichts läuft. */
@@ -1861,6 +1888,9 @@ a.partie:hover { background: var(--surface-2); }
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Laufende Partie: das Wort „live" nimmt die Farbe der Live-Marke an. */
+.partie__zeit.is-live { color: var(--live, var(--danger)); font-weight: 650; }
 
 .partie__teams {
   display: flex;

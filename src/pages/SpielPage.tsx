@@ -15,7 +15,7 @@ import {
   CalendarPlus, ChevronLeft, ChevronRight, MapPin, Play, Shield, Ticket, Timer, Users, X,
 } from 'lucide-react';
 import { api, type Konto, type LiveStand, type SpielDetail } from '../lib/api';
-import { drittelZeile } from '../lib/spielzustand';
+import { drittelZeile, ueberzahlText } from '../lib/spielzustand';
 import { UebertragungTabelle } from '../components/UebertragungTabelle';
 import { Zurueck } from '../components/Zurueck';
 import { Aufstellung } from '../components/Aufstellung';
@@ -185,6 +185,10 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
   const gastLogo = logoFuer(d.gast, d.gastKurz);
   const hatDetails = d.tore.length > 0 || d.strafen.length > 0 || d.teamStats.length > 0;
   const liveZeile = d.live ? drittelZeile(stand, jetzt, d.status) : null;
+  /* Tim: „live mit reinschreiben ... ob einer grad powerplay hat". */
+  const ueberzahl = d.live
+    ? ueberzahlText(stand, jetzt, d.heimKurz ?? d.heim, d.gastKurz ?? d.gast)
+    : null;
 
   return (
     <div className="seite">
@@ -217,6 +221,11 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
             </p>
             {liveZeile && (
               <p className="leise klein" style={{ margin: '6px 0 0' }}>{liveZeile}</p>
+            )}
+            {ueberzahl && (
+              <p style={{ margin: '6px 0 0' }}>
+                <span className="app-badge app-badge--warn">{ueberzahl}</span>
+              </p>
             )}
             {d.zeit && <p className="leise klein" style={{ margin: '6px 0 0' }}>{d.zeit} Uhr</p>}
           </div>

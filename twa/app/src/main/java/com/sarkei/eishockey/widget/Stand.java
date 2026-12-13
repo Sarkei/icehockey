@@ -50,6 +50,10 @@ final class Stand {
     boolean hatSchuesse;
     int liveSchuesseHeim;
     int liveSchuesseGast;
+    /** Team in Überzahl: "heim", "gast" oder leer. */
+    String liveUeberzahl = "";
+    /** Restsekunden der Überzahl, -1 wenn unbekannt. */
+    int liveUeberzahlSekunden = -1;
 
     /* Nächste Partie */
     boolean hatSpiel;
@@ -195,6 +199,8 @@ final class Stand {
                 s.hatSchuesse = !l.isNull("schuesseHeim") && !l.isNull("schuesseGast");
                 s.liveSchuesseHeim = l.optInt("schuesseHeim", 0);
                 s.liveSchuesseGast = l.optInt("schuesseGast", 0);
+                s.liveUeberzahl = l.optString("ueberzahl", "");
+                s.liveUeberzahlSekunden = l.isNull("ueberzahlSekunden") ? -1 : l.optInt("ueberzahlSekunden", -1);
             }
 
             JSONObject n = o.optJSONObject("naechstes");

@@ -148,6 +148,23 @@ public class SpielWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.w_sl_drittel, drittelText(c, s.liveDrittel));
 
         /*
+         * Überzahl: „PP SBR", solange eine Strafe läuft — Tim: „im live widget
+         * live mit reinschreiben ... ob einer grad powerplay hat". Die
+         * Restzeit steht nicht dabei; dafür ist die Zeile zu schmal, die Uhr
+         * des Drittels sitzt daneben.
+         */
+        if (!s.liveUeberzahl.isEmpty()) {
+            String kurz = "heim".equals(s.liveUeberzahl) ? s.liveHeim : s.liveGast;
+            if (kurz.isEmpty()) {
+                kurz = "heim".equals(s.liveUeberzahl) ? heimName : gastName;
+            }
+            v.setViewVisibility(R.id.w_sl_pp, android.view.View.VISIBLE);
+            v.setTextViewText(R.id.w_sl_pp, c.getString(R.string.widget_pp, kurz));
+        } else {
+            v.setViewVisibility(R.id.w_sl_pp, android.view.View.GONE);
+        }
+
+        /*
          * Restzeit im Drittel: Dauer minus verstrichene Zeit, abzüglich der
          * Zeit, die seit dem Abruf vergangen ist. Damit stimmt die Uhr auch
          * dann, wenn der Serverwert 20 s alt ist.

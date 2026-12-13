@@ -266,6 +266,9 @@ export async function statusAntwort(
           abgerufen: detail?.abgerufen ?? null,
           schuesseHeim: detail?.schuesseHeim ?? null,
           schuesseGast: detail?.schuesseGast ?? null,
+          /* Wer gerade in Überzahl spielt („heim"/„gast") und wie lange noch. */
+          ueberzahl: detail?.ueberzahl ?? null,
+          ueberzahlSekunden: detail?.ueberzahlSekunden ?? null,
           beginn: beginnAus(laufend.datum, laufend.zeit)?.toISOString() ?? null,
           spieltag: laufend.spieltag,
           zuhause: laufend.heim.name.toLowerCase().includes(verein.toLowerCase()),
@@ -310,8 +313,14 @@ export async function statusAntwort(
         kurz: z.kurz,
         spiele: z.spiele,
         punkte: livePunkte,
-        /* Zuwachs durch die laufende Partie: +3 bei Führung, sonst 0. */
-        zuwachs: livePunkte - z.punkte,
+        /*
+         * Punkte der heutigen Partie: bei laufender Partie +3 bei Führung,
+         * nach dem Abpfiff die tatsächlich geholten — Tim will in der Tabelle
+         * „den ganzen Spieltag lang" sehen, wer wie viele Punkte bekommen hat.
+         * `livePunkte - z.punkte` wäre nach dem Abpfiff 0, weil die
+         * Basistabelle das Ergebnis längst selbst zählt.
+         */
+        zuwachs: info?.punkteHeute ?? 0,
         /*
          * Spielt der Verein am heutigen Spieltag? Das Widget hält die
          * Zuwachs-Spalte in jeder Zeile frei, damit Spiele und Punkte nicht

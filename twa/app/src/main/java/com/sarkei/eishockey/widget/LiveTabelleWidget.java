@@ -8,10 +8,7 @@ import android.widget.RemoteViews;
 
 import com.sarkei.eishockey.R;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.Locale;
-import java.util.TimeZone;
 
 /**
  * Großes Tabellen-Widget: die ganze Liga auf einem Blick.
@@ -26,7 +23,7 @@ import java.util.TimeZone;
  */
 public class LiveTabelleWidget extends AppWidgetProvider {
 
-    /** Mehr Zeilen passen auf keinen Homescreen; der Fuß nennt den Rest. */
+    /** Mehr Zeilen passen auf keinen Homescreen; die Kopfzeile nennt den Rest. */
     static final int MAX_ZEILEN = 16;
 
     /** Lage aus `/api/widget/status` — bestimmt die Farbe der Live-Marke. */
@@ -62,7 +59,6 @@ public class LiveTabelleWidget extends AppWidgetProvider {
                     R.id.w_lt_leer,
                     c.getString(
                             s.verbunden ? R.string.widget_keine_tabelle : R.string.widget_lt_nicht_gekoppelt));
-            v.setTextViewText(R.id.w_lt_fuss, "");
             return v;
         }
 
@@ -81,7 +77,7 @@ public class LiveTabelleWidget extends AppWidgetProvider {
         }
         /* Zwei Zeilen je Partie — gerundet, falls ein Verein nicht in der Tabelle steht. */
         int partien = Math.max(1, beteiligt / 2);
-        v.setTextViewText(R.id.w_lt_meta, s.ligaLive ? c.getString(R.string.widget_lt_meta_live, partien) : "");
+        v.setTextViewText(R.id.w_lt_meta, metaText(c, s, partien));
 
         /*
          * Live-Spalten nur am Spieltag: ab einer Stunde vor dem ersten
@@ -95,22 +91,26 @@ public class LiveTabelleWidget extends AppWidgetProvider {
             v.addView(R.id.w_lt_zeilen, zeile(c, s.zeilen.get(i), s.ligaFenster));
         }
 
-        /*
-         * Am Spieltag zeigt der Fuß Sekunden: so ist mit einem Blick zu sehen,
-         * dass der Stand wirklich nachgeführt wird und nicht von vor zehn
-         * Minuten steht. Bei gekürzter NHL-Tabelle bleibt es bei Minuten —
-         * dort ist die Zeile schon voll.
-         */
-        boolean mitSekunden = s.ligaFenster && s.zeilen.size() <= MAX_ZEILEN;
-        String zeit = zeitText(s.standMillis, mitSekunden);
-        if (s.zeilen.size() > MAX_ZEILEN) {
-            v.setTextViewText(
-                    R.id.w_lt_fuss,
-                    c.getString(R.string.widget_lt_fuss_gekuerzt, zeit, MAX_ZEILEN, s.zeilen.size()));
-        } else {
-            v.setTextViewText(R.id.w_lt_fuss, c.getString(R.string.widget_lt_fuss, zeit));
-        }
         return v;
+    }
+
+    /**
+     * Kopfzeile rechts: „2 live", bei gekürzter Tabelle zusätzlich „2 live · 16/32".
+     *
+     * Der Hinweis stand bis 2.13.4 in der Fußzeile — die kostete 17 dp und hat
+     * die letzte Tabellenzeile abgeschnitten. Tim wollte den Fuß weg, die
+     * Auskunft „nicht alle Vereine" bleibt so trotzdem erhalten.
+     */
+    private static String metaText(Context c, Stand s, int partien) {
+        boolean gekuerzt = s.zeilen.size() > MAX_ZEILEN;
+        if (s.ligaLive) {
+            return gekuerzt
+                    ? c.getString(R.string.widget_lt_meta_live_gekuerzt, partien, MAX_ZEILEN, s.zeilen.size())
+                    : c.getString(R.string.widget_lt_meta_live, partien);
+        }
+        return gekuerzt
+                ? c.getString(R.string.widget_lt_meta_gekuerzt, MAX_ZEILEN, s.zeilen.size())
+                : "";
     }
 
     private static RemoteViews zeile(Context c, Stand.Zeile z, boolean fenster) {
@@ -214,14 +214,5 @@ public class LiveTabelleWidget extends AppWidgetProvider {
             r.setInt(R.id.w_z_rang, "setTextColor", c.getColor(tinte));
         }
         return r;
-    }
-
-    private static String zeitText(long millis, boolean mitSekunden) {
-        if (millis <= 0) {
-            return "–";
-        }
-        SimpleDateFormat f = new SimpleDateFormat(mitSekunden ? "HH:mm:ss" : "HH:mm", Locale.GERMANY);
-        f.setTimeZone(TimeZone.getTimeZone("Europe/Berlin"));
-        return f.format(new Date(millis));
     }
 }

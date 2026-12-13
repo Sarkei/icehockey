@@ -4,6 +4,29 @@ export type Liga = 'del2' | 'del' | 'nhl';
 
 export type Team = { name: string; kurz: string; logo?: string };
 
+/**
+ * Die Partien eines Spieltags, wie sie die Tabelle mitliefert — für den Block
+ * „Spieltag" unter der Live-Tabelle. Tim: an Spieltagen soll man in der Tabelle
+ * alle Spiele des Tages sehen, nicht nur die eigenen Zeilen.
+ */
+export type SpieltagBlock = {
+  nummer: number | null;
+  spiele: Array<{
+    id: string;
+    zeit: string | null;
+    heim: string;
+    gast: string;
+    heimKurz: string;
+    gastKurz: string;
+    heimLogo: string | null;
+    gastLogo: string | null;
+    heimTore: number | null;
+    gastTore: number | null;
+    live: boolean;
+    beendet: boolean;
+  }>;
+};
+
 export type TabellenZeile = {
   rang: number;
   team: string;
@@ -36,6 +59,19 @@ export type TabellenZeile = {
   anpfiff?: string | null;
   /** Saisonzone (nur DEL2) — kommt aus derselben Regel wie das Widget. */
   zone?: 'heimrecht' | 'playoffs' | 'pre' | 'playdown' | null;
+  /**
+   * Punkte der heutigen Partie — auch nach dem Abpfiff. `zuwachs` ist die
+   * Verschiebung gegenüber der Basistabelle und nach dem Spiel wieder 0.
+   */
+  punkteHeute?: number;
+  /** Ergebnis der heutigen Partie aus Sicht des Vereins („3:2"), leer wenn spielfrei. */
+  ergebnis?: string;
+  /** S / N / U der heutigen Partie — leer, solange sie läuft. */
+  zeichen?: 'S' | 'N' | 'U' | '';
+  /** Heutige Partie ist beendet. */
+  beendet?: boolean;
+  /** Platzänderung gegenüber dem Stand vor dem Spieltag (+ aufgestiegen). */
+  plaetze?: number;
 };
 
 export type Spiel = {
@@ -67,6 +103,14 @@ export type LiveStand = {
   dauerSekunden: number | null;
   schuesseHeim: number | null;
   schuesseGast: number | null;
+  /**
+   * Wer gerade in Überzahl spielt („heim"/„gast"), solange eine Strafe läuft —
+   * aus dem Spielverlauf der Spielseite. `null` heißt: 4 gegen 4, Pause oder
+   * die Quelle liefert die Strafen nicht (NHL).
+   */
+  ueberzahl: 'heim' | 'gast' | null;
+  /** Restsekunden der laufenden Überzahl. */
+  ueberzahlSekunden: number | null;
   abgerufen: string;
 };
 
@@ -359,6 +403,8 @@ export const api = {
       liveBerechnet: boolean;
       ligaLive?: boolean;
       ligaFenster?: boolean;
+      /** Partien des heutigen Spieltags — nur im Spieltag-Fenster gefüllt. */
+      spieltag?: SpieltagBlock | null;
     }>(`/api/${liga}/tabelle${live ? '?live=1' : ''}`),
   spiele: (liga: Liga, nurLive = false, verein?: string, seit?: number) => {
     const p = new URLSearchParams();

@@ -4,6 +4,41 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.13.5] — 13.12.2026
+
+### Geändert
+- **Live-Ansicht der Spiele zeigt den ganzen Spieltag.** Statt nur der laufenden Partien steht dort
+  eine Tageskarte mit allen Spielen von heute — beendete mit Ergebnis, laufende mit Stand und
+  „live", kommende mit Anpfiffzeit. Läuft heute nichts, bleibt es beim nächsten Anpfiff mit
+  Countdown.
+- **Tabelle bleibt den ganzen Spieltag stehen.** Das Spieltag-Fenster endete bisher mit dem letzten
+  Abpfiff; danach sprang die Tabelle auf den Stand von vor dem Tag zurück. Jetzt bleibt sie bis
+  Mitternacht offen. Zusätzlich zieht der Server die Basistabelle an Spieltagen alle zwei Minuten
+  nach (vorher zehn).
+- **Ergebnis und Punkte in der Tabellenzeile.** Jeder Verein trägt an seinem Spieltag unter dem
+  Namen sein Ergebnis („5:1 S") und in der Spalte `+` die Punkte, die die Partie gebracht hat —
+  auch nach dem Abpfiff. Vorher war die Spalte nach dem Spiel leer, weil die Differenz zur
+  Basistabelle dann 0 ist (`punkteHeute` neu in der Antwort).
+- **Pfeile für die Platzänderung.** Vor der Rangzahl steht am Spieltag ▲ oder ▼ gegenüber dem
+  Stand vor dem Spieltag. Der Ausgangspunkt wird aus der Basistabelle rekonstruiert (heutige
+  beendete Partien abgezogen, sofern die Quelle sie schon zählt); hinkt sie hinterher, zeigt der
+  Verein keinen Pfeil statt eines falschen.
+- **Block „Spieltag" unter der Live-Tabelle** mit allen Partien des Tages, eigener Verein
+  hinterlegt — dieselben Zeilen wie im Spielplan.
+
+### Behoben
+- **Tabellen-Widget: keine Fußzeile mehr.** Die Zeile „Stand 21:45:37" kostete 17 dp und hat die
+  letzte Tabellenzeile abgeschnitten. Der Hinweis auf eine gekürzte Tabelle steht jetzt in der
+  Kopfzeile („2 live · 16/32").
+- **Startseite: Hinweis „Stand alle 15 Sekunden" entfernt.**
+
+### Neu
+- **Überzahl live.** `server/livestand.ts` liest die Strafen aus dem Spielverlauf der Spielseite und
+  rechnet, wer gerade in Überzahl spielt und wie lange noch. Die Startseite und die Spielseite
+  zeigen „Überzahl ECN · 01:33", das Live-Widget ein `PP`-Abzeichen mit Vereinskuerzel. 2- und
+  5-Minuten-Strafen zählen, Disziplinar- und Spieldauerstrafen nicht; in der Drittelpause
+  verschwindet die Anzeige.
+
 ## [2.13.4] — 13.12.2026
 
 ### Geändert

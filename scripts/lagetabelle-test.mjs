@@ -94,7 +94,12 @@ const frueh = spiel('AAA', 'BBB', null, null, false, false, tag, '21:30');
 pruefe('90 min vor Anpfiff: Fenster noch zu', spieltagFenster([frueh], jetzt, false) === false);
 
 const fertig = spiel('AAA', 'BBB', 3, 2, false, true, tag, '19:30');
-pruefe('Spieltag vorbei: Fenster zu', spieltagFenster([fertig], jetzt, false) === false);
+/*
+ * Tim: „bei der tabelle danach noch in ruhe den ganzen spieltag lang sehen kann
+ * wie jeder gespielt hat". Vorher schloss das Fenster mit dem letzten Abpfiff —
+ * die Ergebnisse des Abends waren damit sofort weg.
+ */
+pruefe('nach dem Abpfiff: Fenster bleibt bis Mitternacht offen', spieltagFenster([fertig], jetzt, false) === true);
 
 const morgen = spiel('AAA', 'BBB', null, null, false, false, '2026-12-12', '19:30');
 pruefe('nur morgen ein Spiel: Fenster zu', spieltagFenster([morgen], jetzt, false) === false);
@@ -135,6 +140,94 @@ pruefe('Marke: nach dem Abpfiff wieder keine Marke', vorbei.felder.get('BBB').ma
 
 const gestern = marke('2026-12-10', '19:30', false, true);
 pruefe('Marke: Partie von gestern zählt nicht als heute', gestern.felder.get('AAA').spieltHeute === false);
+
+/* ------------------------------------------- Spieltag: Ergebnis und Punkte */
+
+/*
+ * Ein beendeter Spieltag in der Tabelle: die Basistabelle hat das Ergebnis
+ * schon eingerechnet, die Zeile trägt trotzdem Ergebnis, Zeichen und Punkte.
+ * `zuwachs` ist dagegen 0 — deshalb liest die App `punkteHeute`.
+ */
+const mitErgebnis = (punkteAAA, punkteBBB, spieleAAA, spieleBBB) => [
+  { ...zeile('AAA', 'Erster Verein AAA', punkteAAA, 8), spiele: spieleAAA },
+  { ...zeile('BBB', 'Zweiter Verein BBB', punkteBBB, 4), spiele: spieleBBB },
+  zeile('CCC', 'Dritter Verein CCC', 14, 1),
+  zeile('DDD', 'Vierter Verein DDD', 11, -5),
+];
+
+/* Vor dem Spieltag: AAA 20 (diff 8), BBB 20 (diff 4) → AAA 1., BBB 2. */
+const beendet = tabelleMitLage(
+  mitErgebnis(20, 23, 10, 10),
+  [spiel('AAA', 'BBB', 2, 3, false, true, tag, '19:30')],
+  jetzt,
+);
+pruefe(
+  'Spieltag: Sieger bekommt drei Punkte',
+  beendet.felder.get('BBB').punkteHeute === 3,
+  `${beendet.felder.get('BBB').punkteHeute}`,
+);
+pruefe('Spieltag: Verlierer bekommt keinen Punkt', beendet.felder.get('AAA').punkteHeute === 0);
+pruefe(
+  'Spieltag: Ergebnis aus Sicht des Vereins',
+  beendet.felder.get('AAA').ergebnis === '2:3' && beendet.felder.get('BBB').ergebnis === '3:2',
+);
+pruefe(
+  'Spieltag: Zeichen S/N nach Abpfiff',
+  beendet.felder.get('BBB').zeichen === 'S' && beendet.felder.get('AAA').zeichen === 'N',
+);
+pruefe(
+  'Spieltag: Pfeil nach oben für den Sieger, nach unten für den Verlierer',
+  beendet.felder.get('BBB').plaetze === 1 && beendet.felder.get('AAA').plaetze === -1,
+  `${beendet.felder.get('BBB').plaetze} / ${beendet.felder.get('AAA').plaetze}`,
+);
+pruefe(
+  'Spieltag: spielfreier Verein ohne Ergebnis und ohne Pfeil',
+  beendet.felder.get('CCC').plaetze === 0 &&
+    beendet.felder.get('CCC').ergebnis === '' &&
+    beendet.felder.get('CCC').spieltHeute === false,
+);
+
+/*
+ * Hinkt die Basistabelle eine Partie hinterher (`z.spiele` zählt weniger, als
+ * der Plan beendet kennt), wird nichts abgezogen: sie ist dann selbst der Stand
+ * von vor dem Spieltag, und ein Abzug würde doppelt rechnen.
+ */
+const hinkt = tabelleMitLage(
+  mitErgebnis(20, 20, 9, 9),
+  [spiel('AAA', 'BBB', 2, 3, false, true, tag, '19:30')],
+  jetzt,
+);
+pruefe(
+  'Spieltag: hinkende Basistabelle ergibt keinen falschen Pfeil',
+  hinkt.felder.get('AAA').plaetze === 0 && hinkt.felder.get('BBB').plaetze === 0,
+);
+
+/* Verlängerung: drei Drittel ergeben 3:3, Endstand 4:3 → Sieg nach Verlängerung. */
+const verlaengert = spiel('AAA', 'BBB', 4, 3, false, true, tag, '19:30');
+verlaengert.drittel = [
+  { heim: 1, gast: 1 },
+  { heim: 1, gast: 2 },
+  { heim: 1, gast: 0 },
+];
+const nachOt = tabelleMitLage(mitErgebnis(20, 21, 10, 10), [verlaengert], jetzt);
+pruefe(
+  'Spieltag: Sieg nach Verlängerung bringt zwei Punkte',
+  nachOt.felder.get('AAA').punkteHeute === 2,
+  `${nachOt.felder.get('AAA').punkteHeute}`,
+);
+pruefe('Spieltag: Niederlage nach Verlängerung bringt einen Punkt', nachOt.felder.get('BBB').punkteHeute === 1);
+
+/* Laufende Partie: der Stand steht als Ergebnis, aber noch ohne Zeichen. */
+const laeuftJetzt = tabelleMitLage(
+  mitErgebnis(20, 20, 10, 10),
+  [spiel('AAA', 'BBB', 2, 1, true, false, tag, '19:30')],
+  jetzt,
+);
+pruefe(
+  'Spieltag: laufende Partie zeigt Stand ohne S/N',
+  laeuftJetzt.felder.get('AAA').ergebnis === '2:1' && laeuftJetzt.felder.get('AAA').zeichen === '',
+);
+pruefe('Spieltag: führendes Team hat drei Punkte gut', laeuftJetzt.felder.get('AAA').punkteHeute === 3);
 
 /* ------------------------------------------------------------------- Zonen */
 

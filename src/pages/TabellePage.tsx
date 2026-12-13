@@ -28,8 +28,8 @@
 
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, Radio, Table2 } from 'lucide-react';
-import { api, LIGA_LABEL, type Konto, type TabellenZeile } from '../lib/api';
+import { ChevronDown, ChevronRight, Radio, Table2 } from 'lucide-react';
+import { api, LIGA_LABEL, type Konto, type SpieltagBlock, type TabellenZeile } from '../lib/api';
 
 type Zone = NonNullable<TabellenZeile['zone']>;
 
@@ -58,6 +58,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
   const [fehler, setFehler] = useState<string | null>(null);
   const [stand, setStand] = useState(0);
   const [berechnet, setBerechnet] = useState(0);
+  const [spieltag, setSpieltag] = useState<SpieltagBlock | null>(null);
   const [neu, setNeu] = useState(0);
   const [offen, setOffen] = useState<Set<string>>(new Set());
 
@@ -83,6 +84,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
         setStand(r.stand ?? 0);
         setBerechnet(r.berechnet ?? r.stand ?? 0);
         setFenster(Boolean(r.ligaFenster));
+        setSpieltag(r.spieltag ?? null);
         setFehler(null);
         return Boolean(r.ligaLive || r.ligaFenster);
       } catch (e: unknown) {
@@ -173,7 +175,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
         <h1 className="app-title">Tabelle</h1>
         <p className="app-lede">
           {live
-            ? 'Laufende Spiele sind eingerechnet — Sieg zählt drei Punkte.'
+            ? 'Der ganze Spieltag gerechnet — laufende Partien zählen mit, beendete stehen in der Zeile.'
             : 'Tippe auf einen Verein für Form, Tore und Tordifferenz.'}
         </p>
       </header>
@@ -239,7 +241,7 @@ export default function TabellePage({ konto }: { konto: Konto }) {
             <span role="columnheader" title="Spiele">Sp</span>
             <span role="columnheader" title="Punkte">P</span>
             {mitLiveSpalten && (
-              <span role="columnheader" title="Punkte aus der laufenden Partie">
+              <span role="columnheader" title="Punkte aus der heutigen Partie">
                 +
               </span>
             )}
@@ -258,10 +260,20 @@ export default function TabellePage({ konto }: { konto: Konto }) {
               z.kurz && z.team.endsWith(z.kurz)
                 ? z.team.slice(0, -z.kurz.length).trim()
                 : z.team;
-            const zuwachs = z.zuwachs ?? 0;
             const marke = mitLiveSpalten ? z.marke ?? 'keine' : 'keine';
+            /*
+             * Am Spieltag zählt der Punktestand der heutigen Partie, nicht der
+             * Unterschied zur Basistabelle: nach dem Abpfiff hat die Quelle das
+             * Ergebnis längst eingerechnet, `zuwachs` wäre dann 0 — und die
+             * Spalte leer, obwohl der Verein gerade drei Punkte geholt hat.
+             */
+            const punkteHeute = z.punkteHeute ?? 0;
             const zuKlasse =
-              zuwachs > 0 ? ' is-plus' : z.live && z.lage === 'zurueck' ? ' is-minus' : '';
+              punkteHeute > 0 ? ' is-plus' : z.beendet && z.zeichen === 'N' ? ' is-minus' : '';
+            /* Pfeil: Plätze gegenüber dem Stand vor dem Spieltag. */
+            const bewegung = mitLiveSpalten ? z.plaetze ?? 0 : 0;
+            const bewegungKlasse =
+              bewegung > 0 ? ' is-hoch' : bewegung < 0 ? ' is-runter' : '';
 
             return (
               <Fragment key={key}>
@@ -271,9 +283,13 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                   tabIndex={0}
                   aria-expanded={istOffen}
                   aria-label={`${z.team}, Platz ${rang}, ${punkte} Punkte${
-                    marke === 'keine'
-                      ? ''
-                      : `, ${zuwachs > 0 ? '+' : ''}${zuwachs} aus der Partie`
+                    bewegung !== 0
+                      ? `, ${Math.abs(bewegung)} ${bewegung > 0 ? 'Plätze gutgemacht' : 'Plätze verloren'}`
+                      : ''
+                  }${z.ergebnis ? `, heute ${z.ergebnis}` : ''}${
+                    z.spieltHeute && (z.live || z.beendet)
+                      ? `, ${punkteHeute} Punkte aus der Partie`
+                      : ''
                   } — Details ${istOffen ? 'schließen' : 'öffnen'}`}
                   onClick={() => umschalten(key)}
                   onKeyDown={(e) => {
@@ -284,6 +300,19 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                   }}
                 >
                   <span className="tabelle__rang">
+                    {bewegung !== 0 && (
+                      <span
+                        className={`tabelle__bewegung${bewegungKlasse}`}
+                        aria-hidden="true"
+                        title={
+                          bewegung > 0
+                            ? `${bewegung} ${bewegung === 1 ? 'Platz' : 'Plätze'} gutgemacht`
+                            : `${Math.abs(bewegung)} ${bewegung === -1 ? 'Platz' : 'Plätze'} verloren`
+                        }
+                      >
+                        {bewegung > 0 ? '▲' : '▼'}
+                      </span>
+                    )}
                     {zone ? (
                       <span className={`rang-chip rang-chip--${zone}`}>{rang}</span>
                     ) : (
@@ -318,13 +347,34 @@ export default function TabellePage({ konto }: { konto: Konto }) {
                           {z.anpfiff ? `Anpfiff ${z.anpfiff}` : 'Heute'}
                         </span>
                       )}
+                      {/*
+                       * Ergebnis der heutigen Partie, auch nach dem Abpfiff.
+                       * Tim: „das man immer sieht welches team hat wie gespielt".
+                       */}
+                      {marke !== 'live' && z.beendet && z.ergebnis && (
+                        <span
+                          className={`tabelle__live${
+                            z.zeichen === 'S'
+                              ? ' is-sieg'
+                              : z.zeichen === 'N'
+                                ? ' is-niederlage'
+                                : ' is-unentschieden'
+                          }`}
+                        >
+                          {z.ergebnis}{z.zeichen ? ` ${z.zeichen}` : ''}
+                        </span>
+                      )}
                     </span>
                   </span>
                   <span className="tabelle__sp">{z.spiele}</span>
                   <span className="tabelle__p">{punkte}</span>
                   {mitLiveSpalten && (
                     <span className={`tabelle__zu${zuKlasse}`}>
-                      {marke === 'keine' ? '' : zuwachs > 0 ? `+${zuwachs}` : zuwachs}
+                      {!z.spieltHeute || (!z.live && !z.beendet)
+                        ? ''
+                        : punkteHeute > 0
+                          ? `+${punkteHeute}`
+                          : '0'}
                     </span>
                   )}
                   <ChevronDown
@@ -374,6 +424,57 @@ export default function TabellePage({ konto }: { konto: Konto }) {
             );
           })}
         </div>
+      )}
+
+      {/*
+       * Alle Partien des Tages unter der Tabelle. Tim: „bei der tabelle an
+       * Spieltagen immer alle spiele da drin stehen lassen ... das man quasi in
+       * der tabelle und bei den spielen am ende vom spiel immer alle spiele
+       * verfolgen kann". Die Zeilen sind dieselben wie im Spielplan.
+       */}
+      {live && spieltag && spieltag.spiele.length > 0 && (
+        <section className="app-section">
+          <div className="app-section__head">
+            <h2 className="app-section__title">Spieltag</h2>
+            <span className="app-section__note">
+              {spieltag.nummer != null ? `${spieltag.nummer}. Spieltag` : 'Heute'}
+            </span>
+          </div>
+          <div className="app-card" style={{ padding: 0, overflow: 'hidden' }}>
+            {spieltag.spiele.map((s) => {
+              const heimSiegt = s.heimTore != null && s.gastTore != null && s.heimTore > s.gastTore;
+              const gastSiegt = s.heimTore != null && s.gastTore != null && s.gastTore > s.heimTore;
+              const beteiligt =
+                s.heim.toLowerCase().includes(eigener) || s.gast.toLowerCase().includes(eigener);
+              return (
+                <Link
+                  key={s.id}
+                  to={`/spiel/${s.id}?heim=${encodeURIComponent(s.heim)}&gast=${encodeURIComponent(s.gast)}`}
+                  className={`partie${beteiligt ? ' partie--eigen' : ''}`}
+                >
+                  <span className={`partie__zeit${s.live ? ' is-live' : ''}`}>
+                    {s.live ? 'live' : s.beendet ? 'Ende' : s.zeit ?? '–'}
+                  </span>
+                  <span className="partie__teams">
+                    <span className={`partie__team${heimSiegt ? ' partie__team--sieger' : gastSiegt ? ' partie__team--verlierer' : ''}`}>
+                      {s.heimLogo && <img src={s.heimLogo} alt="" className="partie__wappen" loading="lazy" />}
+                      <span className="partie__name">{s.heim}</span>
+                      {s.heimTore != null && <span className="partie__tore">{s.heimTore}</span>}
+                    </span>
+                    <span className={`partie__team${gastSiegt ? ' partie__team--sieger' : heimSiegt ? ' partie__team--verlierer' : ''}`}>
+                      {s.gastLogo && <img src={s.gastLogo} alt="" className="partie__wappen" loading="lazy" />}
+                      <span className="partie__name">{s.gast}</span>
+                      {s.gastTore != null && <span className="partie__tore">{s.gastTore}</span>}
+                    </span>
+                  </span>
+                  <span className="partie__marke">
+                    {s.live ? <span className="punkt" aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {mitZonen && !laedt && !fehler && (

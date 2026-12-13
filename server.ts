@@ -38,7 +38,7 @@ import { kalenderRouter } from './server/kalender-route';
 import { widgetRouter, initWidgets } from './server/widget-route';
 import { ladeLiveStand } from './server/livestand';
 import { minutenBisAnpfiff } from './server/zeit';
-import { tabelleMitLage, zoneFuer } from './server/lagetabelle';
+import { berlinerTag, tabelleMitLage, zoneFuer } from './server/lagetabelle';
 import { setzeArchivPool, initKalenderArchiv, archiviereSpiele } from './server/kalender-archiv';
 
 /** Versand an ein Konto in der Form, die `benachrichtige` erwartet. */
@@ -562,10 +562,52 @@ app.get('/api/:liga/tabelle', (req, res) => {
       marke,
       spieltHeute: feld?.spieltHeute ?? false,
       anpfiff: feld?.anpfiff ?? null,
+      /*
+       * Spieltag in der Zeile: Ergebnis und Punkte der heutigen Partie (auch
+       * nach dem Abpfiff) und die Platzänderung gegenüber dem Stand vor dem
+       * Spieltag. Tim: „das man immer sieht welches team hat wie gespielt und
+       * welches team hat wie viele punkte bekommen".
+       */
+      punkteHeute: feld?.punkteHeute ?? 0,
+      ergebnis: feld?.ergebnis ?? '',
+      zeichen: feld?.zeichen ?? '',
+      beendet: feld?.beendet ?? false,
+      plaetze: feld?.plaetze ?? 0,
       /* Saisonzone der DEL2 — dieselbe Regel wie im Widget (`lagetabelle.ts`). */
       zone: zoneFuer(liveRang || z.rang, quelle.length, liga),
     };
   });
+
+  /*
+   * Die Partien des Spieltags selbst — Tim will in der Tabelle „alle Spiele des
+   * Tages" sehen, nicht nur die Zeilen der Vereine. Geliefert wird nur, was am
+   * selben Tag stattfindet; sonst bleibt das Feld leer und die App zeigt nichts.
+   */
+  const heute = berlinerTag(jetzt);
+  const desTages = lage.ligaFenster
+    ? c.spiele
+        .filter((s) => String(s.datum ?? '').slice(0, 10) === heute)
+        .sort((a, b) => String(a.zeit ?? '').localeCompare(String(b.zeit ?? '')))
+    : [];
+  const spieltag = desTages.length
+    ? {
+        nummer: desTages.map((s) => s.spieltag).find((n) => n != null) ?? null,
+        spiele: desTages.map((s) => ({
+          id: s.id,
+          zeit: s.zeit,
+          heim: s.heim.name,
+          gast: s.gast.name,
+          heimKurz: s.heim.kurz,
+          gastKurz: s.gast.kurz,
+          heimLogo: wappenUrl(s.heim.name),
+          gastLogo: wappenUrl(s.gast.name),
+          heimTore: s.heimTore,
+          gastTore: s.gastTore,
+          live: s.live,
+          beendet: s.beendet,
+        })),
+      }
+    : null;
 
   res.json({
     zeilen: mitWappen,
@@ -575,6 +617,7 @@ app.get('/api/:liga/tabelle', (req, res) => {
     liveBerechnet: live,
     ligaLive: lage.ligaLive,
     ligaFenster: lage.ligaFenster,
+    spieltag,
   });
 });
 
@@ -1014,6 +1057,23 @@ setInterval(() => {
     if (CACHE[l].spiele.some(spielLaeuftVielleicht)) void aktualisiere(l, 'spiele');
   }
 }, 15_000);
+
+/**
+ * Am Spieltag wandert die Basistabelle, sobald eine Partie abgepfiffen wird.
+ * Der Zehn-Minuten-Takt war dafür zu grob: der Abpfiff von 20:25 stand erst um
+ * 20:35 in der Tabelle. Solange an diesem Tag überhaupt gespielt wird, wird sie
+ * alle zwei Minuten nachgezogen — nur dann, sonst bliebe es beim ruhigen Takt.
+ */
+function spieltagAktiv(spiele: Spiel[]): boolean {
+  const heute = berlinerTag(Date.now());
+  return spiele.some((s) => String(s.datum ?? '').slice(0, 10) === heute);
+}
+
+setInterval(() => {
+  for (const l of ['del2', 'del', 'nhl'] as Liga[]) {
+    if (spieltagAktiv(CACHE[l].spiele)) void aktualisiere(l, 'tabelle');
+  }
+}, 2 * MINUTE);
 
 setInterval(() => {
   for (const l of ['del2', 'del', 'nhl'] as Liga[]) void aktualisiere(l, 'news');

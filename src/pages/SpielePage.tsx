@@ -2,8 +2,10 @@
  * Spiele: der Spielplan als Tageskarten.
  *
  * Drei Ansichten, wie man sie beim Zuschauen braucht:
- *   „Live"      — was gerade läuft, mit Stand; läuft nichts, steht dort der
- *                 nächste Anpfiff samt Countdown statt einer leeren Fläche
+ *   „Live"      — der ganze heutige Spieltag: was läuft mit Stand, was schon
+ *                 gespielt ist und was heute noch kommt; läuft heute nichts,
+ *                 steht dort der nächste Anpfiff samt Countdown statt einer
+ *                 leeren Fläche
  *   „Kommend"   — noch nicht gespielt, nächster Termin oben
  *   „Vergangen" — gespielt, neuestes oben
  *
@@ -152,6 +154,24 @@ export default function SpielePage({ konto }: { konto: Konto }) {
     [liveSpiele, bezug],
   );
 
+  /*
+   * Tim: „bei den Live spielen dann alle vom heutigen tag sieht" — die
+   * Live-Ansicht ist der komplette Spieltag, nicht nur die Partien, die gerade
+   * laufen. Beendete stehen mit Ergebnis darin, kommende mit Anpfiffzeit.
+   */
+  const heuteSpiele = useMemo(
+    () =>
+      spiele
+        .filter((s) => s.datum === heute && passt(s))
+        .sort((a, b) => String(a.zeit ?? '').localeCompare(String(b.zeit ?? ''))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [spiele, heute, bezug],
+  );
+  const spieltagHeute = useMemo(() => {
+    const tags = new Set(heuteSpiele.map((s) => s.spieltag).filter((t): t is number => t != null));
+    return tags.size === 1 ? [...tags][0] : null;
+  }, [heuteSpiele]);
+
   /* Ohne eigene Wahl startet die Seite dort, wo gerade etwas passiert. */
   const ansicht: Ansicht = gewaehlt ?? (live.length > 0 ? 'live' : 'kommend');
 
@@ -224,8 +244,10 @@ export default function SpielePage({ konto }: { konto: Konto }) {
     ? 'Spielplan wird geladen …'
     : ansicht === 'live'
       ? live.length > 0
-        ? `${live.length} ${live.length === 1 ? 'Partie läuft' : 'Partien laufen'} gerade`
-        : 'Gerade läuft kein Spiel'
+        ? `${live.length} von ${heuteSpiele.length} ${heuteSpiele.length === 1 ? 'Partie' : 'Partien'} laufen — der ganze Spieltag`
+        : heuteSpiele.length > 0
+          ? `Heute ${heuteSpiele.length} ${heuteSpiele.length === 1 ? 'Partie' : 'Partien'}, keine läuft gerade`
+          : 'Gerade läuft kein Spiel'
       : ansicht === 'kommend'
         ? `${kommend.length} ${kommend.length === 1 ? 'Partie steht' : 'Partien stehen'} noch aus`
         : `${vergangen.length} ${vergangen.length === 1 ? 'Partie gespielt' : 'Partien gespielt'}`;
@@ -329,9 +351,25 @@ export default function SpielePage({ konto }: { konto: Konto }) {
           </button>
         </div>
       ) : ansicht === 'live' ? (
-        live.length > 0 ? (
+        heuteSpiele.length > 0 ? (
           <div className="spiel-raster">
-            {live.map((s) => <LiveKarte key={s.id} s={s} />)}
+            <section className="tag-karte tag-karte--heute" data-tag={heute}>
+              <header className="tag-karte__kopf">
+                <span className="tag-karte__tag">Heute</span>
+                <span className="tag-karte__datum">
+                  {new Date(`${heute}T12:00:00`).toLocaleDateString('de-DE', {
+                    day: '2-digit',
+                    month: 'long',
+                  })}
+                </span>
+                {spieltagHeute != null && (
+                  <span className="tag-karte__spieltag">{spieltagHeute}. Spieltag</span>
+                )}
+              </header>
+              {heuteSpiele.map((s) => (
+                <Partie key={s.id} s={s} seite={seiteEigen(s)} markieren={!bezug} />
+              ))}
+            </section>
           </div>
         ) : (
           <section className="app-section">
@@ -456,44 +494,6 @@ function zielVon(s: Spiel): string {
 }
 
 /**
- * Eine laufende Partie als Karte: großes Duell, Stand in der Mitte, Drittel
- * darunter. Bewusst dieselbe Form wie „Läuft gerade" auf der Startseite.
- */
-function LiveKarte({ s }: { s: Spiel }) {
-  const drittel = s.drittel?.filter((d) => d.heim + d.gast > 0) ?? [];
-  return (
-    <Link to={zielVon(s)} className="app-card app-card--link live-karte">
-      <div className="live-karte__kopf">
-        <span className="punkt" aria-hidden="true" />
-        Läuft gerade
-        {s.zeit ? <span className="leise klein" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>seit {s.zeit} Uhr</span> : null}
-      </div>
-      <div className="duell">
-        <span className="duell__team">
-          {s.heim.logo && <img src={s.heim.logo} alt="" className="duell__wappen" />}
-          <span className="duell__name" style={{ color: 'var(--ink)' }}>{s.heim.name}</span>
-        </span>
-        <span className="duell__stand">
-          {s.heimTore ?? 0}:{s.gastTore ?? 0}
-        </span>
-        <span className="duell__team">
-          {s.gast.logo && <img src={s.gast.logo} alt="" className="duell__wappen" />}
-          <span className="duell__name" style={{ color: 'var(--ink)' }}>{s.gast.name}</span>
-        </span>
-      </div>
-      <div className="zeile zeile--zwischen" style={{ marginTop: 14 }}>
-        <span className="leise klein">
-          {drittel.length > 0
-            ? `Drittel: ${drittel.map((d) => `${d.heim}:${d.gast}`).join(' · ')}`
-            : s.datum ? formatTag(s.datum) : ''}
-        </span>
-        <span className="leise klein">Zum Spielbericht →</span>
-      </div>
-    </Link>
-  );
-}
-
-/**
  * Eine Partie als Zeile: Uhrzeit, beide Mannschaften untereinander, Tore rechts.
  *
  * Die Namen stehen ausgeschrieben und untereinander statt als Kürzel
@@ -515,7 +515,9 @@ function Partie({ s, seite, markieren }: { s: Spiel; seite: 'heim' | 'gast' | nu
 
   return (
     <Link to={zielVon(s)} className={`partie${seite && markieren ? ' partie--eigen' : ''}`}>
-      <span className="partie__zeit">{s.zeit ?? '–'}</span>
+      <span className={`partie__zeit${s.live ? ' is-live' : ''}`}>
+        {s.live ? 'live' : s.zeit ?? '–'}
+      </span>
 
       <span className="partie__teams">
         <span className={`partie__team${heimSiegt ? ' partie__team--sieger' : gastSiegt ? ' partie__team--verlierer' : ''}`}>
@@ -531,9 +533,13 @@ function Partie({ s, seite, markieren }: { s: Spiel; seite: 'heim' | 'gast' | nu
       </span>
 
       <span className="partie__marke">
-        {zeichen
-          ? <span className={`app-badge app-badge--${zeichen === 'S' ? 'ok' : zeichen === 'N' ? 'danger' : 'warn'}`}>{zeichen}</span>
-          : <ChevronRight size={15} aria-hidden="true" />}
+        {zeichen ? (
+          <span className={`app-badge app-badge--${zeichen === 'S' ? 'ok' : zeichen === 'N' ? 'danger' : 'warn'}`}>{zeichen}</span>
+        ) : s.live ? (
+          <span className="punkt" aria-hidden="true" />
+        ) : (
+          <ChevronRight size={15} aria-hidden="true" />
+        )}
       </span>
     </Link>
   );

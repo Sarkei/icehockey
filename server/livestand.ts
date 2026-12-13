@@ -30,9 +30,86 @@ export type LiveStand = {
   /** Torschüsse je Team, wenn die Quelle sie live liefert. */
   schuesseHeim: number | null;
   schuesseGast: number | null;
+  /**
+   * Wer gerade in Überzahl spielt — aus den Strafen des Spielverlaufs.
+   * `null` heißt: Gleichzahl, Drittelpause oder die Quelle liefert keine
+   * Strafen (NHL im Boxscore).
+   */
+  ueberzahl: 'heim' | 'gast' | null;
+  /** Restsekunden der kleinsten laufenden Strafe des Teams in Unterzahl. */
+  ueberzahlSekunden: number | null;
   /** Wann der Wert gelesen wurde — Grundlage für die mitlaufende Uhr im Widget. */
   abgerufen: string;
 };
+
+/** Eine Strafe aus dem Spielverlauf, mit Beginn auf der Gesamtspieluhr. */
+export type Strafe = { team: 'heim' | 'gast'; beginn: number; dauer: number };
+
+/** Gesamtspielzeit in Sekunden aus Drittel und verstrichener Drittelzeit. */
+export function gesamtSekunden(drittel: number, sekunden: number): number {
+  if (drittel >= 4) return 60 * 60 + sekunden;
+  return (drittel - 1) * 20 * 60 + sekunden;
+}
+
+/**
+ * Strafen aus dem Spielverlauf lesen.
+ *
+ * del-2.org schreibt jede Strafe als eigenen Block:
+ *   <article class="game-timeline-event game-timeline-event-home
+ *            game-timeline-event-penalty"> … <span class="game-timeline-type">STRAFE
+ *   … <span class="game-timeline-duration">2 Min</span>
+ *   … <time class="game-timeline-clock">23:23</time>
+ * Die Uhr im Block ist die **Gesamtspielzeit** (2. Drittel = 20:00–40:00), nicht
+ * die Zeit im Drittel. Deshalb wird sie hier nicht umgerechnet.
+ *
+ * Wer eine Überzahl hat, ergibt sich aus den laufenden Strafen: 10- und
+ * 20-Minuten-Strafen (Disziplinar, Spieldauer) ändern die Mannschaftsstärke
+ * nicht und werden deshalb nicht gezählt.
+ */
+export function strafenAusVerlauf(html: string): Strafe[] {
+  const liste: Strafe[] = [];
+  const bloecke = html.matchAll(
+    /<article class="game-timeline-event game-timeline-event-(home|away)[^"]*">([\s\S]*?)<\/article>/g,
+  );
+  for (const [, seite, block] of bloecke) {
+    if (!/game-timeline-type">\s*STRAFE/i.test(block)) continue;
+    const uhr = block.match(/game-timeline-clock">\s*(\d{1,3}):(\d{2})/i);
+    const minuten = block.match(/game-timeline-duration">\s*(\d{1,2})\s*Min/i);
+    if (!uhr || !minuten) continue;
+    const dauer = Number(minuten[1]) * 60;
+    /* Nur Strafen, die in Unterzahl spielen lassen (2 und 5 Minuten). */
+    if (dauer <= 0 || dauer > 5 * 60) continue;
+    liste.push({
+      team: seite === 'home' ? 'heim' : 'gast',
+      beginn: Number(uhr[1]) * 60 + Number(uhr[2]),
+      dauer,
+    });
+  }
+  return liste;
+}
+
+/**
+ * Wer ist in Überzahl — und wie lange noch?
+ *
+ * Verglichen wird die Anzahl laufender Strafen. 4 gegen 4 ist keine Überzahl,
+ * ebenso wenig die Drittelpause: dort steht die Uhr, und es spielt niemand.
+ */
+export function ueberzahlAus(
+  strafen: Strafe[],
+  drittel: number | null,
+  uhrSekunden: number | null,
+  pause: boolean,
+): { ueberzahl: 'heim' | 'gast' | null; sekunden: number | null } {
+  if (pause || drittel == null || uhrSekunden == null) return { ueberzahl: null, sekunden: null };
+  const jetzt = gesamtSekunden(drittel, uhrSekunden);
+  const laufend = strafen.filter((s) => s.beginn <= jetzt && jetzt < s.beginn + s.dauer);
+  const heim = laufend.filter((s) => s.team === 'heim');
+  const gast = laufend.filter((s) => s.team === 'gast');
+  if (heim.length === gast.length) return { ueberzahl: null, sekunden: null };
+  const unterzahl = heim.length > gast.length ? heim : gast;
+  const rest = Math.min(...unterzahl.map((s) => s.beginn + s.dauer - jetzt));
+  return { ueberzahl: heim.length > gast.length ? 'gast' : 'heim', sekunden: rest };
+}
 
 const NHL = 'https://api-web.nhle.com';
 
@@ -75,6 +152,17 @@ async function del2Stand(spiel: Spiel): Promise<LiveStand | null> {
       /<strong>(\d{1,3})<\/strong>\s*<span>\s*Sch(?:ü|ue)sse auf Tor\s*<\/span>\s*<strong>(\d{1,3})<\/strong>/i,
     ) ?? null;
 
+  /*
+   * Überzahl aus den Strafen des Verlaufs. Die Seite lädt sich selbst alle 30
+   * Sekunden neu, ein Cache von 20 s ist also frisch genug.
+   */
+  const ueberzahl = ueberzahlAus(
+    strafenAusVerlauf(html),
+    gelesen?.drittel ?? null,
+    gelesen?.sekunden ?? null,
+    gelesen?.pause ?? false,
+  );
+
   return {
     drittel: gelesen?.drittel ?? null,
     uhrSekunden: gelesen?.sekunden ?? null,
@@ -82,6 +170,8 @@ async function del2Stand(spiel: Spiel): Promise<LiveStand | null> {
     dauerSekunden: gelesen?.dauer ?? null,
     schuesseHeim: schuss ? Number(schuss[1]) : null,
     schuesseGast: schuss ? Number(schuss[2]) : null,
+    ueberzahl: ueberzahl.ueberzahl,
+    ueberzahlSekunden: ueberzahl.sekunden,
     abgerufen: new Date().toISOString(),
   };
 }
@@ -124,6 +214,10 @@ async function nhlStand(spiel: Spiel): Promise<LiveStand | null> {
     dauerSekunden: sekunden == null ? null : dauer,
     schuesseHeim: schuesse('homeTeam'),
     schuesseGast: schuesse('awayTeam'),
+    /* Der Boxscore der NHL führt Strafen je Spieler, aber nicht den Stand der
+       Mannschaftsstärke — hier bleibt es deshalb bei „unbekannt". */
+    ueberzahl: null,
+    ueberzahlSekunden: null,
     abgerufen: new Date().toISOString(),
   };
 }

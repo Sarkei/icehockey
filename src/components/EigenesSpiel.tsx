@@ -22,7 +22,7 @@ import { ArrowRight, CalendarDays, Radio, Timer } from 'lucide-react';
 import { Countdown } from './Countdown';
 import { api, type Liga, type LiveStand, type Spiel, type SpielDetail } from '../lib/api';
 import { beginnAus } from '../lib/zeit';
-import { spieluhrRest, spielzustand, uhrText } from '../lib/spielzustand';
+import { spieluhrRest, spielzustand, ueberzahlText, uhrText } from '../lib/spielzustand';
 
 type Spieler = { nummer: string; name: string; position: string };
 type Reihe = { label: string; spieler: Spieler[] };
@@ -178,6 +178,10 @@ export function EigenesSpiel({
     stand?.schuesseHeim != null && stand?.schuesseGast != null
       ? { heim: stand.schuesseHeim, gast: stand.schuesseGast }
       : null;
+  /* Tim: „live mit reinschreiben ... ob einer grad powerplay hat". */
+  const ueberzahl = live
+    ? ueberzahlText(stand, jetzt, spiel.heim.kurz || spiel.heim.name, spiel.gast.kurz || spiel.gast.name)
+    : null;
   const heimReihen = vorbericht ? reihenFuer(detail, spiel.heim.name) : [];
   const gastReihen = vorbericht ? reihenFuer(detail, spiel.gast.name) : [];
   const hatAufstellung = heimReihen.length > 0 || gastReihen.length > 0;
@@ -246,6 +250,12 @@ export function EigenesSpiel({
           </div>
         )}
 
+        {live && ueberzahl && (
+          <p className="spielkarte__drittel">
+            <span className="app-badge app-badge--warn">{ueberzahl}</span>
+          </p>
+        )}
+
         {live && spiel.drittel && spiel.drittel.length > 0 && (
           <p className="spielkarte__drittel">
             <span>Drittel</span>
@@ -283,9 +293,6 @@ export function EigenesSpiel({
         )}
 
         <div className="spielkarte__fuss">
-          {live && (
-            <span className="leise klein">Stand alle 15 Sekunden, Uhr läuft sekundengenau</span>
-          )}
           <Link to={ziel} className="spielkarte__mehr">
             Zum Spiel <ArrowRight size={15} aria-hidden="true" />
           </Link>

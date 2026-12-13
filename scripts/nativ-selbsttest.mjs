@@ -133,7 +133,7 @@ enthaelt(
   'addView(R.id.w_lt_zeilen',
   'MAX_ZEILEN',
   'w_z_live',
-  'widget_lt_fuss',
+  'widget_lt_meta_gekuerzt',
 );
 
 enthaelt(
@@ -175,14 +175,21 @@ enthaelt(
 );
 
 const grossLayout = lies(NATIV, 'res/layout/widget_live_tabelle.xml');
+/*
+ * Kein Fuß mehr: Tim wollte die Zeile „Stand …" weg, weil sie der letzten
+ * Tabellenzeile den Platz genommen hat. Geprüft wird deshalb, dass der
+ * Zeilenbehälter den Rest füllt und der Hinweis auf eine gekürzte Tabelle in
+ * der Kopfzeile steht.
+ */
 enthaelt(
-  'Layout: Kopf, Zuwachs-Spalte, Zeilenbehälter, Fuß',
+  'Layout: Kopf, Zuwachs-Spalte, Zeilenbehälter (ohne Fuß)',
   grossLayout,
   'w_lt_zeilen',
   'w_lt_leer',
-  'w_lt_fuss',
   'w_lt_kopf_zu',
+  'w_lt_meta',
 );
+if (grossLayout.includes('w_lt_fuss')) fehler.push('Layout: Fußzeile ist zurück');
 
 /*
  * Die Markierung der eigenen Zeile muss von Rand zu Rand laufen. Das geht nur,
@@ -298,11 +305,11 @@ enthaelt(
 );
 
 enthaelt(
-  'Widget: Fuß zeigt am Spieltag Sekunden',
-  gross,
-  'HH:mm:ss',
-  'mitSekunden',
+  'Widget: Überzahl im Live-Spiel',
+  lies(NATIV, 'res/layout/widget_spiel_live.xml'),
+  'w_sl_pp',
 );
+enthaelt('Widget: Überzahl-Text', widget, 'widget_pp', 'liveUeberzahl');
 
 enthaelt('Takt: Herzschlag und Liga-Anpfiff', plan, 'TAKT_HERZ', 'ligaAnpfiffMillis', 'ligaWidgetSteht');
 

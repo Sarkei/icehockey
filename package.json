@@ -1,18 +1,19 @@
 {
   "name": "icehockey",
   "private": true,
-  "version": "2.13.4",
+  "version": "2.13.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --outfile=server.js --packages=external",
     "start": "node server.js",
-    "test": "node scripts/design-selbsttest.mjs && node scripts/nativ-selbsttest.mjs && npm run test:zustand && npm run test:drittel && npm run test:lage && npm run test:kopf",
+    "test": "node scripts/design-selbsttest.mjs && node scripts/nativ-selbsttest.mjs && npm run test:zustand && npm run test:drittel && npm run test:lage && npm run test:kopf && npm run test:live",
     "test:kopf": "esbuild server/spieldetail.ts --bundle --platform=node --format=esm --outfile=tmp/spieldetail.mjs && node scripts/spielkopf-test.mjs",
     "test:zustand": "esbuild src/lib/spielzustand.ts --bundle --platform=node --format=esm --outfile=tmp/spielzustand.mjs && node scripts/spielzustand-test.mjs",
     "test:drittel": "esbuild server/drittel.ts --bundle --platform=node --format=esm --outfile=tmp/drittel.mjs && node scripts/drittel-test.mjs",
-    "test:lage": "esbuild server/lagetabelle.ts --bundle --platform=node --format=esm --outfile=tmp/lagetabelle.mjs && node scripts/lagetabelle-test.mjs"
+    "test:lage": "esbuild server/lagetabelle.ts --bundle --platform=node --format=esm --outfile=tmp/lagetabelle.mjs && node scripts/lagetabelle-test.mjs",
+    "test:live": "esbuild server/livestand.ts --bundle --platform=node --format=esm --outfile=tmp/livestand.mjs && node scripts/livestand-test.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

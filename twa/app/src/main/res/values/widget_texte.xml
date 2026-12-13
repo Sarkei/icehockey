@@ -32,6 +32,8 @@
     <string name="widget_nicht_gekoppelt_kurz">Nicht gekoppelt</string>
     <!-- Live-Ansicht des Spiel-Widgets -->
     <string name="widget_schuss">%1$d Schüsse</string>
+    <!-- Überzahl im Live-Widget: „PP SBR" (Powerplay des Vereins SBR) -->
+    <string name="widget_pp">PP %1$s</string>
 
     <!-- Großes Tabellen-Widget -->
     <string name="widget_lt_kicker">TABELLE · %1$s</string>
@@ -41,8 +43,11 @@
     <string name="widget_lt_spalte_sp">SP</string>
     <string name="widget_lt_spalte_p">P</string>
     <string name="widget_lt_spalte_zu">+</string>
-    <string name="widget_lt_fuss">Stand %1$s</string>
-    <string name="widget_lt_fuss_gekuerzt">Stand %1$s · Top %2$d von %3$d</string>
+    <!-- Kein Fuß mehr (2.13.5, Tim: „die unterste zeile wegnehmen mit dem stand
+         von: .... weil dadurch ist die letzte zeile bisschen abgeschnitten").
+         Der Hinweis auf eine gekürzte Tabelle steht jetzt in der Kopfzeile. -->
+    <string name="widget_lt_meta_gekuerzt">Top %1$d von %2$d</string>
+    <string name="widget_lt_meta_live_gekuerzt">%1$d live · %2$d/%3$d</string>
     <string name="widget_lt_nicht_gekoppelt">Tippen zum Verbinden</string>
     <string name="widget_live_kurz">LIVE</string>
     <string name="widget_live_stand">LIVE %1$s</string>

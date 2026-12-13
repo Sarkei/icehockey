@@ -94,6 +94,30 @@ export function uhrText(sekunden: number): string {
 }
 
 /**
+ * Zeile für eine laufende Überzahl: „Überzahl SBR · 01:12".
+ *
+ * Die Restzeit kommt aus dem Abruf und läuft hier selbst weiter — sonst stünde
+ * zwischen zwei Abrufen 15 Sekunden lang dieselbe Sekunde da. Ist die Strafe
+ * abgelaufen, verschwindet die Zeile von selbst; der nächste Abruf bestätigt es.
+ */
+export function ueberzahlText(
+  stand: { ueberzahl?: 'heim' | 'gast' | null; ueberzahlSekunden?: number | null; abgerufen?: string } | null,
+  jetzt: number,
+  heimKurz: string,
+  gastKurz: string,
+): string | null {
+  if (!stand?.ueberzahl) return null;
+  const team = stand.ueberzahl === 'heim' ? heimKurz : gastKurz;
+  let rest = stand.ueberzahlSekunden ?? null;
+  if (rest != null && stand.abgerufen) {
+    const ab = Date.parse(stand.abgerufen);
+    if (Number.isFinite(ab)) rest = Math.max(0, rest - Math.round((jetzt - ab) / 1000));
+  }
+  if (rest != null && rest <= 0) return null;
+  return rest != null ? `Überzahl ${team} · ${uhrText(rest)}` : `Überzahl ${team}`;
+}
+
+/**
  * Kopfzeile der laufenden Partie: „2. Drittel · 06:43".
  *
  * Der Text der Quelle („2. Drittel (32:12)") friert die Sekunde des Abrufs ein.
