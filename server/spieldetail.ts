@@ -79,6 +79,8 @@ export type SpielDetail = {
   /** Datum YYYY-MM-DD. */
   datum: string | null;
   zeit: string | null;
+  /** Statuszeile des Spielkopfs: „2. Drittel (30:57)", „Spiel beendet", „Noch nicht gestartet". */
+  status: string | null;
   heim: string;
   gast: string;
   heimKurz: string | null;
@@ -349,6 +351,57 @@ function teamStatsAus(text_: string): TeamStat[] {
 /* ---------------------------------------------------------------- Abruf */
 
 /**
+ * Spielkopf aus dem HTML lesen (`section.game-hero`).
+ *
+ * Der Kopf trägt Wappen, volle Namen, Stand und Status:
+ *
+ *   <div class="game-hero-score">1<span>:</span>0</div>
+ *   <div class="game-hero-status">2. Drittel (30:57)</div>
+ *
+ * Bei noch nicht begonnenen Spielen steht `game-hero-score is-vs">vs` und
+ * „Noch nicht gestartet". Für laufende Partien nennt der Status das Drittel
+ * mit Uhr — früher stand dort „Live", weshalb die Textsuche den Stand
+ * mitnahm; seit dem Umbau der Seite tat sie es nicht mehr und die Spielseite
+ * zeigte „– : –".
+ */
+export function spielkopfAus(html: string): {
+  heim: string;
+  heimKurz: string | null;
+  gast: string;
+  gastKurz: string | null;
+  heimTore: number | null;
+  gastTore: number | null;
+  status: string | null;
+  beendet: boolean;
+} | null {
+  const block = html.match(/<section[^>]*class="[^"]*game-hero[^"]*"[\s\S]*?<\/section>/i)?.[0];
+  if (!block) return null;
+
+  const team = (seite: 'home' | 'away') => {
+    const anker = block.match(new RegExp(`game-hero-team-${seite}[^>]*>([\\s\\S]*?)<\\/a>`, 'i'))?.[1] ?? '';
+    return {
+      name: text(anker.match(/team-name-full">([^<]*)</i)?.[1] ?? ''),
+      kurz: (anker.match(/team-name-short">([^<]*)</i)?.[1] ?? '').trim() || null,
+    };
+  };
+  const heimTeam = team('home');
+  const gastTeam = team('away');
+  const stand = block.match(/game-hero-score[^>]*>\s*(\d{1,2})\s*<span>\s*:\s*<\/span>\s*(\d{1,2})</i);
+  const status = (block.match(/game-hero-status">([^<]*)</i)?.[1] ?? '').trim() || null;
+
+  return {
+    heim: heimTeam.name,
+    heimKurz: heimTeam.kurz,
+    gast: gastTeam.name,
+    gastKurz: gastTeam.kurz,
+    heimTore: stand ? Number(stand[1]) : null,
+    gastTore: stand ? Number(stand[2]) : null,
+    status,
+    beendet: /beendet/i.test(status ?? ''),
+  };
+}
+
+/**
  * Spiel-Details laden.
  *
  * `slug` wird aus Heim- und Gastname gebaut, wie del-2.org es macht:
@@ -391,7 +444,14 @@ export async function ladeSpielDetail(spielId: string, slug: string, laeuft = fa
      */
     const kopf = ganz.slice(kopfStart, kopfStart + 5000);
 
-    // „Dresdner Eislöwen DRE 3 : 7 Spiel beendet 1. 0:2 2. 2:2 3. 1:3 EC Kassel Huskies ECK"
+    /*
+     * Struktur zuerst: `section.game-hero` trägt Namen und Stand unabhängig
+     * vom Fließtext. Die Textsuche darunter bleibt als Rückfallebene für
+     * ältere Seiten, sie erkennt aber nur „Live"/„Spiel beendet" als Status
+     * und lässt bei „2. Drittel (30:57)" den Stand fallen.
+     */
+    const hero = spielkopfAus(ohneSkript);
+
     /*
      * Kopfzeile im Text:
      *   „Dresdner Eislöwen DRE 3 : 7 Spiel beendet 1. 0:2 2. 2:2 3. 1:3
@@ -405,18 +465,20 @@ export async function ladeSpielDetail(spielId: string, slug: string, laeuft = fa
      * Der Heimname trägt die Navigation vor sich („Home Spiele Live Tabelle
      * Menü Dresdner Eislöwen"). Alles bis einschließlich „Menü" abschneiden.
      */
-    const heim = (kopfMatch?.[1]?.trim() ?? '').replace(/^Home\s+Spiele\s+Live\s+Tabelle\s+Menü\s+/i, '').trim();
-    const heimKurz = kopfMatch?.[2] ?? null;
-    const heimTore = kopfMatch ? Number(kopfMatch[3]) : null;
-    const gastTore = kopfMatch ? Number(kopfMatch[4]) : null;
-    const beendet = /Spiel beendet|Beendet/i.test(kopfMatch?.[5] ?? '');
+    const heim =
+      hero?.heim ||
+      (kopfMatch?.[1]?.trim() ?? '').replace(/^Home\s+Spiele\s+Live\s+Tabelle\s+Menü\s+/i, '').trim();
+    const heimKurz = hero?.heimKurz ?? kopfMatch?.[2] ?? null;
+    const heimTore = hero ? hero.heimTore : kopfMatch ? Number(kopfMatch[3]) : null;
+    const gastTore = hero ? hero.gastTore : kopfMatch ? Number(kopfMatch[4]) : null;
+    const beendet = hero ? hero.beendet : /Spiel beendet|Beendet/i.test(kopfMatch?.[5] ?? '');
 
     // Gast: nach den Drittelergebnissen, direkt vor „Spieltag:"
     const gastMatch = kopf.match(
       /(?:[123]\.\s+\d+:\d+\s*)+([A-ZÄÖÜ][\wäöüß .&'()-]{2,40}?)\s+([A-Z]{2,4})\s+Spieltag:/,
     );
-    const gast = gastMatch?.[1]?.trim() ?? '';
-    const gastKurz = gastMatch?.[2] ?? null;
+    const gast = (hero?.gast || gastMatch?.[1]?.trim()) ?? '';
+    const gastKurz = hero?.gastKurz ?? gastMatch?.[2] ?? null;
 
     /*
      * Drittel-Ergebnisse aus dem Spielverlauf ableiten.
@@ -624,6 +686,7 @@ export async function ladeSpielDetail(spielId: string, slug: string, laeuft = fa
       id: spielId,
       datum,
       zeit,
+      status: hero?.status ?? null,
       heim,
       gast,
       heimKurz,

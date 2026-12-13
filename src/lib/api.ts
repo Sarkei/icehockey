@@ -103,6 +103,8 @@ export type SpielDetail = {
   id: string;
   datum: string | null;
   zeit: string | null;
+  /** Statuszeile des Spielkopfs: „2. Drittel (30:57)", „Spiel beendet". */
+  status: string | null;
   heim: string;
   gast: string;
   heimKurz: string | null;

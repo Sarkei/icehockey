@@ -177,6 +177,9 @@ export default function SpielPage({ konto }: { konto?: Konto }) {
             <p className="duell__stand" style={{ fontSize: 40 }}>
               {d.heimTore ?? '–'}<span style={{ color: 'var(--muted)', fontSize: '0.55em' }}> : </span>{d.gastTore ?? '–'}
             </p>
+            {d.live && d.status && (
+              <p className="leise klein" style={{ margin: '6px 0 0' }}>{d.status}</p>
+            )}
             {d.zeit && <p className="leise klein" style={{ margin: '6px 0 0' }}>{d.zeit} Uhr</p>}
           </div>
 
