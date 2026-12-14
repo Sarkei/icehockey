@@ -172,8 +172,16 @@ export default function SpielePage({ konto }: { konto: Konto }) {
     return tags.size === 1 ? [...tags][0] : null;
   }, [heuteSpiele]);
 
-  /* Ohne eigene Wahl startet die Seite dort, wo gerade etwas passiert. */
-  const ansicht: Ansicht = gewaehlt ?? (live.length > 0 ? 'live' : 'kommend');
+  /*
+   * Die Ansicht „Live" gibt es nur an Spieltagen: heute eine Partie angesetzt
+   * oder eine läuft noch. Sonst wäre der Reiter eine leere Versprechung.
+   */
+  const spieltagAktiv = heuteSpiele.length > 0 || live.length > 0;
+
+  /* Ohne eigene Wahl startet die Seite dort, wo gerade etwas passiert. Ist die
+     Live-Ansicht weg (oder fällt sie über Mitternacht weg), greift der Standard. */
+  const standard: Ansicht = spieltagAktiv && live.length > 0 ? 'live' : 'kommend';
+  const ansicht: Ansicht = gewaehlt === 'live' && !spieltagAktiv ? standard : gewaehlt ?? standard;
 
   useEffect(() => setSchritte(1), [ansicht, bezug]);
 
@@ -261,7 +269,7 @@ export default function SpielePage({ konto }: { konto: Konto }) {
       </header>
 
       <div className="reiter" role="tablist" aria-label="Ansicht">
-        {knopf('live', 'Live', live.length)}
+        {spieltagAktiv && knopf('live', 'Live', live.length)}
         {knopf('kommend', 'Kommend')}
         {knopf('vergangen', 'Vergangen')}
       </div>
