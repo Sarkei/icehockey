@@ -22,21 +22,9 @@ import {
   type SpielFuerKalender,
 } from './kalender.js';
 import { archivSpiele, archivUebersicht, type ArchivSpiel } from './kalender-archiv.js';
+import { basisUrl } from './adresse.js';
 
 /* --------------------------------------------------------------- Adressen */
-
-/**
- * Basisadresse der App aus der Anfrage ableiten.
- *
- * Hinter dem Cloudflare-Tunnel ist `req.protocol` http; der echte Name steht in
- * `X-Forwarded-Host`. Ohne diesen Schritt stünde im Abo-Link „http://localhost".
- */
-function basisUrl(req: Request): string {
-  const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim();
-  const proto = String(req.headers['x-forwarded-proto'] ?? req.protocol ?? 'https').split(',')[0].trim();
-  if (!host) return 'https://eishockey.nas-timgreen.com';
-  return `${proto === 'http' && !host.includes('nas-timgreen') ? 'https' : proto}://${host}`;
-}
 
 /** Liga-Kürzel prüfen. */
 function alsLiga(wert: string | null | undefined): Liga {

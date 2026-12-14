@@ -1,3 +1,9 @@
+# Eishockey-App. Im Betrieb gilt /host/compose_files/icehockey/docker-compose.yml
+# mit der .env dort; diese Datei zeigt denselben Aufbau ohne Zugangsdaten.
+#
+# Netze: cloudflare-tunnel-net (Web über den Tunnel), mail-net (Mailer für
+# Passwort-Reset-Mails).
+
 services:
   icehockey:
     build: .
@@ -5,9 +11,14 @@ services:
     restart: unless-stopped
     environment:
       - PORT=3000
+      - MAIL_URL=http://mailer:8080
+      - APP_URL=https://eishockey.nas-timgreen.com
     networks:
       - cloudflare-tunnel-net
+      - mail-net
 
 networks:
   cloudflare-tunnel-net:
+    external: true
+  mail-net:
     external: true

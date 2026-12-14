@@ -22,6 +22,7 @@ import SpielerPage from './pages/SpielerPage';
 import VereinPage from './pages/VereinPage';
 import DuellPage from './pages/DuellPage';
 import TrainerPage from './pages/TrainerPage';
+import PasswortResetPage from './pages/PasswortResetPage';
 import { api, ApiFehler, holeToken, setzeToken, LIGA_LABEL, type Konto } from './lib/api';
 import { setzeVereinsfarben } from './lib/vereinsfarben';
 import { useSeitenanfang } from './lib/navigation';
@@ -128,6 +129,15 @@ export default function App() {
     const id = pfadZuId(ort.pathname);
     if (id) setBereich(id);
   }, [ort.pathname]);
+
+  /*
+   * Reset-Seite aus dem Mail-Link: läuft ohne Anmeldung und ohne App-Hülle.
+   * Sie steht vor der Kontoprüfung, damit ein abgelaufenes Token nicht erst
+   * durch das Anmelde-Skelett muss.
+   */
+  if (ort.pathname.startsWith('/passwort-zuruecksetzen')) {
+    return <PasswortResetPage />;
+  }
 
   if (pruefeKonto) {
     return (

@@ -13,6 +13,16 @@ import crypto from 'node:crypto';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import pg from 'pg';
 import { neuerToken } from './kalender.js';
+import { basisUrl } from './adresse.js';
+import {
+  RESET_MINUTEN,
+  baueResetMail,
+  hasheResetToken,
+  istTokenForm,
+  neuerResetToken,
+  resetAdresse,
+  sendeResetMail,
+} from './passwort-reset.js';
 
 /** Spalten des Kontos — einmal definiert, damit keine Abfrage eine vergisst. */
 const KONTO_SPALTEN = `SELECT id, email, name, liga, verein_name, verein_id, push_aktiv,
@@ -73,6 +83,23 @@ export async function initKonten(): Promise<void> {
     await pool.query(
       `CREATE UNIQUE INDEX IF NOT EXISTS konten_kalender_token_idx
          ON konten (kalender_token) WHERE kalender_token IS NOT NULL;`,
+    );
+    /*
+     * Passwort-Reset. Gespeichert wird nur der Hash des Tokens; das Klartext-
+     * Geheimnis geht ausschließlich per Mail raus.
+     */
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS passwort_resets (
+        id           SERIAL PRIMARY KEY,
+        konto_id     INTEGER NOT NULL REFERENCES konten(id) ON DELETE CASCADE,
+        token_hash   TEXT NOT NULL UNIQUE,
+        gueltig_bis  TIMESTAMPTZ NOT NULL,
+        benutzt_am   TIMESTAMPTZ,
+        erstellt_am  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+    await pool.query(
+      `CREATE INDEX IF NOT EXISTS passwort_resets_konto_idx ON passwort_resets (konto_id);`,
     );
     console.log('[konten] Tabelle bereit');
   } catch (e) {
@@ -263,6 +290,147 @@ kontoRouter.post('/anmelden', async (req, res) => {
     res.json({ token: tokenBauen(zeile.id), konto: await ladeKonto(zeile.id) });
   } catch {
     res.status(500).json({ fehler: 'Anmeldung fehlgeschlagen.' });
+  }
+});
+
+/* ------------------------------------------------------ Passwort vergessen */
+
+/**
+ * Anfragen drosseln: höchstens zehn je Absender in 15 Minuten. Das ist eine
+ * Bremse gegen Mail-Bomben, keine Sicherheitsgrenze — es zählt nur die IP.
+ */
+const resetVersuche = new Map<string, number[]>();
+
+function zuVieleVersuche(ip: string): boolean {
+  const jetzt = Date.now();
+  const liste = (resetVersuche.get(ip) ?? []).filter((t) => t > jetzt - 15 * 60_000);
+  liste.push(jetzt);
+  resetVersuche.set(ip, liste);
+  return liste.length > 10;
+}
+
+/**
+ * Adresse für Links in Mails. `APP_URL` gewinnt, weil der Link unabhängig davon
+ * stimmen muss, wie die Anfrage hereinkam: ein Aufruf von Container zu Container
+ * trägt `Host: icehockey:3000`, und daraus wurde `https://icehockey:3000/…`.
+ * Ohne `APP_URL` gilt die Adresse aus der Anfrage, sofern sie öffentlich aussieht.
+ */
+function oeffentlicheBasis(req: Request): string {
+  const fest = String(process.env.APP_URL ?? '').trim();
+  if (fest) return fest.replace(/\/+$/, '');
+  const basis = basisUrl(req);
+  const host = basis.replace(/^https?:\/\//, '').split(':')[0];
+  return host.includes('.') ? basis : 'https://eishockey.nas-timgreen.com';
+}
+
+/**
+ * Reset anfordern. Die Antwort ist immer dieselbe, egal ob das Konto existiert —
+ * sonst ließe sich die Nutzerliste abfragen.
+ */
+kontoRouter.post('/passwort-vergessen', async (req, res) => {
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) {
+    return res.status(400).json({ fehler: 'Bitte eine gültige E-Mail angeben.' });
+  }
+
+  const ip = req.ip ?? '';
+  if (ip && zuVieleVersuche(ip)) {
+    return res.status(429).json({ fehler: 'Zu viele Anfragen. Bitte in ein paar Minuten erneut.' });
+  }
+
+  const ok = {
+    ok: true,
+    meldung: 'Wenn ein Konto mit dieser Adresse existiert, ist die Mail unterwegs.',
+  };
+
+  try {
+    const r = await pool.query<{ id: number }>('SELECT id FROM konten WHERE email = $1', [email]);
+    const konto = r.rows[0];
+    if (!konto) return res.json(ok);
+
+    /* Zweite Anfrage innerhalb einer Minute: keine zweite Mail. */
+    const frisch = await pool.query(
+      `SELECT 1 FROM passwort_resets
+        WHERE konto_id = $1 AND erstellt_am > NOW() - INTERVAL '60 seconds' LIMIT 1`,
+      [konto.id],
+    );
+    if (frisch.rowCount) return res.json(ok);
+
+    const token = neuerResetToken();
+    await pool.query(
+      `INSERT INTO passwort_resets (konto_id, token_hash, gueltig_bis)
+       VALUES ($1, $2, NOW() + make_interval(mins => $3))`,
+      [konto.id, hasheResetToken(token), RESET_MINUTEN],
+    );
+
+    const link = resetAdresse(oeffentlicheBasis(req), token);
+    if (!(await sendeResetMail(baueResetMail(email, link)))) {
+      return res.status(502).json({ fehler: 'Die Mail konnte nicht verschickt werden. Bitte später erneut.' });
+    }
+    return res.json(ok);
+  } catch (e) {
+    console.error('[konten] Reset-Anfrage fehlgeschlagen:', e instanceof Error ? e.message : e);
+    return res.status(500).json({ fehler: 'Die Anfrage ist fehlgeschlagen.' });
+  }
+});
+
+/** Ist der Link aus der Mail noch brauchbar? Die Seite fragt das beim Öffnen. */
+kontoRouter.get('/passwort-reset/pruefen', async (req, res) => {
+  const token = String(req.query.token ?? '');
+  if (!istTokenForm(token)) return res.json({ gueltig: false });
+  try {
+    const r = await pool.query(
+      `SELECT 1 FROM passwort_resets
+        WHERE token_hash = $1 AND benutzt_am IS NULL AND gueltig_bis > NOW() LIMIT 1`,
+      [hasheResetToken(token)],
+    );
+    return res.json({ gueltig: Boolean(r.rowCount) });
+  } catch {
+    return res.json({ gueltig: false });
+  }
+});
+
+/** Neues Passwort mit dem Token aus der Mail setzen. Der Link gilt einmal. */
+kontoRouter.post('/passwort-reset', async (req, res) => {
+  const token = String(req.body?.token ?? '');
+  const passwort = String(req.body?.passwort ?? '');
+
+  if (passwort.length < 8) {
+    return res.status(400).json({ fehler: 'Das Passwort braucht mindestens 8 Zeichen.' });
+  }
+  if (!istTokenForm(token)) {
+    return res.status(400).json({ fehler: 'Der Link ist ungültig oder abgelaufen.' });
+  }
+
+  try {
+    /*
+     * Ein UPDATE statt SELECT + UPDATE: zwei gleichzeitige Aufrufe mit demselben
+     * Link können so nicht beide durchkommen — nur einer bekommt die Zeile.
+     */
+    const r = await pool.query<{ konto_id: number }>(
+      `UPDATE passwort_resets SET benutzt_am = NOW()
+        WHERE token_hash = $1 AND benutzt_am IS NULL AND gueltig_bis > NOW()
+        RETURNING konto_id`,
+      [hasheResetToken(token)],
+    );
+    const zeile = r.rows[0];
+    if (!zeile) {
+      return res.status(400).json({ fehler: 'Der Link ist ungültig oder abgelaufen.' });
+    }
+
+    await pool.query('UPDATE konten SET passwort_hash = $2, updated_at = NOW() WHERE id = $1', [
+      zeile.konto_id,
+      hashe(passwort),
+    ]);
+    /* Alle offenen Links des Kontos verfallen mit dem neuen Passwort. */
+    await pool.query(
+      `UPDATE passwort_resets SET benutzt_am = NOW() WHERE konto_id = $1 AND benutzt_am IS NULL`,
+      [zeile.konto_id],
+    );
+    return res.json({ ok: true });
+  } catch (e) {
+    console.error('[konten] Passwort-Reset fehlgeschlagen:', e instanceof Error ? e.message : e);
+    return res.status(500).json({ fehler: 'Das Passwort konnte nicht gespeichert werden.' });
   }
 });
 

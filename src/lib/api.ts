@@ -500,6 +500,23 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, passwort }),
     }),
+  /** Reset-Link anfordern. Die Antwort verrät bewusst nicht, ob es das Konto gibt. */
+  passwortVergessen: (email: string) =>
+    anfrage<{ ok: boolean; meldung: string }>('/api/konto/passwort-vergessen', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  /** Ist der Link aus der Mail noch gültig? */
+  passwortResetPruefen: (token: string) =>
+    anfrage<{ gueltig: boolean }>(
+      `/api/konto/passwort-reset/pruefen?token=${encodeURIComponent(token)}`,
+    ),
+  /** Neues Passwort setzen; der Link gilt einmal. */
+  passwortReset: (token: string, passwort: string) =>
+    anfrage<{ ok: boolean }>('/api/konto/passwort-reset', {
+      method: 'POST',
+      body: JSON.stringify({ token, passwort }),
+    }),
   ich: () => anfrage<{ konto: Konto }>('/api/konto/ich'),
   speichern: (teil: Partial<Record<string, unknown>>) =>
     anfrage<{ konto: Konto }>('/api/konto/ich', {

@@ -4,6 +4,27 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.16.0] — 14.12.2026
+
+### Neu
+- **Passwort vergessen.** Auf der Anmeldeseite führt „Passwort vergessen?“ zu einem Feld für die
+  E-Mail; die App schickt einen Link, der eine Stunde gilt und genau einmal funktioniert. Die neue
+  Seite `/passwort-zuruecksetzen` prüft den Link beim Öffnen, nimmt das neue Passwort zweimal
+  entgegen und führt danach zurück zur Anmeldung.
+- Versand läuft über den zentralen Mailer aller Apps (`POST http://mailer:8080/send`, Netz
+  `mail-net`), Absender `eishockey@nas-timgreen.com`. Die App kennt kein SMTP und keinen
+  Mail-Schlüssel; sie weist sich mit ihrem eigenen Token aus. Eingehende Post an die Adresse ist
+  nicht möglich — die Domain hat bewusst keinen MX.
+- In der Datenbank steht nur der SHA-256-Hash des Tokens (`passwort_resets`), das Klartext-Token
+  geht ausschließlich in der Mail raus. Jeder gesetzte Reset entwertet alle offenen Links des
+  Kontos.
+- Anfragen sind gedrosselt (eine Mail je Konto und Minute, zehn Anfragen je Absender in 15
+  Minuten); die Antwort ist immer dieselbe, damit sich keine Konten erraten lassen.
+
+### Geändert
+- Der Link wird aus `APP_URL` gebaut (`https://eishockey.nas-timgreen.com/#/passwort-zuruecksetzen?token=…`), nicht aus der Anfrage — sonst stand bei internen Aufrufen `https://icehockey:3000` im Text. Die App läuft mit HashRouter, daher das `#/` im Pfad.
+- `basisUrl()` liegt jetzt in `server/adresse.ts` und wird von Kalender und Passwort-Reset geteilt.
+
 ## [2.15.0] — 13.12.2026
 
 ### Neu
