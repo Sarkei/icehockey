@@ -91,12 +91,13 @@ final class WidgetAktualisierer {
         for (int id : liga) {
             try {
                 /*
-                 * Die Höhe kommt je Widget: Wie viele Vereine sichtbar sind,
-                 * hängt an der Größe, die der Launcher meldet. Ein gemeinsamer
-                 * Aufbau für alle wäre entweder zu klein oder abgeschnitten.
+                 * Je Widget zeichnen: der Dienst bekommt die Widget-Kennung,
+                 * damit zwei Tabellen nicht denselben Adapter teilen. Danach
+                 * die Zeilen neu anfordern — sonst bliebe die Liste beim Stand
+                 * vom Platzieren stehen.
                  */
-                manager.updateAppWidget(
-                        id, LiveTabelleWidget.baue(c, stand, LiveTabelleWidget.hoeheDp(manager, id)));
+                manager.updateAppWidget(id, LiveTabelleWidget.baue(c, stand, id));
+                manager.notifyAppWidgetViewDataChanged(id, android.R.id.list);
             } catch (RuntimeException e) {
                 Log.w(TAG, "Live-Tabelle " + id + " nicht gezeichnet", e);
             }

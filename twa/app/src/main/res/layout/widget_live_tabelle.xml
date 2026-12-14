@@ -4,9 +4,10 @@
 
     Aufbau wie eine gedruckte Tabelle — Kopf, Spaltenzeile, Zeilen. Keinen Fuß:
     Tim: „die unterste zeile wegnehmen mit dem stand von: .... weil dadurch ist
-    die letzte zeile bisschen abgeschnitten" — die 17 dp gehören jetzt den Zeilen. Die Zeilen setzt `LiveTabelleWidget` zur Laufzeit zusammen, weil
-    Anzahl und Live-Marken vom Server kommen; ein festes Layout müsste mit
-    Platzhaltern für 14 oder 32 Vereine arbeiten.
+    die letzte zeile bisschen abgeschnitten" — die 17 dp gehören jetzt den Zeilen. Die Zeilen liefert
+    `TabellenZeilenFabrik` in einer scrollbaren ListView, weil Anzahl und
+    Live-Marken vom Server kommen; ein festes Layout müsste mit Platzhaltern für
+    14 oder 32 Vereine arbeiten.
 
     Der seitliche Rand sitzt nicht auf der Wurzel, sondern in jedem Element
     einzeln: Nur so kann die farbige Markierung der eigenen Zeile von Rand zu
@@ -160,16 +161,23 @@
         android:background="@color/widget_linie"
         android:contentDescription="@null" />
 
-    <!-- Zeilen kommen zur Laufzeit; Höhe 0 mit Gewicht, damit sie den Rest füllen.
-         Die Zeilen tragen ihren seitlichen Rand selbst (siehe
-         `widget_zeile_tabelle.xml`), damit die Markierung der eigenen Zeile
-         über die volle Widget-Breite läuft. -->
-    <LinearLayout
-        android:id="@+id/w_lt_zeilen"
+    <!--
+        Zeilen als scrollbare Liste: Die laufende Spalte ist eine echte
+        ListView (`@android:id/list`), gefüllt von `TabellenZeilenFabrik`.
+        Vorher stand hier ein LinearLayout, in das `LiveTabelleWidget` so viele
+        Zeilen setzte, wie in die gemeldete Höhe passten — bei 230dp zehn von
+        vierzehn Vereinen, der Rest war weg. Jetzt ist jeder Verein erreichbar,
+        egal wie groß das Widget liegt; Tim: „ich will immer die volle tabelle
+        oder das widget scrollbar machen damit man alle irgendwie ansehen kann".
+    -->
+    <ListView
+        android:id="@android:id/list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical" />
+        android:cacheColorHint="@android:color/transparent"
+        android:dividerHeight="0dp"
+        android:scrollbars="vertical" />
 
     <TextView
         android:id="@+id/w_lt_leer"

@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.17.0] — 14.12.2026
+
+### Geändert
+- **Das Tabellen-Widget zeigt jetzt die ganze Liga, egal wie groß es liegt.** Bisher rechnete das
+  Widget aus der gemeldeten Höhe, wie viele Vereine hineinpassen — bei 230 dp waren das zehn von
+  vierzehn, der Rest war nicht erreichbar. Jetzt hängen die Zeilen in einer scrollbaren Liste
+  (ListView mit eigenem `RemoteViewsService`), jede Zeile ist 24 dp hoch, und alle Vereine sind da
+  — auch die 32 der NHL. Tim: „ich will immer die volle tabelle oder das widget scrollbar machen
+  damit man alle irgendwie ansehen kann". Der Hinweis „Top 10 von 14" in der Kopfzeile fällt weg,
+  weil es nichts mehr zu kürzen gibt.
+- Tippen auf eine Zeile öffnet die App (bisher reagierte nur der Widget-Kopf).
+
 ## [2.16.1] — 14.12.2026
 
 ### Behoben

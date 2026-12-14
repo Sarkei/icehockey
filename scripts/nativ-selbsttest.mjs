@@ -128,12 +128,11 @@ enthaelt('Wappen: Cache und Vorladen', bilder, 'getCacheDir', 'vorladen', 'svg')
 
 const gross = lies(NATIV, 'java/com/sarkei/eishockey/widget/LiveTabelleWidget.java');
 enthaelt(
-  'Widget: Liga-Zeilen mit Live-Marke',
+  'Widget: Liga-Zeilen als scrollbare Sammlung',
   gross,
-  'addView(R.id.w_lt_zeilen',
-  'MAX_ZEILEN',
+  'setRemoteAdapter(android.R.id.list',
+  'TabellenListeDienst',
   'w_z_live',
-  'widget_lt_meta_gekuerzt',
 );
 
 enthaelt(
@@ -196,41 +195,74 @@ enthaelt(
 );
 
 /*
- * Tim: „das unterste ist abgeschnitten." Feste 27dp je Zeile waren bei 14
- * Vereinen mehr, als in ein 4×5-Widget passt. Die Zeile füllt jetzt per
- * Gewicht, und `zeilenPlatz` rechnet aus der gemeldeten Höhe, wie viele
- * Vereine sinnvoll sind.
+ * Tim: „da werden nur die top 10 abgebildet … ich will immer die volle tabelle
+ * oder das widget scrollbar machen". Feste Höhen und `zeilenPlatz` schnitten
+ * alles unterhalb der gemeldeten Widget-Höhe ab. Jetzt hängen die Zeilen in
+ * einer ListView, die Zeile hat eine feste Höhe, und der Verteiler fordert die
+ * Zeilen nach jedem Takt neu an.
  */
-if (!/android:id="@\+id\/w_z_wurzel"[\s\S]*?android:layout_height="0dp"[\s\S]*?android:layout_weight="1"/.test(zeileLayout)) {
-  fehler.push('Layout: Zeile füllt nicht per Gewicht — eine Zeile wird wieder abgeschnitten');
+if (!/android:id="@\+id\/w_z_wurzel"[\s\S]*?android:layout_height="24dp"/.test(zeileLayout)) {
+  fehler.push('Layout: Zeile hat keine feste Höhe — in der ListView wäre sie 0dp hoch');
 } else {
-  geprueft.push('Zeile: Höhe per Gewicht (nichts wird abgeschnitten)');
+  geprueft.push('Zeile: feste Höhe für die ListView');
+}
+if (/layout_weight="1"[\s\S]{0,80}android:orientation="horizontal"/.test(zeileLayout.split('w_z_rang')[0])) {
+  fehler.push('Zeile: layout_weight ist zurück — die Zeile würde sich den Platz mit der Liste teilen');
 }
 enthaelt(
-  'Widget: Zeilenzahl aus der gemeldeten Höhe',
+  'Widget: Zeilen aus dem Remotedienst, kein Höhen-Deckel mehr',
   gross,
-  'OPTION_APPWIDGET_MIN_HEIGHT',
-  'zeilenPlatz',
-  'onAppWidgetOptionsChanged',
+  'setRemoteAdapter',
+  'setPendingIntentTemplate',
+  'android.R.id.list',
+);
+if (/zeilenPlatz|MAX_ZEILEN/.test(gross)) {
+  fehler.push('Widget: zeilenPlatz/MAX_ZEILEN ist zurück — die Liste würde wieder bei zehn Vereinen enden');
+} else {
+  geprueft.push('Widget: keine Zeilen-Obergrenze mehr');
+}
+enthaelt(
+  'Verteiler: Zeilen nach jedem Takt neu anfordern',
+  lies(NATIV, 'java/com/sarkei/eishockey/widget/WidgetAktualisierer.java'),
+  'notifyAppWidgetViewDataChanged',
+  'android.R.id.list',
+);
+
+const fabrik = lies(NATIV, 'java/com/sarkei/eishockey/widget/TabellenZeilenFabrik.java');
+enthaelt(
+  'Dienst: Zeilen aus dem gespeicherten Stand',
+  fabrik,
+  'onDataSetChanged',
+  'WidgetDaten.statusJson',
+  'getViewAt',
+  'setOnClickFillInIntent',
+);
+enthaelt(
+  'Manifest: Dienst der Liste mit BIND_REMOTEVIEWS',
+  manifest,
+  '.widget.TabellenListeDienst',
+  'android.permission.BIND_REMOTEVIEWS',
 );
 
 const grossLayout = lies(NATIV, 'res/layout/widget_live_tabelle.xml');
 /*
- * Kein Fuß mehr: Tim wollte die Zeile „Stand …" weg, weil sie der letzten
- * Tabellenzeile den Platz genommen hat. Geprüft wird deshalb, dass der
- * Zeilenbehälter den Rest füllt und der Hinweis auf eine gekürzte Tabelle in
- * der Kopfzeile steht.
+ * Kein Fuß mehr (Tim wollte die Zeile „Stand …“ weg) und seit 2.17.0 kein
+ * fester Zeilenbehälter: Die Zeilen hängen in einer Liste mit eigenem Dienst,
+ * sonst kann das Widget nicht scrollen.
  */
 enthaelt(
-  'Layout: Kopf, Zuwachs-Spalte, Differenz-Spalte, Zeilenbehälter (ohne Fuß)',
+  'Layout: Kopf, ListView für die Zeilen, Zuwachs- und Differenz-Spalte',
   grossLayout,
-  'w_lt_zeilen',
+  '@android:id/list',
   'w_lt_leer',
   'w_lt_kopf_zu',
   'w_lt_kopf_diff',
   'w_lt_meta',
 );
 if (grossLayout.includes('w_lt_fuss')) fehler.push('Layout: Fußzeile ist zurück');
+if (grossLayout.includes('@+id/w_lt_zeilen')) {
+  fehler.push('Layout: fester Zeilenbehälter ist zurück — das Widget kann dann nicht scrollen');
+}
 
 /*
  * Die Markierung der eigenen Zeile muss von Rand zu Rand laufen. Das geht nur,

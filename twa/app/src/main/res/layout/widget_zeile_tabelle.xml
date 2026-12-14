@@ -3,12 +3,13 @@
     Eine Zeile der großen Tabelle: Pfeil · Rang · Verein (+ Marke) · Spiele ·
     Punkte · Punkte heute · Tore-Differenz.
 
-    Höhe 0dp mit Gewicht: Die Zeilen teilen sich den Platz, der unter dem Kopf
-    übrig bleibt. Vorher standen hier feste 27dp — bei 14 Vereinen waren das
-    378dp, und die letzte Zeile lag unter dem Rand des Widgets. Tim: „das
-    unterste ist abgeschnitten". Jetzt passt jede Liga in jede Widget-Größe;
-    wie viele Zeilen sinnvoll sind, rechnet `LiveTabelleWidget` aus der
-    gemeldeten Widget-Höhe aus.
+    Feste Höhe 24dp: Die Zeilen hängen seit 2.17.0 in einer ListView und
+    scrollen, statt sich den Platz zu teilen. Vorher rechnete
+    `LiveTabelleWidget` aus der gemeldeten Widget-Höhe, wie viele Vereine
+    hineinpassen — bei 230dp waren das zehn von vierzehn, der Rest fehlte.
+    Tim: „ich will immer die volle tabelle oder das widget scrollbar machen".
+    In einer Liste braucht jede Zeile eine feste Höhe; 24dp trägt die 13sp-
+    Schrift samt Zonenabzeichen.
 
     Feste Breiten für Pfeil, Rang, Spiele, Punkte und die beiden Zahlen hinten
     halten alle Zeilen in derselben Spalte; der Verein nimmt den Rest und kürzt
@@ -22,8 +23,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_z_wurzel"
     android:layout_width="match_parent"
-    android:layout_height="0dp"
-    android:layout_weight="1"
+    android:layout_height="24dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="14dp"

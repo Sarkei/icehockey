@@ -2,7 +2,11 @@ package com.sarkei.eishockey.widget;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.RemoteViews;
 
 /**
@@ -207,16 +211,50 @@ public class LiveProbe extends Activity {
                     ? Stand.leer()
                     : Stand.ausJson(tabelleStand(!"tabelle-ruhig".equals(art)));
             /*
-             * Höhe als Extra, damit sich die Zeilenrechnung prüfen lässt: ohne
-             * Angabe 520 dp (so groß ist das Widget bei Tim), per
-             * `--ei hoehe 300` auch die enge 4×5-Größe des Launchers.
+             * Höhe als Extra: das Widget scrollt zwar, aber die Probe soll
+             * zeigen, wie viel bei einer bestimmten Größe gleichzeitig sichtbar
+             * ist. Ohne Angabe 520 dp, per `--ei hoehe 230` die knappe Größe,
+             * bei der früher nur zehn Vereine zu sehen waren.
              */
             int hoehe = getIntent() == null ? 0 : getIntent().getIntExtra("hoehe", 0);
             if (hoehe <= 0) {
                 hoehe = 520;
             }
-            RemoteViews gross = LiveTabelleWidget.baue(this, tab, hoehe);
+            final Stand daten = tab;
+            RemoteViews gross = LiveTabelleWidget.baue(this, tab, 1);
             android.view.View v = gross.apply(this, null);
+            /*
+             * `apply` füllt keine Sammlung: Die Zeilen eines echten Widgets
+             * liefert `TabellenZeilenFabrik` über den Dienst, hier setzt sie
+             * derselbe Baustein direkt in die ListView — so zeigt die Probe
+             * dasselbe Bild und lässt sich sogar scrollen.
+             */
+            ListView liste = v.findViewById(android.R.id.list);
+            if (liste != null) {
+                liste.setAdapter(new BaseAdapter() {
+                    @Override
+                    public int getCount() {
+                        return daten.zeilen.size();
+                    }
+
+                    @Override
+                    public Object getItem(int position) {
+                        return daten.zeilen.get(position);
+                    }
+
+                    @Override
+                    public long getItemId(int position) {
+                        return position;
+                    }
+
+                    @Override
+                    public View getView(int position, View wiederverwendet, ViewGroup eltern) {
+                        return LiveTabelleWidget.zeile(
+                                        LiveProbe.this, daten.zeilen.get(position), daten.ligaFenster)
+                                .apply(LiveProbe.this, null);
+                    }
+                });
+            }
             float dichte = getResources().getDisplayMetrics().density;
             /* 380 dp: so breit ist eine 4er-Zelle auf Tims Pixel 10 Pro. */
             wurzel.addView(v, new LinearLayout.LayoutParams(

@@ -3,8 +3,9 @@ package com.sarkei.eishockey.widget;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -30,26 +31,6 @@ import java.util.Locale;
  */
 public class LiveTabelleWidget extends AppWidgetProvider {
 
-    /** Mehr Zeilen passen auf keinen Homescreen; die Kopfzeile nennt den Rest. */
-    static final int MAX_ZEILEN = 16;
-
-    /**
-     * Engste Zeilenhöhe, in der Name und Zahlen noch lesbar sind (13-sp-Schrift
-     * braucht ohne Font-Padding gut 16 dp). Daraus errechnet sich, wie viele
-     * Vereine in die gemeldete Widget-Höhe passen — bei den 300 dp eines
-     * 4×5-Widgets sind das alle 14 der DEL2.
-     */
-    static final int MIN_ZEILE_DP = 17;
-
-    /**
-     * Alles über den Zeilen: oberer Rand 13, Kicker 12, Abstand 9,
-     * Spaltenzeile 11, Abstand 3, Linie 1, unterer Rand 11.
-     */
-    static final int KOPF_DP = 60;
-
-    /** Unter dieser Zeilenhöhe werden die Schriften eine Stufe kleiner. */
-    static final int ENGE_ZEILE_DP = 21;
-
     /** Lage aus `/api/widget/status` — bestimmt die Farbe der Live-Marke. */
     private static final String LAGE_FUEHRT = "fuehrt";
     private static final String LAGE_ZURUECK = "zurueck";
@@ -69,8 +50,9 @@ public class LiveTabelleWidget extends AppWidgetProvider {
     }
 
     /**
-     * Nach dem Ziehen am Rand ändert sich die Höhe — dann muss die Zeilenzahl
-     * neu gerechnet werden, sonst bliebe es beim Stand von vorher.
+     * Nach dem Ziehen am Rand bleibt die Zeilenzahl gleich — die Liste scrollt.
+     * Der Aufruf zeichnet trotzdem neu, damit ein lange nicht aktualisiertes
+     * Widget nach dem Vergrößern nicht mit altem Stand dasteht.
      */
     @Override
     public void onAppWidgetOptionsChanged(
@@ -78,38 +60,33 @@ public class LiveTabelleWidget extends AppWidgetProvider {
         WidgetAktualisierer.zeichne(context, Stand.ausJson(WidgetDaten.statusJson(context)));
     }
 
-    /** Höhe des Widgets in dp, wie der Launcher sie meldet; 0 wenn unbekannt. */
-    static int hoeheDp(AppWidgetManager manager, int id) {
-        Bundle o = manager.getAppWidgetOptions(id);
-        int hoch = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-        if (hoch <= 0) {
-            hoch = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-        }
-        return hoch;
-    }
-
     /**
-     * Wie viele Zeilen passen? `MIN_HEIGHT` ist die Höhe im Hochformat, und die
-     * ist die kleinere — was dort passt, passt auch quer.
+     * Kopf und Spaltenzeile des Widgets; die Vereinszeilen liefert
+     * `TabellenZeilenFabrik` über die ListView.
+     *
+     * `widgetId` steckt im Intent an den Dienst: ohne eigene Daten-URI je Widget
+     * teilen sich zwei Tabellen-Widgets denselben Adapter.
      */
-    static int zeilenPlatz(int hoeheDp) {
-        if (hoeheDp <= 0) {
-            return MAX_ZEILEN;
-        }
-        int platz = (hoeheDp - KOPF_DP) / MIN_ZEILE_DP;
-        return Math.max(1, Math.min(MAX_ZEILEN, platz));
-    }
-
-    static RemoteViews baue(Context c, Stand s, int hoeheDp) {
+    static RemoteViews baue(Context c, Stand s, int widgetId) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_live_tabelle);
         v.setOnClickPendingIntent(R.id.w_lt_wurzel, WidgetAktualisierer.appIntent(c));
-        v.removeAllViews(R.id.w_lt_zeilen);
+
+        /*
+         * Zeilen kommen aus dem Dienst. Der Füll-Intent öffnet beim Tippen auf
+         * eine Zeile die App — im Widget gilt der Klick der Wurzel nicht für
+         * die Liste.
+         */
+        Intent liste = new Intent(c, TabellenListeDienst.class);
+        liste.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+        liste.setData(Uri.parse(liste.toUri(Intent.URI_INTENT_SCHEME)));
+        v.setRemoteAdapter(android.R.id.list, liste);
+        v.setPendingIntentTemplate(android.R.id.list, WidgetAktualisierer.appIntent(c));
 
         if (!s.verbunden || s.zeilen.isEmpty()) {
             v.setTextViewText(R.id.w_lt_kicker, c.getString(R.string.widget_kicker_tabelle));
             v.setTextViewText(R.id.w_lt_meta, "");
             v.setViewVisibility(R.id.w_lt_kopf, View.GONE);
-            v.setViewVisibility(R.id.w_lt_zeilen, View.GONE);
+            v.setViewVisibility(android.R.id.list, View.GONE);
             v.setViewVisibility(R.id.w_lt_leer, View.VISIBLE);
             v.setTextViewText(
                     R.id.w_lt_leer,
@@ -119,7 +96,7 @@ public class LiveTabelleWidget extends AppWidgetProvider {
         }
 
         v.setViewVisibility(R.id.w_lt_kopf, View.VISIBLE);
-        v.setViewVisibility(R.id.w_lt_zeilen, View.VISIBLE);
+        v.setViewVisibility(android.R.id.list, View.VISIBLE);
         v.setViewVisibility(R.id.w_lt_leer, View.GONE);
         v.setTextViewText(
                 R.id.w_lt_kicker,
@@ -129,7 +106,6 @@ public class LiveTabelleWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.w_lt_kopf_zu, s.ligaFenster ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.w_lt_kopf_diff, s.ligaFenster ? View.VISIBLE : View.GONE);
 
-        int anzahl = Math.min(s.zeilen.size(), zeilenPlatz(hoeheDp));
         int beteiligt = 0;
         for (Stand.Zeile z : s.zeilen) {
             if (z.live) {
@@ -138,60 +114,33 @@ public class LiveTabelleWidget extends AppWidgetProvider {
         }
         /* Zwei Zeilen je Partie — gerundet, falls ein Verein nicht in der Tabelle steht. */
         int partien = Math.max(1, beteiligt / 2);
-        v.setTextViewText(R.id.w_lt_meta, metaText(c, s, partien, anzahl));
-
-        /*
-         * Die Zeilen teilen sich den Platz unter dem Kopf (`layout_weight`),
-         * deshalb wird hier nichts mehr abgeschnitten. Ist es sehr eng, gehen
-         * die Schriften eine Stufe zurück, damit Name und Zahlen lesbar bleiben.
-         */
-        float zeileDp = anzahl > 0 ? (hoeheDp > 0 ? (hoeheDp - KOPF_DP) / (float) anzahl : 27f) : 27f;
-        boolean eng = zeileDp < ENGE_ZEILE_DP;
-        for (int i = 0; i < anzahl; i++) {
-            v.addView(R.id.w_lt_zeilen, zeile(c, s.zeilen.get(i), s.ligaFenster, eng));
-        }
+        v.setTextViewText(R.id.w_lt_meta, metaText(c, s, partien));
 
         return v;
     }
 
     /**
-     * Kopfzeile rechts: „2 live"; passt nicht die ganze Liga hinein, zusätzlich
-     * „· 16/32".
-     *
-     * Der Hinweis stand bis 2.13.4 in der Fußzeile — die kostete 17 dp und hat
-     * die letzte Tabellenzeile abgeschnitten. Tim wollte den Fuß weg, die
-     * Auskunft „nicht alle Vereine" bleibt so trotzdem erhalten.
+     * Kopfzeile rechts: „2 live“ an Spieltagen. Seit 2.17.0 passt immer die
+     * ganze Liga in die Liste, deshalb gibt es keinen Kürzungshinweis mehr.
      */
-    private static String metaText(Context c, Stand s, int partien, int anzahl) {
-        boolean gekuerzt = s.zeilen.size() > anzahl;
+    private static String metaText(Context c, Stand s, int partien) {
         if (s.ligaLive) {
-            return gekuerzt
-                    ? c.getString(R.string.widget_lt_meta_live_gekuerzt, partien, anzahl, s.zeilen.size())
-                    : c.getString(R.string.widget_lt_meta_live, partien);
+            return c.getString(R.string.widget_lt_meta_live, partien);
         }
-        return gekuerzt
-                ? c.getString(R.string.widget_lt_meta_gekuerzt, anzahl, s.zeilen.size())
-                : "";
+        return "";
     }
 
-    private static void groesse(RemoteViews r, int id, float sp) {
-        r.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp);
-    }
-
-    private static RemoteViews zeile(Context c, Stand.Zeile z, boolean fenster, boolean eng) {
+    /**
+     * Eine Zeile als RemoteViews. Package-sichtbar, weil `TabellenZeilenFabrik`
+     * und die Debug-Probe (`LiveProbe`) dieselbe Zeile zeichnen — die Farben
+     * dürfen nur an einer Stelle stehen.
+     */
+    static RemoteViews zeile(Context c, Stand.Zeile z, boolean fenster) {
         RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.widget_zeile_tabelle);
         r.setTextViewText(R.id.w_z_rang, String.valueOf(z.rang));
         r.setTextViewText(R.id.w_z_name, z.team);
         r.setTextViewText(R.id.w_z_sp, String.valueOf(z.spiele));
         r.setTextViewText(R.id.w_z_p, String.valueOf(z.punkte));
-        if (eng) {
-            groesse(r, R.id.w_z_rang, 10f);
-            groesse(r, R.id.w_z_name, 11.5f);
-            groesse(r, R.id.w_z_sp, 10f);
-            groesse(r, R.id.w_z_p, 12f);
-            groesse(r, R.id.w_z_zu, 10f);
-            groesse(r, R.id.w_z_diff, 10f);
-        }
 
         /*
          * Pfeil für die Platzänderung — nur am Spieltag und nur, wenn sich der

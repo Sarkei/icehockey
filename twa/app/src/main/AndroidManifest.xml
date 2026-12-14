@@ -213,6 +213,17 @@
         </receiver>
 
         <!--
+            Zeilen des großen Tabellen-Widgets. Ein Widget scrollt nur, wenn
+            seine Liste eine echte Sammlung ist — dafür braucht es diesen
+            Dienst. `BIND_REMOTEVIEWS` beschränkt den Aufruf auf den Launcher;
+            ohne `exported` bleibt er für andere Apps unerreichbar, wie im
+            offiziellen Beispiel der Sammlungs-Widgets.
+        -->
+        <service
+            android:name=".widget.TabellenListeDienst"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <!--
             Weckerkette der Dauerbenachrichtigung: holt den Spielstand und
             schreibt ihn in die Meldung. Nicht exportiert — nur die App selbst
             und der Weckruf kommen hier an.
