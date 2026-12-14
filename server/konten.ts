@@ -300,12 +300,33 @@ kontoRouter.post('/anmelden', async (req, res) => {
  * Bremse gegen Mail-Bomben, keine Sicherheitsgrenze — es zählt nur die IP.
  */
 const resetVersuche = new Map<string, number[]>();
+const VERSUCHE_FENSTER = 15 * 60_000;
+
+/**
+ * Adresse des Anfragenden. `req.ip` ist hinter dem Cloudflare-Tunnel immer der
+ * Tunnel-Container, also eine gemeinsame IP für alle Nutzer — die Bremse traf
+ * damit die ganze App statt den einzelnen Absender. Cloudflare setzt am Rand
+ * `CF-Connecting-IP`; die ist hier maßgeblich.
+ */
+function absenderIp(req: Request): string {
+  const cf = String(req.headers['cf-connecting-ip'] ?? '').trim();
+  if (cf) return cf;
+  const xff = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+  if (xff) return xff;
+  return req.ip ?? '';
+}
 
 function zuVieleVersuche(ip: string): boolean {
   const jetzt = Date.now();
-  const liste = (resetVersuche.get(ip) ?? []).filter((t) => t > jetzt - 15 * 60_000);
+  const liste = (resetVersuche.get(ip) ?? []).filter((t) => t > jetzt - VERSUCHE_FENSTER);
   liste.push(jetzt);
   resetVersuche.set(ip, liste);
+  /* Ohne Aufräumen wächst die Map mit jeder neuen IP weiter. */
+  if (resetVersuche.size > 5000) {
+    for (const [schluessel, zeiten] of resetVersuche) {
+      if (!zeiten.some((t) => t > jetzt - VERSUCHE_FENSTER)) resetVersuche.delete(schluessel);
+    }
+  }
   return liste.length > 10;
 }
 
@@ -333,7 +354,7 @@ kontoRouter.post('/passwort-vergessen', async (req, res) => {
     return res.status(400).json({ fehler: 'Bitte eine gültige E-Mail angeben.' });
   }
 
-  const ip = req.ip ?? '';
+  const ip = absenderIp(req);
   if (ip && zuVieleVersuche(ip)) {
     return res.status(429).json({ fehler: 'Zu viele Anfragen. Bitte in ein paar Minuten erneut.' });
   }

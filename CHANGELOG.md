@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.16.1] — 14.12.2026
+
+### Behoben
+- **Die Bremse vor „Passwort vergessen“ traf die ganze App statt den Absender.** Gezählt wurde
+  `req.ip` — hinter dem Cloudflare-Tunnel ist das für jeden Aufruf dieselbe Tunnel-Adresse, also
+  waren es zehn Anfragen je 15 Minuten für alle Nutzer zusammen. Jetzt gilt `CF-Connecting-IP`
+  (Rückfall: erste Adresse aus `X-Forwarded-For`, dann `req.ip`), und die Merkliste räumt
+  abgelaufene Adressen auf.
+
 ## [2.16.0] — 14.12.2026
 
 ### Neu
