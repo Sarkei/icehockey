@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#101312" />
+    <meta name="theme-color" content="#f2f5f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#080b10" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- Inter so früh wie möglich, damit die Schrift nicht nachträglich springt. -->
     <link rel="preload" href="/fonts/InterVariable.woff2?v=3" as="font" type="font/woff2" crossorigin />
@@ -18,6 +19,17 @@
     <title>Icehockey</title>
   </head>
   <body>
+    <script>
+      /* Design vor dem ersten Bild setzen: hell ist Standard, dunkel nur auf Wunsch. */
+      try {
+        var t = localStorage.getItem('icehockey.theme');
+        t = t === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+        if (t === 'dark') document.documentElement.classList.add('dark');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

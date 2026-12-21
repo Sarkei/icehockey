@@ -58,7 +58,7 @@ function pfadZuId(p: string): string | null {
 
 function startTheme(): 'light' | 'dark' {
   const g = localStorage.getItem('icehockey.theme');
-  return g === 'light' || g === 'dark' ? g : 'dark';
+  return g === 'light' || g === 'dark' ? g : 'light';
 }
 
 export default function App() {

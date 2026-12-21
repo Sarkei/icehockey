@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [2.18.0] — 21.12.2026
+
+### Geändert
+- **Helles Design ist der verbindliche Startzustand.** Ohne gespeicherte Wahl startet die App hell statt dunkel, passend zu allen anderen Apps. Ein Inline-Script in der index.html setzt das Design vor dem ersten Bild (kein Aufblitzen), die theme-color-Metas folgen dem Design.
+
 ## [2.17.0] — 14.12.2026
 
 ### Geändert
